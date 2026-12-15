@@ -1,0 +1,102 @@
+// Paths are relative to the published directory, including /<repository>/.
+const VERSION='v27-4380d0da872f';
+const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
+const FILES=[
+  "index.html",
+  "manifest.webmanifest",
+  "assets/archive/craft21.jpg",
+  "assets/archive/explain.jpg",
+  "assets/archive/guide.jpg",
+  "assets/archive/history.jpg",
+  "assets/archive/hull.jpg",
+  "assets/archive/hullCurve.jpg",
+  "assets/archive/paint.jpg",
+  "assets/archive/rig.jpg",
+  "assets/archive/route24.jpg",
+  "assets/archive/send.jpg",
+  "assets/archive/send21.jpg",
+  "assets/archive/sign.jpg",
+  "assets/archive/tools.jpg",
+  "assets/archive/update.jpg",
+  "assets/archive/vessels.json",
+  "assets/archive/watch.jpg",
+  "assets/art/boat-192.png",
+  "assets/art/boat-512.png",
+  "assets/art/boat.svg",
+  "assets/art/digihumanity.png",
+  "assets/art/mark-0.png",
+  "assets/art/mark-1.png",
+  "assets/art/memory.webp",
+  "assets/art/ntnu.png",
+  "assets/audio/after.mp3",
+  "assets/audio/album.mp3",
+  "assets/audio/grandpa.mp3",
+  "assets/audio/home.mp3",
+  "assets/audio/linbian.mp3",
+  "assets/audio/tide-2018.mp3",
+  "assets/audio/tide-2021.mp3",
+  "assets/audio/tide-2024.mp3",
+  "assets/css/game.css",
+  "assets/js/characters.js",
+  "assets/js/coast.js",
+  "assets/js/crowd.js",
+  "assets/js/display.js",
+  "assets/js/game.js",
+  "assets/js/places.js",
+  "assets/js/sound.js",
+  "assets/js/story.js",
+  "assets/js/vessels.js",
+  "assets/js/world.js",
+  "assets/vendor/three.r128.min.js",
+  "assets/video/flight.mp4",
+  "assets/video/flight.webm"
+];
+const at=p=>new URL(p,self.registration.scope).href;
+const notify=async n=>{
+ const clients=await self.clients.matchAll({includeUncontrolled:true,type:'window'});
+ for(const page of clients)if(page.url.startsWith(self.registration.scope))page.postMessage({type:'dg-copy',count:n,total:FILES.length})
+};
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const cache=await caches.open(NAME);
+ let cursor=0,done=0;
+ async function run(){
+  while(cursor<FILES.length){
+   const file=FILES[cursor++];
+   const res=await fetch(at(file),{cache:'reload'});
+   if(res.status!==200||res.type==='opaque'||(file!=='index.html'&&/text\/html/.test(res.headers.get('content-type')||'')))throw Error(file);
+   await cache.put(at(file),res);await notify(++done)
+  }
+ }
+ try{
+  await Promise.all(Array.from({length:4},run));
+  await cache.put(at('ready.donggang'),new Response(VERSION));await self.skipWaiting()
+ }catch(err){await caches.delete(NAME);throw err}
+})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ const names=await caches.keys();
+ await Promise.all(names.filter(n=>n.startsWith(PREFIX)&&n!==NAME).map(n=>caches.delete(n)));
+ await self.clients.claim();
+})()));
+async function respond(req,key){
+ const cache=await caches.open(NAME);
+ const stored=await cache.match(key);
+ if(!stored)return fetch(req);
+ const range=req.headers.get('Range');if(!range)return stored;
+ const match=/^bytes=(\d*)-(\d*)$/i.exec(range);
+ if(!match||(!match[1]&&!match[2]))return fetch(req);
+ const data=await stored.blob(),size=data.size;
+ const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+ const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
+ if(start>=size||start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+ return new Response(data.slice(start,end+1),{status:206,headers:{
+  'Content-Type':data.type||'application/octet-stream','Content-Length':String(end-start+1),
+  'Accept-Ranges':'bytes','Content-Range':'bytes '+start+'-'+end+'/'+size
+ }})
+}
+const available=new Set(FILES.map(at));
+self.addEventListener('fetch',e=>{
+ if(e.request.method!=='GET')return;
+ const u=new URL(e.request.url);u.search='';u.hash='';
+ const key=u.href===self.registration.scope?at('index.html'):u.href;
+ if(available.has(key))e.respondWith(respond(e.request,key))
+});

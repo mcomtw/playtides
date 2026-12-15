@@ -1,0 +1,22 @@
+{
+  "name": "到了，打給我｜東港迎王的三次回家",
+  "short_name": "到了，打給我",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#142c34",
+  "background_color": "#152027",
+  "icons": [
+    {
+      "src": "./assets/art/boat-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/art/boat-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

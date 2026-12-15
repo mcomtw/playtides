@@ -1,0 +1,1104 @@
+"use strict";
+'use strict';
+const $ = id => document.getElementById(id);
+const world = $('world');
+const fx = $('fx');
+const ink = fx.getContext('2d');
+let gl = null; // Managed by Three.js WebGLRenderer (with 2D Canvas fallback)
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b-a)*t;
+const PI = Math.PI;
+const camera = {x:0, y:1.61, baseY:1.61, z:0, yaw:0, pitch:0};
+let walkBobPhase = 0, walkBobAmp = 0, walkBobPitch = 0, currentMoveSpeed = 3.9, sprintFov = 0, lastStepHalf = 0;
+let useLowQuality = false, exhibitQuality=false;
+let sceneView;
+let visualTime = 0;
+let drawWidth = 1;
+let drawHeight = 1;
+
+const palette = {
+  cabinet:['#304549','#64716c','#d7c395',1.04], title:['#274a57','#a48163','#b28665',0.78], day:['#8caeb2','#bbb99e','#cfb57e',1.02],
+  eve:['#54747b','#a4866e','#e2a46d',.84], night:['#122537','#485362','#876e58',.58],
+  dawn:['#344e64','#a68275','#b99172',.77], after:['#62858d','#adaba0','#dab480',.92],
+  house:['#2f4a4e','#6c6c58','#946f4e',.86], storm:['#30474c','#687c78','#8d8871',.66],
+  train:['#708e91','#b8c5a5','#d1b18a',.91],
+  launch:['#132038','#3e506b','#9e7356',.86],
+  space:['#03060e','#050914','#0b1326',.92]
+};
+const rgbCache = new Map();
+function rgb(hex) {
+  if(Array.isArray(hex))return hex;
+  if (!rgbCache.has(hex)) rgbCache.set(hex, [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255));
+  return rgbCache.get(hex);
+}
+
+// ============================================================================
+// THREE.JS r128 FULL PBR RENDERER (Z -> -Z right-handed exact parity)
+// Real-time PCFSoftShadowMap, ACESFilmicToneMapping, Night Lantern PointLights,
+// Soft Fog, & 3D Hardware Depth-Tested King Boat Fire/Smoke (Zero Layer Glitch!)
+// ============================================================================
+function createRenderer() {
+  if (typeof THREE === 'undefined') return null;
+  let webgl;
+  try {
+    webgl = new THREE.WebGLRenderer({
+      canvas: world,
+      antialias: !useLowQuality,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+  } catch (e) {
+    console.warn('Three.js WebGLRenderer init failed, falling back:', e);
+    return null;
+  }
+
+  webgl.shadowMap.enabled = true;
+  webgl.shadowMap.type = THREE.PCFSoftShadowMap;
+  webgl.outputEncoding = THREE.sRGBEncoding;
+  webgl.toneMapping = THREE.ACESFilmicToneMapping;
+  webgl.toneMappingExposure = 1.08;
+  webgl.setPixelRatio(1);
+
+  const scene = new THREE.Scene();
+  let shadowView=null,shadowTime=-1,shadowCam='',shadowSize=0;
+  webgl.shadowMap.autoUpdate=false;
+  const threeCam = new THREE.PerspectiveCamera(60, 16 / 9, 0.075, 280);
+  const dynamicRoot = new THREE.Group();
+  scene.add(dynamicRoot);
+
+  // Ambient Hemisphere + Shadow-Casting Sun/Moon Directional Light
+  const hemiLight = new THREE.HemisphereLight(0xdcebf2, 0x4c4238, 0.90);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.25);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = useLowQuality ? 1024 : 2048;
+  sunLight.shadow.mapSize.height = useLowQuality ? 1024 : 2048;
+  sunLight.shadow.camera.near = 1;
+  sunLight.shadow.camera.far = 120;
+  sunLight.shadow.camera.left = -36;
+  sunLight.shadow.camera.right = 36;
+  sunLight.shadow.camera.top = 36;
+  sunLight.shadow.camera.bottom = -36;
+  sunLight.shadow.bias = -0.00045;
+  sunLight.shadow.normalBias = 0.025;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Indoor / Gallery warm key light
+  const fillLight = new THREE.PointLight(0xffddb0, 0, 32, 1.45);
+  scene.add(fillLight);
+
+  // Warm Taiwanese Lantern PointLights for eve / night / temple / street
+  const lanternLights = [];
+  for (let i = 0; i < 3; i++) {
+    const pl = new THREE.PointLight(0xffb45c, 0, 26, 1.6);
+    scene.add(pl);
+    lanternLights.push(pl);
+  }
+
+  // Dynamic King Boat Firelights
+  const fireLight = new THREE.PointLight(0xff7824, 0, 52, 1.3);
+  scene.add(fireLight);
+  const fireLight2 = new THREE.PointLight(0xffb44c, 0, 26, 1.45);
+  scene.add(fireLight2);
+
+  // ---------------- 3D DEPTH-TESTED KING BOAT FIRE, GLOW, EMBERS & SMOKE ----------------
+  function makeParticleTex(kind) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    if (kind === 'flame') {
+      const g = ctx.createRadialGradient(64, 82, 4, 64, 64, 58);
+      g.addColorStop(0.00, 'rgba(255,252,215,1.0)');
+      g.addColorStop(0.28, 'rgba(255,196,82,0.92)');
+      g.addColorStop(0.60, 'rgba(244,104,36,0.55)');
+      g.addColorStop(1.00, 'rgba(220,60,20,0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(64, 6);
+      ctx.bezierCurveTo(108, 42, 114, 96, 64, 122);
+      ctx.bezierCurveTo(14, 96, 20, 42, 64, 6);
+      ctx.fill();
+    } else if (kind === 'glow') {
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      g.addColorStop(0.00, 'rgba(255,192,98,0.85)');
+      g.addColorStop(0.35, 'rgba(245,130,52,0.38)');
+      g.addColorStop(1.00, 'rgba(240,100,32,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    } else if (kind === 'ember') {
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 56);
+      g.addColorStop(0.00, 'rgba(255,244,185,1.0)');
+      g.addColorStop(0.35, 'rgba(255,165,68,0.85)');
+      g.addColorStop(1.00, 'rgba(250,95,30,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    } else {
+      // Soft multi-lobe smoke puff
+      for (let j = 0; j < 7; j++) {
+        const a = j * 2.1, r = j === 0 ? 0 : 14 + (j % 3) * 8;
+        const x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r * 0.82, sz = 28 + (j % 2) * 12;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, sz);
+        g.addColorStop(0.0, 'rgba(130,126,122,0.58)');
+        g.addColorStop(0.55, 'rgba(105,104,104,0.30)');
+        g.addColorStop(1.0, 'rgba(90,90,92,0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - sz, y - sz, sz * 2, sz * 2);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+
+  const flameTex = makeParticleTex('flame');
+  const glowTex = makeParticleTex('glow');
+  const emberTex = makeParticleTex('ember');
+  const smokeTex = makeParticleTex('smoke');
+
+  const boatFxGroup = new THREE.Group();
+  boatFxGroup.visible = false;
+  scene.add(boatFxGroup);
+
+  const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, transparent: true, opacity: 0.72,
+    blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+  }));
+  boatFxGroup.add(glowSprite);
+
+  const flameSprites = [];
+  const FLAME_COUNT = useLowQuality ? 14 : 24;
+  for (let i = 0; i < FLAME_COUNT; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: flameTex, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+    }));
+    boatFxGroup.add(sp);
+    flameSprites.push(sp);
+  }
+
+  const smokeSprites = [];
+  const SMOKE_COUNT = useLowQuality ? 14 : 26;
+  for (let i = 0; i < SMOKE_COUNT; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: smokeTex, transparent: true, opacity: 0.45,
+      color: new THREE.Color(0x9a938b),
+      depthTest: true, depthWrite: false, fog: true
+    }));
+    boatFxGroup.add(sp);
+    smokeSprites.push(sp);
+  }
+
+  const emberSprites = [];
+  const EMBER_COUNT = useLowQuality ? 26 : 52;
+  for (let i = 0; i < EMBER_COUNT; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: emberTex, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+    }));
+    boatFxGroup.add(sp);
+    emberSprites.push(sp);
+  }
+
+  // Multi-wave firecracker burst flash sprites around the King Boat
+  const crackerSprites = [];
+  const CRACKER_COUNT = useLowQuality ? 8 : 14;
+  for (let i = 0; i < CRACKER_COUNT; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, transparent: true, opacity: 0.95,
+      color: new THREE.Color(i % 3 === 0 ? 0xff4d2a : i % 3 === 1 ? 0xffcf54 : 0xff8a30),
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+    }));
+    sp.visible = false;
+    boatFxGroup.add(sp);
+    crackerSprites.push(sp);
+  }
+  const CRACKER_BURSTS = Array.from({ length: 30 }, (_, i) => {
+    const u = i / 29;
+    const time = 4.55 + u * 2.38 + Math.sin(i * 3.7) * 0.04;
+    const xOff = -5.8 + ((i * 7.3) % 11.6);
+    const zOff = -2.1 + Math.sin(i * 2.13) * 1.45;
+    const yOff = 0.45 + (i % 5) * 0.24;
+    return { time, xOff, yOff, zOff, big: i % 6 === 5 || i >= 27 };
+  });
+
+  function updateThreeBoatFire(view) {
+    const ritual = view.ritual?.elapsed ?? 0;
+    const isTitle = view.name === 'title';
+    const isSeaBurn = view.name === 'sea' && ritual >= 4.45 && ritual < 25.4;
+    if (!isTitle && !isSeaBurn) {
+      boatFxGroup.visible = false;
+      return;
+    }
+    boatFxGroup.visible = true;
+    const sx = view.shipX || 0;
+    const sz = view.shipZ || 29.6;
+    const t = visualTime;
+
+    // Multi-wave firecracker barrage (4.45..7.25) leading up to full ignition at 7.0
+    for (const sp of crackerSprites) sp.visible = false;
+    if (!isTitle && ritual >= 4.45 && ritual < 7.35) {
+      let activeIdx = 0, maxFlash = 0;
+      for (const b of CRACKER_BURSTS) {
+        const dtB = ritual - b.time;
+        if (dtB >= 0 && dtB < 0.34 && activeIdx < CRACKER_COUNT) {
+          const env = Math.sin((dtB / 0.34) * Math.PI);
+          const sp = crackerSprites[activeIdx++];
+          sp.visible = true;
+          sp.position.set(sx + b.xOff, b.yOff + dtB * 1.4, -(sz + b.zOff));
+          const sc = (b.big ? 2.6 : 1.55) * (0.45 + env * 0.95);
+          sp.scale.set(sc, sc, 1);
+          sp.material.opacity = clamp(env * 0.96, 0, 1);
+          maxFlash = Math.max(maxFlash, env * (b.big ? 1.0 : 0.7));
+        }
+      }
+      if (ritual < 7) {
+        const preGlow = clamp((ritual - 6.3) / 0.7, 0, 0.55) + maxFlash * 0.55;
+        glowSprite.visible = preGlow > 0.02;
+        glowSprite.position.set(sx, 1.35, -(sz - 1.1));
+        glowSprite.scale.set(6.5 * Math.max(0.3, preGlow), 4.5 * Math.max(0.3, preGlow), 1);
+        glowSprite.material.opacity = clamp(preGlow * 0.75, 0, 0.9);
+        for (const sp of flameSprites) sp.visible = false;
+        // White-gray firecracker smoke puffs rising around the hull
+        const crackerProg = clamp((ritual - 4.5) / 2.5, 0, 1);
+        for (let i = 0; i < SMOKE_COUNT; i++) {
+          const sp = smokeSprites[i];
+          if (i >= Math.floor(SMOKE_COUNT * 0.65)) { sp.visible = false; continue; }
+          const p = (i * 0.37 + ritual * 0.55) % 1;
+          sp.visible = crackerProg > 0.04;
+          const px = sx - 5.2 + (i / (SMOKE_COUNT * 0.65)) * 10.4 + Math.sin(t * 2 + i) * 0.4;
+          const py = 0.65 + p * 3.8;
+          const pz = sz - 1.6 + Math.cos(i * 1.9) * 0.9;
+          const sc = 1.1 + p * 2.8;
+          sp.position.set(px, py, -pz);
+          sp.scale.set(sc, sc * 0.85, 1);
+          sp.material.opacity = crackerProg * Math.sin(p * Math.PI) * 0.34;
+          sp.material.color.setHex(0xd8d5ce);
+        }
+        // Flying red-gold firecracker sparks
+        for (let i = 0; i < EMBER_COUNT; i++) {
+          const sp = emberSprites[i];
+          const b = CRACKER_BURSTS[i % CRACKER_BURSTS.length];
+          const dtB = ritual - b.time;
+          if (dtB >= 0 && dtB < 0.75) {
+            sp.visible = true;
+            const ang = i * 2.399;
+            const spd = 1.6 + (i % 4) * 0.75;
+            const px = sx + b.xOff + Math.cos(ang) * spd * dtB;
+            const py = b.yOff + (2.6 + (i % 3) * 0.9) * dtB - 3.6 * dtB * dtB;
+            const pz = sz + b.zOff + Math.sin(ang) * spd * 0.6 * dtB;
+            const es = (0.16 + 0.18 * (1 - dtB / 0.75));
+            sp.position.set(px, Math.max(0.12, py), -pz);
+            sp.scale.set(es, es, 1);
+            sp.material.opacity = (1 - dtB / 0.75) * 0.95;
+          } else {
+            sp.visible = false;
+          }
+        }
+        return;
+      }
+    }
+
+    const strength = isTitle
+      ? 0.58
+      : ritual < 10
+        ? clamp((ritual - 7) / 3, 0.12, 1)
+        : ritual > 19
+          ? clamp((25.4 - ritual) / 6.4, 0.02, 1)
+          : 1;
+
+    // Main warm aura glow centered right on the King Boat hull
+    glowSprite.visible = true;
+    glowSprite.position.set(sx, 2.1, -(sz - 0.4));
+    const gSize = (10.5 + Math.sin(t * 5.2) * 0.8) * strength;
+    glowSprite.scale.set(gSize * 1.45, gSize, 1);
+    glowSprite.material.opacity = 0.56 * strength;
+
+    // Volumetric flickering 3D flame tongues along the King Boat deck
+    for (let i = 0; i < FLAME_COUNT; i++) {
+      const sp = flameSprites[i];
+      if (isTitle && i % 2 === 1) { sp.visible = false; continue; }
+      sp.visible = true;
+      const phase = t * (2.8 + (i % 4) * 0.42) + i * 1.73;
+      const fx = sx - 5.2 + 10.4 * (i + 0.5) / FLAME_COUNT;
+      const fz = sz - 0.55 + Math.cos(i * 2.95) * 0.85;
+      const h = (2.2 + 1.35 * (0.5 + 0.5 * Math.sin(phase)) + 0.55 * Math.sin(i * 1.83)) * strength;
+      const w = (1.15 + 0.55 * strength) * (0.85 + 0.25 * Math.cos(phase * 0.8));
+      sp.position.set(fx + Math.sin(phase * 0.7) * 0.22, 0.85 + h * 0.42, -fz);
+      sp.scale.set(w, h, 1);
+      sp.material.opacity = clamp((0.68 + 0.22 * Math.sin(phase)) * strength, 0, 0.92);
+    }
+
+    // Rising dawn smoke plume behind/above the burning King Boat
+    const heat = clamp((ritual - 7) / 2.8, 0, 1);
+    const dying = clamp((ritual - 19) / 7, 0, 1);
+    const smokeDensity = isTitle ? 0.25 : heat * (1 - dying * 0.88);
+    for (let i = 0; i < SMOKE_COUNT; i++) {
+      const sp = smokeSprites[i];
+      if (smokeDensity < 0.02) { sp.visible = false; continue; }
+      sp.visible = true;
+      const p = (i * 0.61803399 + t * (0.11 + (i % 3) * 0.008)) % 1;
+      const spread = (i % 2 ? 1 : -1) * (1.2 + 0.6 * Math.sin(i * 2.27));
+      const lift = p * (7.2 + strength * 4.2);
+      const px = sx + spread + p * p * 5.2 + Math.sin(t * 0.72 + i * 0.38 + p * 4) * (0.25 + p * 0.65);
+      const pz = sz + 0.65 + Math.cos(i * 2.7) * 0.75;
+      const szScale = 2.4 + p * 6.8;
+      sp.position.set(px, 1.5 + lift, -pz);
+      sp.scale.set(szScale, szScale * 0.85, 1);
+      sp.material.opacity = smokeDensity * Math.sin(p * Math.PI) * 0.38;
+      sp.material.color.setHex(p < 0.24 ? 0xb59578 : dying > 0.6 ? 0x9e9d99 : 0x6b6b6e);
+    }
+
+    // Rising glowing golden embers
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      const sp = emberSprites[i];
+      sp.visible = true;
+      const p = (t * (0.40 + (i % 5) * 0.075) + i * 0.173) % 1;
+      const seed = Math.sin((i + 2) * 31.77);
+      const px = sx + seed * (isTitle ? 5.6 : 6.4) + Math.sin(t * 1.5 + i) * 0.45 + p * p * 2.1;
+      const py = 0.75 + p * (i % 4 === 0 ? 8.2 : 5.8) * strength;
+      const pz = sz - 0.6 + Math.cos(i * 1.7) * 1.1;
+      const es = (0.18 + 0.26 * (1 - p)) * strength;
+      sp.position.set(px, py, -pz);
+      sp.scale.set(es, es, 1);
+      sp.material.opacity = (1 - p) * 0.88 * strength;
+    }
+  }
+
+  const toLin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+
+  function buildBufferGeo(positions, colors, uvs) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    if (colors) geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    if (uvs) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function mesh(g) {
+    const data = g.data || [];
+    const vertCount = Math.floor(data.length / 7);
+    const triCount = Math.floor(vertCount / 3);
+
+    let uvFlat = null;
+    if (g.art && g.patches) {
+      uvFlat = new Float32Array(vertCount * 2).fill(-1);
+      for (const [at, values] of g.patches) uvFlat.set(values, at * 2);
+    }
+
+    const stdPos = [], stdCol = [];
+    const glowPos = [], glowCol = [];
+    const texPos = [], texCol = [], texUv = [];
+
+    for (let t = 0; t < triCount; t++) {
+      const i0 = t * 3, i1 = i0 + 1, i2 = i0 + 2;
+      const o0 = i0 * 7, o1 = i1 * 7, o2 = i2 * 7;
+
+      const isTex = uvFlat && uvFlat[i0 * 2] >= 0 && uvFlat[i1 * 2] >= 0 && uvFlat[i2 * 2] >= 0;
+      const avgGlow = (data[o0 + 6] + data[o1 + 6] + data[o2 + 6]) / 3;
+
+      const idxs = [i0, i2, i1];
+      if (isTex) {
+        for (const idx of idxs) {
+          const o = idx * 7;
+          texPos.push(data[o], data[o + 1], -data[o + 2]);
+          texCol.push(1, 1, 1);
+          texUv.push(uvFlat[idx * 2], 1 - uvFlat[idx * 2 + 1]);
+        }
+      } else if (avgGlow > 0.16) {
+        for (const idx of idxs) {
+          const o = idx * 7;
+          glowPos.push(data[o], data[o + 1], -data[o + 2]);
+          glowCol.push(toLin(clamp(data[o + 3], 0, 1)), toLin(clamp(data[o + 4], 0, 1)), toLin(clamp(data[o + 5], 0, 1)));
+        }
+      } else {
+        for (const idx of idxs) {
+          const o = idx * 7;
+          stdPos.push(data[o], data[o + 1], -data[o + 2]);
+          stdCol.push(toLin(clamp(data[o + 3], 0, 1)), toLin(clamp(data[o + 4], 0, 1)), toLin(clamp(data[o + 5], 0, 1)));
+        }
+      }
+    }
+
+    const group = new THREE.Group();
+    const disposables = [];
+    let artTex = null;
+
+    if (stdPos.length > 0) {
+      const geo = buildBufferGeo(stdPos, stdCol, null);
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.78,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      disposables.push(geo, mat);
+    }
+
+    if (glowPos.length > 0) {
+      const geo = buildBufferGeo(glowPos, glowCol, null);
+      const isSkyLike = stdPos.length === 0 && texPos.length === 0 && glowPos.length > 1500;
+      const mat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        fog: !isSkyLike,
+        depthWrite: !isSkyLike
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      if (isSkyLike) m.renderOrder = -10;
+      group.add(m);
+      disposables.push(geo, mat);
+    }
+
+    if (texPos.length > 0 && g.art) {
+      artTex = new THREE.CanvasTexture(g.art);
+      artTex.encoding = THREE.sRGBEncoding;
+      artTex.anisotropy = Math.min(g.pigment?(exhibitQuality?16:8):4, webgl.capabilities.getMaxAnisotropy());
+      const geo = buildBufferGeo(texPos, null, texUv);
+      const mat = g.screen ? new THREE.MeshBasicMaterial({map:artTex,side:THREE.DoubleSide,toneMapped:false}) : new THREE.MeshStandardMaterial({
+        map: artTex,
+        roughness: g.pigment ? .65 : 0.54,
+        emissive: g.pigment ? 0xffffff : 0x000000, emissiveMap: g.pigment ? artTex : null, emissiveIntensity: g.pigment ? .085 : 0,
+        metalness: 0.06,
+        side: THREE.DoubleSide
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      disposables.push(geo, mat, artTex);
+    }
+
+    return {
+      isThree: true,
+      group,
+      disposables,
+      art: g.art || null,
+      artTex,
+      rev: g.art ? (g.art.revision || 0) : -1,
+      count: vertCount
+    };
+  }
+
+  const batches=createCrowdBatches(webgl);
+  const drawPool = [];
+  let poolCursor = 0;
+
+  function placeObject(obj, x = 0, y = 0, z = 0, angle = 0, lean = 0, unfold = 1, pitch = 0) {
+    obj.rotation.order = 'YZX';
+    obj.rotation.set(-pitch, angle, lean);
+    if (Math.abs(unfold - 1) > 1e-4) {
+      obj.scale.set(1, unfold, 1);
+      obj.position.set(x, y + 1.83 * (1 - unfold), -z);
+    } else {
+      obj.scale.set(1, 1, 1);
+      obj.position.set(x, y, -z);
+    }
+  }
+
+  function draw(model, x = 0, y = 0, z = 0, angle = 0, lean = 0, unfold = 1, pitch = 0) {
+    if (!model || !model.group) return;
+    if (model.art && model.artTex && model.rev !== (model.art.revision || 0)) {
+      model.artTex.needsUpdate = true;
+      model.rev = model.art.revision || 0;
+    }
+
+    let node = model.group;
+    if (node.parent === dynamicRoot) {
+      let clone = drawPool[poolCursor++];
+      if (!clone) {
+        clone = new THREE.Group();
+        drawPool.push(clone);
+      } else {
+        while (clone.children.length > 0) clone.remove(clone.children[0]);
+      }
+      for (const ch of node.children) clone.add(ch.clone(false));
+      node = clone;
+    }
+    placeObject(node, x, y, z, angle, lean, unfold, pitch);
+    dynamicRoot.add(node);
+  }
+
+  function configureAtmosphere(view, cam) {
+    const profile = palette[view.style] || palette.day;
+    const skyCol = new THREE.Color(profile[0]);
+    const fogCol = new THREE.Color(profile[1]);
+    const warmCol = new THREE.Color(profile[2]);
+    const intensity = profile[3] || 0.9;
+
+    scene.background = skyCol;
+    
+    const extent=view.name==='gallery'?11:view.name==='house'?13:36;
+    const grazing=['title','eve','dawn'].includes(view.style);
+    const texel=extent*2/sunLight.shadow.mapSize.width;
+    sunLight.shadow.normalBias=Math.max(.014,texel*(grazing?1.75:.98));
+    sunLight.shadow.bias=-Math.max(.00014,texel*(grazing?.026:.018));
+    if(sunLight.shadow.camera.right!==extent){
+      Object.assign(sunLight.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
+      sunLight.shadow.camera.updateProjectionMatrix();
+    }
+    if(view.name==='gallery')fogCol.copy(skyCol);
+    const fogNear = view.name==='gallery'?32:view.name === 'house' ? 11 : view.name === 'easter_space' ? 180 : 32;
+    const fogFar = view.name==='gallery'?60:view.name === 'house' ? 34 : view.name === 'easter_space' ? 400 : 180;
+    if (!scene.fog) scene.fog = new THREE.Fog(fogCol, fogNear, fogFar);
+    else {
+      scene.fog.color.copy(fogCol);
+      scene.fog.near = fogNear;
+      scene.fog.far = fogFar;
+    }
+
+    const isNight = view.style === 'night' || view.style === 'launch' || view.style === 'space';
+    const isWarm = view.style === 'eve' || view.style === 'dawn' || view.style === 'title';
+
+    hemiLight.color.copy(isNight ? new THREE.Color(0x527196) : isWarm ? new THREE.Color(0xf8d8ad) : new THREE.Color(0xe0f0f8));
+    hemiLight.groundColor.copy(isNight ? new THREE.Color(0x232a33) : new THREE.Color(0x5c4f40));
+    hemiLight.intensity = isNight ? 0.60 : view.name === 'house' ? 0.84 : 0.92 * intensity;
+
+    const sunVec = view.style === 'night'
+      ? [-18, 26, -34]
+      : (view.style === 'eve' || view.style === 'dawn' || view.style === 'title')
+        ? [28, 16, -36]
+        : [24, 38, -28];
+
+    sunLight.color.copy(isNight ? new THREE.Color(0x9bb8e0) : isWarm ? warmCol.clone().lerp(new THREE.Color(0xffffff), 0.35) : new THREE.Color(0xfff6e6));
+    sunLight.intensity = view.name === 'house' ? 0.72 : isNight ? 0.58 : 1.24 * intensity;
+    sunLight.position.set(cam.x + sunVec[0], sunVec[1], -cam.z + sunVec[2]);
+    sunLight.target.position.set(cam.x, 0, -cam.z);
+    sunLight.target.updateMatrixWorld();
+
+    if(view.name==='title'||view.name==='sea'){
+      hemiLight.groundColor.setHex(0x624534);
+      hemiLight.color.setHex(isNight?0x6e8fa5:0xffe3c0);
+      hemiLight.intensity=isNight?.48:.79;
+      sunLight.intensity=isNight?.59:1.57;
+      if(!isNight)sunLight.color.setHex(0xffcf94);
+    }
+    if (view.name === 'house') {
+      if (view.lightsOff) {
+        // Main ceiling lights off; dim warm amber glow from the standing floor lamp beside the kitchen!
+        hemiLight.color.setHex(0x98b2c8);hemiLight.intensity=.48;
+        sunLight.color.setHex(0xb8cfe0);sunLight.intensity=.30;sunLight.position.set(1,3,-14);
+        fillLight.color.setHex(0xffc368);
+        fillLight.intensity = 0.96 + 0.04 * Math.sin(visualTime * 3.1);
+        fillLight.position.set(4.50, 1.32, -7.58);
+      } else {
+        fillLight.color.setHex(0xffd99e);
+        fillLight.intensity = 1.55;
+        fillLight.position.set(0, 2.75, -5.8);
+      }
+    } else if (view.name === 'gallery') {
+      fillLight.color.setHex(0xffe7c2);
+      fillLight.intensity = .77;
+      fillLight.position.set(-4, 7, 9);
+      sunLight.position.set(10,15,12);
+      sunLight.intensity=.91;
+      sunLight.target.position.set(0,1,0);
+      sunLight.target.updateMatrixWorld();
+      hemiLight.intensity=.87;
+      hemiLight.groundColor.setHex(0xbca68f);
+    } else {
+      fillLight.intensity = 0;
+    }
+
+    // Warm Taiwanese street & temple lantern PointLights (real warm glow at eve/night/dawn!)
+    const lanternActive = (view.street || view.name === 'temple') && (isWarm || isNight || view.style === 'after');
+    if (lanternActive) {
+      const flicker = 0.94 + 0.06 * Math.sin(visualTime * 4.5);
+      const baseInt = isNight ? 2.1 : isWarm ? 1.55 : 0.75;
+      const baseZ = Math.round(cam.z / 13) * 13;
+      const zs = [baseZ - 12, baseZ + 2, baseZ + 16];
+      for (let i = 0; i < 3; i++) {
+        lanternLights[i].intensity = baseInt * flicker;
+        lanternLights[i].position.set(i === 1 ? 0 : (i === 0 ? -3.2 : 3.2), 4.9, -zs[i]);
+      }
+    } else {
+      for (const pl of lanternLights) pl.intensity = 0;
+    }
+
+    const elapsed = view.ritual?.elapsed ?? 0;
+    const heat = view.name === 'title'
+      ? 0.65
+      : (view.ritual && elapsed >= 7)
+        ? (elapsed >= 19 ? Math.max(0, (25.4 - elapsed) / 6.4) * 0.45 : 0.95 + 0.15 * Math.sin(visualTime * 6.5) + 0.06 * Math.cos(visualTime * 11.3))
+        : 0;
+
+    if (heat > 0.01) {
+      const fx = view.shipX || 0;
+      const fz = -(view.shipZ || 0);
+      fireLight.intensity = heat * 5.2;
+      fireLight.position.set(fx, 2.9 + Math.sin(visualTime * 7.1) * 0.25, fz);
+      fireLight2.intensity = heat * 2.6;
+      fireLight2.position.set(fx + Math.cos(visualTime * 5.2) * 1.8, 1.9, fz + Math.sin(visualTime * 4.8) * 1.2);
+    } else {
+      fireLight.intensity = 0;
+      fireLight2.intensity = 0;
+    }
+
+    webgl.toneMappingExposure = view.name==='gallery'?.82:view.name==='title'?1.07:view.lightsOff ? .89 : isNight ? 1.14 : view.name === 'house' ? 1.12 : 1.08;
+  }
+
+  function frame(view, cam) {
+    if (!view) return;
+    const w = world.width || 1, h = world.height || 1;
+    webgl.setViewport(0, 0, w, h);
+
+    const b = cameraBasis(cam);
+    const a = lensScale();
+    threeCam.aspect = drawWidth / Math.max(1, drawHeight);
+    threeCam.fov = 2 * Math.atan(1 / Math.max(0.1, a[1])) * (180 / Math.PI);
+    threeCam.near = 0.075;
+    threeCam.far = 280;
+    if(view.name==='gallery'){
+      const lift=drawHeight<550?.005:drawWidth<=740?.042:.019;
+      threeCam.setViewOffset(w,h,0,Math.round(h*lift),w,h);
+    }else if(threeCam.view?.enabled)threeCam.clearViewOffset();
+    threeCam.updateProjectionMatrix();
+
+    threeCam.position.set(cam.x, cam.y, -cam.z);
+    threeCam.up.set(b.up[0], b.up[1], -b.up[2]);
+    threeCam.lookAt(cam.x + b.forward[0], cam.y + b.forward[1], -(cam.z + b.forward[2]));
+
+    configureAtmosphere(view, cam);
+    updateThreeBoatFire(view);
+
+    while (dynamicRoot.children.length > 0) dynamicRoot.remove(dynamicRoot.children[0]);
+    poolCursor = 0;
+
+    if (view.sky) {
+      draw(view.sky, cam.x, 0, cam.z, view.skyDrift ? visualTime * 0.0022 : 0);
+    }
+    seaDawn(view);tideFrame(view.sky);
+    if(view.finish)view.finish.amount.value=useLowQuality?0:1;
+    if(view.surf){tideFrame(view.surf);draw(view.surf)}
+    if (view.fixed) draw(view.fixed);
+
+    const elapsed = view.ritual?.elapsed ?? 0;
+    if (view.ship) {
+      const moving = view.shipRolling ? clamp((performance.now() - view.shipRolling) / 1000, 0, 3.0) * 0.72 : 0;
+      const lowering = view.ritual ? clamp((elapsed - 20.2) / 1.8, 0, 1) : 0;
+      const wasBurning = view.ritual && elapsed >= 7;
+      const rolledZ = view.shipZ - moving;
+      const shipY = (view.name === 'sea' || view.name === 'title' || view.name === 'easter_beach') ? 0.68 : 0;
+      draw(elapsed >= 22 ? view.ship.charred : view.ship.body, view.shipX, shipY, rolledZ, view.shipAngle);
+      if (!view.street && (view.name === 'title' || view.name === 'gallery' || (view.ritual && elapsed >= 1.5))) {
+        const rise = !view.ritual ? 1 : clamp((elapsed - 1.5) / 2.5, 0, 1);
+        if (elapsed < 22) {
+          draw(wasBurning ? view.ship.darkSails : view.ship.sails, view.shipX, shipY, rolledZ, view.shipAngle, 0, Math.max(0.03, rise * (1 - lowering)));
+        }
+      }
+    }
+
+    batches?.begin();
+    for (const actor of view.people) {
+      if (actor.hidden) continue;
+      let ax, ay, az, aAngle = actor.angle || 0, aLean = 0, aPitch = 0, walkPhase = 0;
+      if (actor.pusher) {
+        const t = view.shipRolling ? clamp((performance.now() - view.shipRolling) / 1000, 0, 3) : 0;
+        const step = t > 0 && t < 3 ? Math.sin(t * 10 + actor.phase) : 0;
+        ax = actor.x; ay = 0.024 * Math.abs(step); az = actor.z - t * 0.72; aLean = step * 0.025; walkPhase = t > 0 && t < 3 ? t * 10 + actor.phase : 0;
+      } else {
+        [ax, ay, az] = actorOffset(actor, view);
+        walkPhase = actor.walkPhase||0;
+      }
+      if (actor.fallUntil && visualTime < actor.fallUntil) {
+        const elapsedF = visualTime - (actor.fallStart || 0);
+        const remainF = actor.fallUntil - visualTime;
+        let fallAmt = 1;
+        if (elapsedF < 0.16) {
+          // Stage 1: Initial stumble / recoil lean back
+          fallAmt = (elapsedF / 0.16) * 0.22;
+        } else if (elapsedF < 0.62) {
+          // Stage 2: Accelerating gravity tumble down!
+          const u = (elapsedF - 0.16) / 0.46;
+          fallAmt = 0.22 + 0.78 * (u * u);
+        } else if (elapsedF < 0.78) {
+          // Stage 2b: Tiny comical bounce on hitting ground
+          const b = Math.sin(((elapsedF - 0.62) / 0.16) * Math.PI);
+          fallAmt = 1.0 - 0.08 * b;
+        } else if (remainF < 0.65) {
+          // Stage 4: Smoothly pushing back up to standing
+          const u = remainF / 0.65;
+          fallAmt = u * u * (3 - 2 * u);
+        }
+        aPitch = -1.42 * fallAmt;
+        ay += 0.13 * fallAmt;
+      }
+      if(actor.extra&&!actor.pusher){
+        const dx=ax-cam.x,dy=ay+.92-cam.y,dz=az-cam.z;
+        const zf=dx*b.forward[0]+dy*b.forward[1]+dz*b.forward[2];
+        const sx=dx*b.right[0]+dz*b.right[2];
+        if(zf < -1.9 || Math.abs(sx)>(zf+1.9)/a[0]+1.7)continue;
+      }
+      if (actor.mesh && actor.mesh.animate) {
+        actor.mesh.animate(visualTime, actor, walkPhase);
+      }
+      if(batches&&actor.mesh?.isThreeHuman){
+        placeObject(actor.mesh.group,ax,ay,az,aAngle,aLean,1,aPitch);
+        batches.add(actor.mesh.group,actor.extra?Math.hypot(ax-cam.x,az-cam.z):0);
+      }else draw(actor.mesh, ax, ay, az, aAngle, aLean, 1, aPitch);
+    }
+
+    batches?.flush(dynamicRoot);
+    // Keep held story props dynamically locked to their holder's position & rotation
+    if (view.props && !handMotion) {
+      if (view.id === 'street18' && view.props.book && !view.props.book.hidden) {
+        const gp = view.people.find(a => a.person === 'grandpa');
+        if (gp && gp.pose === 'holdBook') {
+          const ang = gp.angle || 0;
+          view.props.book.x = gp.x + Math.sin(ang) * 0.29;
+          view.props.book.z = gp.z - Math.cos(ang) * 0.29;
+          view.props.book.y = 0.655;
+          view.props.book.angle = ang;
+        }
+      }
+      if (view.id === 'march24' && view.props.drawing && !view.props.drawing.hidden) {
+        const holder = view.people.find(a => (a.person === 'kid' || a.person === 'mother') && a.pose === 'holdArt');
+        if (holder) {
+          const ang = holder.angle || 0;
+          const dist = holder.person === 'kid' ? 0.22 : 0.26;
+          view.props.drawing.x = holder.x + Math.sin(ang) * dist;
+          view.props.drawing.z = holder.z - Math.cos(ang) * dist;
+          view.props.drawing.y = holder.person === 'kid' ? 0.52 : 0.66;
+          view.props.drawing.angle = ang;
+          view.props.drawing.pitch = -1.35;
+        }
+      }
+    }
+    if (view.customDraws) {
+      for (const d of view.customDraws) {
+        if (d.mesh && !d.hidden) {
+          draw(d.mesh, d.x || 0, d.y || 0, d.z || 0, d.angle || 0, d.tilt || 0, d.unfold ?? 1, d.pitch || 0);
+        }
+      }
+    }
+    if (view.roadside) drawRoadside(view, draw);
+    if (view.travel) {
+      for (let i = 0; i < 12; i++) {
+        const z = 62 - ((visualTime * 11 + i * 13) % 156);
+        draw(view.travel, 6, 0, z);
+      }
+    }
+
+    const now=performance.now(),key=view.name==='gallery'?String(view.street):[cam.x.toFixed(1),cam.z.toFixed(1),view.lightsOff,!!view.street].join('/');
+    const change=shadowView!==view||shadowSize!==sunLight.shadow.mapSize.width||shadowCam!==key;
+    if(change||forceEyesOpen||(view.name!=='gallery'&&now-shadowTime>(useLowQuality?110:exhibitQuality?28:48))){
+      webgl.shadowMap.needsUpdate=true;shadowView=view;shadowTime=now;shadowCam=key;shadowSize=sunLight.shadow.mapSize.width;
+    }
+    webgl.render(scene, threeCam);
+  }
+
+  function drop(model) {
+    if (!model) return;
+    if (model.disposables) {
+      for (const d of model.disposables) {
+        if (d && typeof d.dispose === 'function') d.dispose();
+      }
+      model.disposables.length = 0;
+    }
+  }
+
+  function quality(){
+    const size=Math.min(webgl.capabilities.maxTextureSize,useLowQuality?1024:exhibitQuality?4096:2048);
+    const sh=sunLight.shadow;
+    if(sh.mapSize.width!==size){sh.map?.dispose();sh.map=null;sh.mapSize.set(size,size);sh.needsUpdate=true;}
+  }
+  return { isThree: true, webgl, mesh, frame, drop, quality, surface: world };
+}
+
+let renderer;
+try { renderer = createRenderer(); } catch (error) { console.error('3D 初始化失敗',error); }
+if(!renderer) renderer=createCanvasRenderer();
+if (!renderer) document.body.classList.add('no3d');
+
+let renderScale=1,frameCost=20,slowSeconds=0,fastSeconds=0;
+function paceFrame(ms){
+  if(!renderer?.isThree||useLowQuality||exhibitQuality||mode!=='play'||modal||transitioning||ms>240||ms<3)return;
+  frameCost+=.09*(ms-frameCost);
+  slowSeconds=frameCost>34?slowSeconds+ms:0;
+  fastSeconds=frameCost<20?fastSeconds+ms:0;
+  const start=renderScale;
+  if(slowSeconds>1800&&start>.76)renderScale-=.125;
+  if(fastSeconds>5500&&start<1)renderScale+=.125;
+  if(start!==renderScale){slowSeconds=fastSeconds=0;resize()}
+}
+function resize() {
+  const pixels=Math.max(1,innerWidth*innerHeight);
+  const target=useLowQuality?Math.min(1,Math.sqrt(1500000/pixels)):exhibitQuality?Math.min(2.5,Math.max(1.45,devicePixelRatio||1)):Math.min(1.65,devicePixelRatio||1);
+  const dpr=(exhibitQuality||useLowQuality?1:renderScale)*Math.min(target,Math.sqrt((exhibitQuality?8294400:4200000)/pixels),7680/Math.max(1,innerWidth,innerHeight));
+  drawWidth = innerWidth;
+  drawHeight = innerHeight;
+  world.width = Math.max(1,Math.round(drawWidth*dpr));
+  world.height = Math.max(1,Math.round(drawHeight*dpr));
+  if(renderer?.isThree && renderer.webgl){
+    renderer.webgl.setSize(world.width, world.height, false);
+  }
+  if(renderer?.surface&&renderer.surface!==world){renderer.surface.width=world.width;renderer.surface.height=world.height;}
+  fx.width = world.width; fx.height = world.height;
+  ink.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener('resize',resize);
+resize();
+
+function cameraBasis(cam) {
+  const s=Math.sin(cam.yaw), c=Math.cos(cam.yaw), p=Math.sin(cam.pitch), q=Math.cos(cam.pitch);
+  return {right:[c,0,-s],up:[-s*p,q,-c*p],forward:[s*q,p,c*q]};
+}
+
+function createCanvasRenderer() {
+  // Keep full perspective and collision behavior when graphics acceleration is unavailable.
+  const surface=gl?document.createElement('canvas'):world;
+  const ctx=surface.getContext('2d',{alpha:false});
+  if(!ctx)return null;
+  if(surface!==world){surface.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';world.after(surface);document.body.append($('fx'),$('vignette'));}
+  let lastDraw=-1;
+  let previousView;
+  let previousCamera;
+  function mesh(g){
+    const faces=[];
+    const d=g.data, texUV=new Map();
+    for(const [at,coords] of g.patches||[])for(let j=0;j<coords.length;j+=2)texUV.set(at+j/2,[coords[j]*g.art.width,coords[j+1]*g.art.height]);
+    const identical=(a,b)=>d[a]===d[b]&&d[a+1]===d[b+1]&&d[a+2]===d[b+2];
+    for(let i=0;i<d.length;i+=21){
+      const polygon=d.length-i>=42&&identical(i,i+21)&&identical(i+14,i+28)&&Math.abs(d[i+3]-d[i+24])<.005&&Math.abs(d[i+4]-d[i+25])<.005&&Math.abs(d[i+5]-d[i+26])<.005;
+      const indices=polygon?[i,i+7,i+14,i+35]:[i,i+7,i+14];
+      const points=indices.map(n=>[d[n],d[n+1],d[n+2]]);
+      const lo=Math.min(...points.map(a=>a[1])),hi=Math.max(...points.map(a=>a[1]));
+      if(hi<.01&&hi-lo>.03){if(polygon)i+=21;continue;}
+      const floor=hi<.20&&hi-lo<.001&&(Math.max(...points.map(a=>a[0]))-Math.min(...points.map(a=>a[0]))>3||Math.max(...points.map(a=>a[2]))-Math.min(...points.map(a=>a[2]))>3);
+      faces.push({points,uv:texUV.has(i/7)?indices.map(n=>texUV.get(n/7)):null,color:[d[i+3],d[i+4],d[i+5]],glow:d[i+6],floor,level:hi});
+      if(polygon)i+=21;
+    }
+    return {faces,art:g.art};
+  }
+  function frame(view,cam,force=false){
+    const now=performance.now();
+    if(!force&&view===previousView&&cam===previousCamera&&now-lastDraw<35)return;
+    lastDraw=now;previousView=view;previousCamera=cam;
+    const W=surface.width,H=surface.height;
+    const b=cameraBasis(cam), lens=lensScale();
+    const sx=W*lens[0]/2,sy=H*lens[1]/2;
+    const prof=palette[view.style]||palette.day;
+    const fog=rgb(prof[1]);
+    const gradient=ctx.createLinearGradient(0,0,0,H*.73);
+    gradient.addColorStop(0,prof[0]);gradient.addColorStop(.62,prof[0]);gradient.addColorStop(1,prof[1]);
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,W,H);
+    if(view.name==='title'||view.name==='sea'){
+      const sun=project(29,12,140,cam);
+      const px=(sun?.x??drawWidth*.78)*W/drawWidth,py=(sun?.y??drawHeight*.39)*H/drawHeight;
+      const spread=H*(view.style==='night'?.10:.24);
+      const halo=ctx.createRadialGradient(px,py,0,px,py,spread);
+      halo.addColorStop(0,view.style==='night'?'#e8dbb55a':'#ffd2a278');halo.addColorStop(1,'#ffbd8600');ctx.fillStyle=halo;
+      ctx.fillRect(px-spread,py-spread,spread*2,spread*2);
+    }
+    const elapsed=view.ritual?.elapsed??0;
+    const heat=view.name==='title'?.49:elapsed>=7?(elapsed>=19?Math.max(0,(25.4-elapsed)/6.4)*.32:.77):0;
+    const floors=[],shapes=[];
+    const far=view.name==='house'?30:200;
+    const light=view.lightsOff?.48:prof[3];
+    function append(model,mx=0,my=0,mz=0,angle=0,lean=0,unfold=1,pitch=0){
+      if(!model)return;
+      const c=Math.cos(angle),s=Math.sin(angle),k=Math.cos(lean),j=Math.sin(lean);
+      if(model!==view.fixed){
+        const d1=mx-cam.x,d2=mz-cam.z;
+        if(d1*b.forward[0]+d2*b.forward[2]<-13||Math.hypot(d1,d2)>far+6)return;
+      }
+      for(const f of model.faces){
+        let depth=0,averageX=0,averageZ=0;
+        const xyz=f.points.map(v=>{
+          const h=1.83+(v[1]-1.83)*unfold,vy=h*Math.cos(pitch)-v[2]*Math.sin(pitch),vz=h*Math.sin(pitch)+v[2]*Math.cos(pitch);const x=k*v[0]-j*vy;
+          const ax=c*x-s*vz+mx-cam.x,ay=j*v[0]+k*vy+my-cam.y,az=s*x+c*vz+mz-cam.z;
+          const z=ax*b.forward[0]+ay*b.forward[1]+az*b.forward[2];
+          depth+=z;averageX+=ax;averageZ+=az;
+          return [ax*b.right[0]+az*b.right[2],ax*b.up[0]+ay*b.up[1]+az*b.up[2],z];
+        });
+        if(xyz.every(v=>v[2]<.13)||depth/f.points.length>far)continue;
+        const clipped=[];
+        for(let i=0;i<xyz.length;i++){
+          const a=xyz[i],o=xyz[(i+1)%xyz.length];
+          if(a[2]>=.13)clipped.push(a);
+          if((a[2]<.13)!==(o[2]<.13)){
+            const t=(.13-a[2])/(o[2]-a[2]);clipped.push([lerp(a[0],o[0],t),lerp(a[1],o[1],t),.13]);
+          }
+        }
+        if(clipped.length<3)continue;
+        const points=clipped.map(v=>[W/2+v[0]/v[2]*sx,H/2-v[1]/v[2]*sy]);
+        if(points.every(p=>p[0]<0)||points.every(p=>p[0]>W)||points.every(p=>p[1]<0)||points.every(p=>p[1]>H))continue;
+        const z=depth/xyz.length;
+        const haze=clamp((z-(view.name==='house'?11:31))/(view.name==='house'?39:154),0,.92);
+        const warmth=heat*Math.max(0,1-Math.hypot(cam.x+averageX/xyz.length-(view.shipX||0),cam.z+averageZ/xyz.length-(view.shipZ||0))/32);
+        const color=f.color.map((n,i)=>Math.round(clamp(lerp(lerp(n*(light+warmth*.42)+[.15,.05,.008][i]*warmth,n,f.glow),fog[i],haze),0,1)*255));
+        const ready={points,art:model.art,uv:xyz.every(p=>p[2]>=.13)?f.uv:null,color:`rgb(${color.join(',')})`,z,level:f.level};
+        (f.floor?floors:shapes).push(ready);
+      }
+    }
+    append(view.fixed);
+    if(view.ship){
+      const z=view.shipZ-(view.shipRolling?clamp((now-view.shipRolling)/1000,0,3)*.72:0);
+      append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,0,z,view.shipAngle);
+      if(!view.street&&(view.name==='title'||view.name==='gallery'||(view.ritual&&elapsed>=1.5))&&elapsed<22){
+        const rise=!view.ritual?1:clamp((elapsed-1.5)/2.5,0,1);
+        const lowering=view.ritual?clamp((elapsed-20.2)/1.8,0,1):0;
+        append(elapsed>=7?view.ship.darkSails:view.ship.sails,view.shipX,0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
+      }
+    }
+    for(const actor of view.people){
+      if(actor.mesh?.sprite){
+        const foot=project(actor.x,0,actor.z,cam),head=project(actor.x,1.16,actor.z,cam);
+        if(!foot||!head||foot.depth>far)continue;
+        const height=(foot.y-head.y)*H/drawHeight,width=height*.60;
+        if(height<=0||foot.x<-width||foot.x>drawWidth+width)continue;
+        shapes.push({sprite:crowdTile(actor,cam),x:foot.x*W/drawWidth-width/2,y:head.y*H/drawHeight,width,height,z:foot.depth});
+        continue;
+      }
+      if(actor.pusher){const t=view.shipRolling?clamp((performance.now()-view.shipRolling)/1000,0,3):0;
+        const step=t>0&&t<3?Math.sin(t*10+actor.phase):0;
+        append(actor.mesh,actor.x,.024*Math.abs(step),actor.z-t*.72,actor.angle,step*.025);continue;}
+      append(actor.mesh,...actorOffset(actor,view),actor.angle);
+    }
+    if(view.customDraws){for(const d of view.customDraws)if(d.mesh&&!d.hidden)append(d.mesh,d.x||0,d.y||0,d.z||0,d.angle||0,d.tilt||0,d.unfold??1,d.pitch||0);}
+    if(view.roadside)drawRoadside(view,append);
+    if(view.travel)for(let i=0;i<12;i++)append(view.travel,6,0,62-((visualTime*11+i*13)%156));
+    floors.sort((a,b)=>a.level-b.level||b.z-a.z);shapes.sort((a,b)=>b.z-a.z);
+    function paint(list){
+      for(const shape of list){
+        if(shape.sprite){ctx.drawImage(shape.sprite,shape.x,shape.y,shape.width,shape.height);continue;}
+        ctx.beginPath();
+        ctx.moveTo(...shape.points[0]);
+        for(let i=1;i<shape.points.length;i++)ctx.lineTo(...shape.points[i]);
+        ctx.closePath();ctx.fillStyle=shape.color;ctx.fill();
+        if(shape.uv&&shape.art)for(let k=1;k<shape.points.length-1;k++){
+          const ids=[0,k,k+1];imageTriangle(ctx,shape.art,ids.map(i=>shape.uv[i]),ids.map(i=>({x:shape.points[i][0],y:shape.points[i][1]})));
+        }
+      }
+    }
+    paint(floors);paint(shapes);
+  }
+  return {mesh,frame,drop:()=>{},surface};
+}
+function lensScale() {
+  const aspect = drawWidth/drawHeight;
+  const fovBoost = settings.reduced ? 0 : sprintFov;
+  const y = Math.min(1.63,1.91*aspect) * (1 - fovBoost);
+  return [y/aspect,y];
+}
+function project(x,y,z,cam=camera) {
+  const b=cameraBasis(cam), a=lensScale();
+  const d=[x-cam.x,y-cam.y,z-cam.z];
+  const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2];
+  const depth=dot(b.forward);
+  if(depth<=.17) return null;
+  return {x:(.5+dot(b.right)*a[0]/(2*depth))*drawWidth,y:(.5-dot(b.up)*a[1]/(2*depth))*drawHeight,depth};
+}
+function face(g,a,b,c,col,glow=0) {
+  const u=b.map((v,i)=>v-a[i]), v=c.map((w,i)=>w-a[i]);
+  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  const mag=Math.hypot(...n)||1;
+  const shade = glow ? 1 : .70+.30*Math.abs((n[0]*-.28+n[1]*.90+n[2]*-.32)/mag);
+  const color=rgb(col).map(x=>x*shade);
+  for (const point of [a,b,c]) g.data.push(...point,...color,glow);
+}
+function quad(g,a,b,c,d,col,glow=0) {face(g,a,b,c,col,glow);face(g,a,c,d,col,glow);}
+function box(g,x,y,z,w,h,d,col,glow=0) {
+  const [xa,xb,ya,yb,za,zb] = [x-w/2,x+w/2,y-h/2,y+h/2,z-d/2,z+d/2];
+  const a=[xa,ya,za], b=[xb,ya,za], c=[xb,yb,za], e=[xa,yb,za], f=[xa,ya,zb], k=[xb,ya,zb], l=[xb,yb,zb], m=[xa,yb,zb];
+  quad(g,a,b,c,e,col,glow);quad(g,k,f,m,l,col,glow);quad(g,f,a,e,m,col,glow);
+  quad(g,b,k,l,c,col,glow);quad(g,e,c,l,m,col,glow);quad(g,f,k,b,a,col,glow);
+}
+function rod(g,a,b,r,col,ends=7,rEnd=r,glow=0) {
+  const axis=b.map((x,i)=>x-a[i]);
+  const length=Math.hypot(...axis) || 1;
+  const t=axis.map(n=>n/length);
+  const tmp=Math.abs(t[1])<.85?[0,1,0]:[1,0,0];
+  const right=[t[1]*tmp[2]-t[2]*tmp[1],t[2]*tmp[0]-t[0]*tmp[2],t[0]*tmp[1]-t[1]*tmp[0]];
+  const m=Math.hypot(...right)||1;
+  const q=right.map(n=>n/m);
+  const u=[t[1]*q[2]-t[2]*q[1],t[2]*q[0]-t[0]*q[2],t[0]*q[1]-t[1]*q[0]];
+  const tip=(p,radius,i)=>p.map((n,j)=>n+radius*(q[j]*Math.cos(i*2*PI/ends)+u[j]*Math.sin(i*2*PI/ends)));
+  for(let i=0;i<ends;i++){
+    const x=tip(a,r,i),y=tip(a,r,i+1),z=tip(b,rEnd,i+1),w=tip(b,rEnd,i);
+    quad(g,x,y,z,w,col,glow);face(g,a,y,x,col,glow);face(g,b,w,z,col,glow);
+  }
+}
+function cyl(g,x,y,z,r,h,col,s=8,rt=r,glow=0){rod(g,[x,y,z],[x,y+h,z],r,col,s,rt,glow);}
+function roof(g,x,y,z,w,d,raise,col,trim='#d2a35a') {
+  const run = [-.5,-.42,-.30,-.16,0,.16,.30,.42,.5];
+  const ridge = q=>y+raise*(1-Math.abs(q)*1.80)+.28*Math.pow(Math.abs(q)*2,5.5);
+  for(let k=0;k<run.length-1;k++) {
+    const r=run[k], t=run[k+1];
+    quad(g,[x-w/2,ridge(r),z+d*r],[x+w/2,ridge(r),z+d*r],[x+w/2,ridge(t),z+d*t],[x-w/2,ridge(t),z+d*t],col);
+  }
+  // Eave fascia trim & underside rafters
+  for(const s of [-1,1]){
+    box(g,x,ridge(.5*s)-.06,z+s*d*.49,w*1.02,.09,.12,trim,.08);
+  }
+  // Glazed tile ribs along both slopes
+  const ribCount = useLowQuality?10:Math.max(8,Math.min(42,Math.round(w*2.1)));
+  for(let i=-ribCount;i<=ribCount;i++) {
+    const rx = x + (i/ribCount)*w*.48;
+    for(const s of [-1,1]) rod(g,[rx,y+raise+.05,z],[rx,y+.34,z+d*.49*s],.028,trim,4);
+  }
+  // Upturned swallowtail (燕尾脊) eaves
+  const route=[[-.58,1.06],[-.51,.62],[-.38,.16],[-.22,.02],[0,0],[.22,.02],[.38,.16],[.51,.62],[.58,1.06]];
+  for(let j=0;j<route.length-1;j++)for(const s of [-1,1]) {
+    const [a,b]=route[j], [c,e]=route[j+1];
+    const z2 = z+s*d*.50;
+    rod(g,[x+w*a,y+.30+b*raise,z2],[x+w*c,y+.30+e*raise,z2],.065,trim,5);
+  }
+  // Main roof ridge with gilded swallowtail tips & central pearl/pagoda finial
+  rod(g,[x-w*.54,y+raise+.15,z],[x+w*.54,y+raise+.15,z],.105,trim,7);
+  for(const s of [-1,1]){
+    rod(g,[x+s*w*.50,y+raise+.15,z],[x+s*w*.60,y+raise+.58,z],.075,trim,6,.025,.14);
+    rod(g,[x+s*w*.56,y+raise+.42,z],[x+s*w*.64,y+raise+.72,z],.042,trim,5,.014,.18);
+  }
+  if(w>=5.5){
+    cyl(g,x,y+raise+.20,z,.18,.34,trim,8,.10,.22);
+    cyl(g,x,y+raise+.54,z,.12,.20,'#f2ca70',8,.03,.32);
+    for(const s of [-1,1]){
+      rod(g,[x+s*.55,y+raise+.24,z],[x+s*1.25,y+raise+.42,z],.07,'#d9a54a',6,.045,.16);
+      rod(g,[x+s*1.25,y+raise+.42,z],[x+s*1.65,y+raise+.22,z],.055,'#c78f3c',5,.03,.12);
+    }
+  }
+}
+function lantern(g,x,y,z,size=1,night=true) {
+  const r=.24*size;
+  if(renderer?.isThree&&size>.65){
+    const shine=night?.57:.09;
+    const tiers=[[-1,.58],[-.79,.81],[-.44,.99],[.01,1.04],[.43,.99],[.8,.81],[1,.58]];
+    for(let i=1;i<tiers.length;i++){
+      const [a,w]=tiers[i-1],[b,v]=tiers[i];
+      cyl(g,x,y+a*r,z,r*w,r*(b-a),['','#a42b21','#d94724','#ec6032','#e44a20','#c7331f','#a82719'][i],12,r*v,shine)
+    }
+    for(const v of [-1,1]){
+      cyl(g,x,y+(v>0?1:-1.12)*r,z,.61*r,.12*r,'#623c2b',10,.61*r,.06);
+      cyl(g,x,y+v*.735*r,z,.86*r,.046*r,'#ffd57c',12,.86*r,.25);
+    }
+    for(let i=-2;i<=2;i++){
+      const a=i*.57,px=Math.sin(a)*r,pz=-Math.cos(a)*r;
+      for(let j of [-1,1])rod(g,[x+px*.81,y+j*r*.8,z+pz*.81],[x+px*1.05,y,z+pz*1.05],.008,'#fca949',4,.007,.2);
+    }
+    cyl(g,x,y-1.46*r,z,.095*r,.3*r,'#da9426',6,.10*r,.23);
+    cyl(g,x,y-1.95*r,z,.149*r,.55*r,'#b73b20',6,.071*r,.22);return
+  }
+  cyl(g,x,y-r,z,r*.65,r*.57,'#9c3b29',8,r,night?.37:0);
+  cyl(g,x,y-r*.43,z,r,r*1.18,'#e47943',10,r*.88,night?.83:.16);
+  cyl(g,x,y+r*.75,z,r*.88,r*.42,'#e7a158',8,r*.5,night?.7:.07);
+  box(g,x,y-r-.04,z,r*.92,.07,r*.92,'#d6a44e');
+  rod(g,[x,y-r-.03,z],[x,y-r-.22*size,z],.02*size,'#d57b4c',4);
+}
+function rail(g,x,z,len,angle=0,col='#6e7d71') {
+  const t=p=>[x+Math.cos(angle)*p,z+Math.sin(angle)*p];
+  const [xa,za]=t(-len/2),[xb,zb]=t(len/2);
+  rod(g,[xa,.88,za],[xb,.88,zb],.042,col,5);
+  rod(g,[xa,.42,za],[xb,.42,zb],.026,col,5);
+  const count=Math.max(2,Math.ceil(len/2));
+  for(let i=0;i<=count;i++){const [a,b]=t(-len/2+i*len/count);cyl(g,a,0,b,.055,.9,col,5);}
+}

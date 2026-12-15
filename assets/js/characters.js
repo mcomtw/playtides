@@ -819,6 +819,8 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   return {
     isThree: true,
     isThreeHuman: true,
+    contact:ao,
+    rainReady:person==='extra'&&pose==='rest'?torsoGroup:null,
     group: root,
     disposables: [],
     setExpression,
@@ -908,6 +910,11 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
           armPivots[0].rotation.x *= 0.85;
           armPivots[1].rotation.x *= 0.85;
         }
+      }
+      if(this.rainHandle){
+        const lift=settings.reduced?0:Math.sin(phaseSeed+t*1.6)*.018;
+        armPivots[1].rotation.set(-1.344,0,0);
+        this.rainHandle.rotation.x=-.052+lift;
       }
     }
   };

@@ -127,69 +127,17 @@ function setMix(){
   if(!settings.effects){stopBurn();stopVoice();}
   syncScore();
 }
-function readTrack(which){
-  if(!scoreCache.has(which)){
-    const pending=fetch(SCORE_MEDIA[which]).then(r=>{
-      if(!r.ok)throw new Error('無法載入音樂');
-      return r.arrayBuffer()
-    }).then(buffer=>new Promise((resolve,reject)=>audioCtx.decodeAudioData(buffer,resolve,reject)));
-    scoreCache.set(which,pending);
-    pending.catch(()=>{if(scoreCache.get(which)===pending)scoreCache.delete(which);});
-  }
-  return scoreCache.get(which);
-}
-function trackForScene(){
-  if(modal==='vessel'&&vesselRoom)return 'tide'+vesselRoom.year;
-  if(mode==='title'&&modal==='settings')return 'home';
-  if(mode==='title'||mode==='intro'||mode==='ending')return '';
-  if(mode==='chapter')return afterLoss?'after':'home';
-  if(['album','epilogue','closing','credits'].includes(mode))return 'album';
-  return mode==='memorial'||(mode==='play'&&(afterLoss||current?.year===2024))?'after':'home';
-}
-function fadeScore(){
-  if(!musicPlayback)return;
-  const {src,level}=musicPlayback,t=audioCtx.currentTime;
-  level.gain.setTargetAtTime(0,t,.19);
-  try{src.stop(t+1.15);}catch{}
-  musicPlayback=null;
-}
+
 function startScoreBuffer(key,buffer,offset,when,loop){
   const src=audioCtx.createBufferSource(),level=audioCtx.createGain();
   src.buffer=buffer;src.loop=loop;
-  if(key==='album'&&loop){src.loopStart=SCORE_TIMES.album.loopStart;src.loopEnd=SCORE_TIMES.album.loopEnd;}
+  if(loop)src.loopEnd=Math.min(buffer.duration,CUE_LENGTHS[key]||buffer.duration);
   level.gain.setValueAtTime(0,when);src.connect(level);level.connect(buses.music);
   src.onended=()=>{src.disconnect();level.disconnect();};
   src.start(when,Math.min(Math.max(0,offset),buffer.duration-.025));
   return {key,src,level,offset,began:when,duration:buffer.duration};
 }
-let retryScoreAt=0;
-function syncScore(){
-  if(!audioCtx||audioCtx.state!=='running')return;
-  const key=settings.music?trackForScene():'';
-  if(key!==musicKey||(!musicPlayback&&musicRequest===0&&key&&settings.music&&performance.now()>retryScoreAt)){
-    const ticket=++musicSerial;musicRequest=ticket;
-    fadeScore();musicKey=key;musicDuck=-1;
-    for(const cached of scoreCache.keys())if(cached!==key)scoreCache.delete(cached);
-    if(!key||!settings.music){musicRequest=0;return;}
-    readTrack(key).then(buffer=>{
-      if(ticket!==musicSerial||musicKey!==key)return;
-      const credits=key==='album'&&mode==='credits';
-      const offset=credits?SCORE_TIMES.album.creditsStart+Math.max(0,creditElapsed/1000-creditLead):0;
-      musicPlayback=startScoreBuffer(key,buffer,offset,audioCtx.currentTime,!credits);
-      musicDuck=-1;updateScoreLevel();
-    }).catch(()=>{if(ticket===musicSerial){scoreCache.delete(key);musicRequest=0;retryScoreAt=performance.now()+12000;}});
-  }
-  updateScoreLevel();
-}
-function updateScoreLevel(){
-  if(!musicPlayback)return;
-  const quiet=sceneView?.ritual&&!sceneView.ritual.postview&&mode==='play';
-  const volume=modal==='vessel'?.34:mode==='rail'?.28:quiet?.24:modal==='dialogue'?.36:musicKey==='album'?.90:current?.style==='storm'?.46:.62;
-  if(volume===musicDuck)return;
-  musicDuck=volume;
-  const time=Math.max(audioCtx.currentTime,musicPlayback.began);
-  musicPlayback.level.gain.setTargetAtTime(volume,time,modal==='dialogue'?.09:.38);
-}
+
 function cueCreditMusic(){
   const previous=musicPlayback;
   if(previous?.key!=='album'||!previous.src.loop||audioCtx.state!=='running')return 0;
@@ -203,8 +151,8 @@ function cueCreditMusic(){
   previous.level.gain.setTargetAtTime(0,downbeat,.085);
   previous.src.stop(downbeat+.58);
   musicPlayback=startScoreBuffer('album',previous.src.buffer,score.creditsStart,downbeat,false);
-  musicPlayback.level.gain.linearRampToValueAtTime(.90,downbeat+.085);
-  musicDuck=.90;
+  musicPlayback.level.gain.linearRampToValueAtTime(.72,downbeat+.085);
+  musicDuck=.72;
   return lead;
 }
 
@@ -280,6 +228,7 @@ function layerAmbience(type){
   const layers={
     sea:[[680,.083,.108,.06,-.58],[1340,.051,.153,.042,.63],[215,.069,.071,.045,.04]],
     rain:[[2700,.063,.42,.017,-.62],[4180,.046,.35,.016,.49],[144,.105,.11,.08,.23]],
+    drizzle:[[1940,.028,.23,.008,-.69],[4770,.025,.14,.009,.65],[740,.022,.27,.008,.3],[323,.033,.16,.012,-.34]],
     street:[[493,.033,.20,.015,.62],[842,.021,.073,.014,-.67]],
     car:[[80,.09,.54,.035,-.3]],rail:[[108,.094,4.47,.035,.48]]
   }[type]||[];
@@ -298,7 +247,7 @@ function layerAmbience(type){
 }
 let streetPulseTime=-1;
 function processionSound(){
-  if(!audioCtx||audioCtx.state!=='running'||!settings.ambience||bedType!=='street'||mode!=='play'||modal||!sceneView?.ship)return;
+  if(!audioCtx||audioCtx.state!=='running'||!settings.ambience||!['drizzle','street'].includes(bedType)||mode!=='play'||modal||!sceneView?.ship)return;
   const now=audioCtx.currentTime;
   if(now<streetPulseTime)return;
   const sx=sceneView.shipX-camera.x,sz=sceneView.shipZ-camera.z;
@@ -323,11 +272,12 @@ function soundscape(request){
   if(!audioCtx||!settings.ambience||audioCtx.state!=='running')return;
   let type=request;
   if(type==='auto') type=mode==='rail'||mode==='ending'?'rail':mode==='car'?'car':mode==='title'?'sea':mode==='play'&&current?.style==='storm'&&!done('window')?'rain':mode==='play'&&current?.zone==='sea'?'sea':mode==='play'&&current?.zone!=='house'?'street':'none';
+  if(type==='street'&&sceneView?.drizzle)type='drizzle';
   if(type===bedType)return;
   silence();
   if(type==='none')return;
   bedType=type;
-  const profile={sea:[390,.115,.16,.068],rain:[1060,.16,.57,.028],rail:[240,.185,5.5,.047],car:[138,.13,2.2,.018],street:[272,.055,.19,.022]}[type];
+  const profile={drizzle:[1085,.078,.165,.019],sea:[390,.115,.16,.068],rain:[1060,.16,.57,.028],rail:[240,.185,5.5,.047],car:[138,.13,2.2,.018],street:[272,.055,.19,.022]}[type];
   if(!profile)return;
   const [filterHz,volume,rate,swing]=profile;
   const source=audioCtx.createBufferSource();source.buffer=noiseBuffer;source.loop=true;
@@ -337,7 +287,7 @@ function soundscape(request){
   const lfo=audioCtx.createOscillator();const level=audioCtx.createGain();
   lfo.frequency.value=rate;level.gain.value=swing;lfo.connect(level);level.connect(gain.gain);
   source.start();lfo.start();gain.gain.setTargetAtTime(volume,audioCtx.currentTime,.18);
-  audioBeds.push({source,gain,lfo,depth:level});layerAmbience(type);
+  audioBeds.push({source,gain,lfo,depth:level});layerAmbience(type);if(type==='drizzle')canopyPatina();
 }
 function tone(freq,duration,volume,type='sine',delay=0){
   if(!audioCtx||!settings.effects)return;
@@ -348,7 +298,7 @@ function tone(freq,duration,volume,type='sine',delay=0){
 }
 function ding(){tone(532,.34,.055,'sine');tone(704,.36,.039,'sine',.15);}
 function stopVoice(){
-  if(voiceClip){voiceClip.onended=null;voiceClip.pause();voiceClip=null;}
+  if(voiceClip){voiceClip.onerror=null;voiceClip.onended=null;voiceClip.pause();voiceClip=null;}
   if(voiceRoute){voiceRoute.disconnect();voiceRoute=null;}
   if('speechSynthesis'in window)window.speechSynthesis.cancel();
   clearTimeout(autoVoice);
@@ -1525,6 +1475,7 @@ function showRenderError(){
   p.append(btn('重新載入',()=>location.reload(),'primary'));
 }
 function startNew(){
+  reserveJourney();
   if(!renderer){showRenderError();return;}
   if(game.segment!=='intro'){
     const p=modalOpen('newgame');header(p,'旅程','從2018年重新開始？');
@@ -1685,7 +1636,9 @@ let fadeBusy=false,changingScene=false,followingScene=null;
 function sceneChange(swap){
   if(fadeBusy){if(changingScene)followingScene=swap;return;}
   fadeBusy=true;resetInput();
-  const veil=$('scene-fade'),out=settings.reduced?45:450,inside=settings.reduced?60:550;
+  const soft=swap===taiwanMap||mode==='map'||mode==='approach'||mode==='rail'||swap===openingMessage;
+  const veil=$('scene-fade'),out=settings.reduced?35:soft?220:380,inside=settings.reduced?65:soft?340:470;
+  veil.classList.toggle('film-blend',soft);
   veil.classList.add('busy');veil.style.transition='opacity '+out+'ms ease-in-out';veil.style.opacity='1';
   setTimeout(()=>{
     changingScene=true;
@@ -1721,7 +1674,7 @@ const chapterWords={
   ]
 };
 function chapterFilm(year,after){
-  mode='chapter';afterLoss=year>=2023;clearSceneUi();soundscape('none');$('title').hidden=true;
+  cardYear=year;mode='chapter';afterLoss=year>=2023;syncScore();clearSceneUi();soundscape('none');$('title').hidden=true;
   const root=cinema('chapterFilm'),page=btn('',turn,'chapterPage');root.append(page);
   let i=0,finished=false;
   function show(){
@@ -1736,9 +1689,10 @@ function chapterFilm(year,after){
   }
   show();page.focus({preventScroll:true});
 }
-function intro(){warmMedia(OPENING_RECORDING);sceneChange(()=>chapterFilm(2018,openingMessage));}
+function intro(){reserveJourney();sceneChange(()=>chapterFilm(2018,openingMessage));}
 function enterScene(index,announce){
   const scene=story[index],year=scene.year;
+  prepareCue(cueByScene[scene.id],true);
   const cards=scene.id==='home21'||scene.id==='street24'||(scene.id==='street18'&&game.replayYear===2018);
   sceneChange(()=>{
     if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce);});
@@ -1775,8 +1729,8 @@ const GOT_IT_STICKER_SVG=`<svg viewBox="0 0 110 110" fill="none" xmlns="http://w
 </svg>`;
 
 function openingMessage(){
-  warmMedia(LINBIAN_BROADCAST);
-  mode='intro';clearSceneUi();soundscape('none');unlockPointer();
+  reserveJourney();
+  mode='intro';syncScore();clearSceneUi();soundscape('none');unlockPointer();
   const root=cinema('film'),phone=el('div',undefined,'lineVoicePhone'),screen=el('div',undefined,'lineScreen');
   const st=el('div',undefined,'lineStatus');st.append(el('span','21:14'),el('span','中華電信 4G　86% ▰'));
   const top=el('div',undefined,'lineTopBar');
@@ -1824,6 +1778,7 @@ function openingMessage(){
     dockLabel.textContent='點選下方「收到！」貼圖回覆阿公（上方語音仍可點擊重聽）';
   }
 
+  let voiceAttempt=0;
   function startVoicePlayback(){
     if(sent)return;
     stopVoice();
@@ -1833,12 +1788,11 @@ function openingMessage(){
     const audible=settings.effects&&channelVolume('effects')>0;
     if(!audible){fallback=true;clip=null;return;}
     try{
-      clip=new Audio(OPENING_RECORDING);
-      voiceClip=clip;
-      if(audioCtx&&buses){try{voiceRoute=audioCtx.createMediaElementSource(clip);voiceRoute.connect(buses.effects);}catch{voiceRoute=null;}}
-      if(!voiceRoute)clip.volume=channelVolume('effects');
-      clip.onerror=()=>{fallback=true;clip=null;};
-      clip.play().catch(()=>{fallback=true;clip=null;});
+      const take=startClip(OPENING_RECORDING);clip=take;
+      const failed=()=>{if(voiceClip===take&&clip===take&&!sent){fallback=true;clip=null;hint.textContent='點一下語音按鈕可重試。'}};
+      take.onerror=failed;
+      const ticket=++voiceAttempt;
+      take.play().catch(()=>{if(ticket===voiceAttempt)failed()});
     }catch{fallback=true;clip=null;}
   }
 
@@ -1879,7 +1833,7 @@ function openingMessage(){
           hint.textContent='語音播放完畢（點擊可重聽）';unlockReply();
         }else if(clip.currentTime>clock+.0001){
           clock=clip.currentTime;waiting=0;
-        }else if(!document.hidden&&(waiting+=dt)>1.8){
+        }else if(!document.hidden&&(waiting+=dt)>7.5){
           fallback=true;clip.pause();clip=null;
         }
       }
@@ -1893,65 +1847,29 @@ function openingMessage(){
   requestAnimationFrame(tick);
 }
 
-const SCORE_TIMES={"home":{"length":54.05841760219192,"loopStart":16.752626067918424,"loopEnd":25.078939101877637,"coda":41.73156516979607},"after":{"length":50.474664499711,"loopStart":23.09648361760163,"loopEnd":34.59472542640245,"coda":34.59472542640245},"album":{"length":63.42,"beat":0.8333333333333334,"loopStart":20.12,"loopEnd":30.12,"downbeat":0.12,"creditsStart":30.12,"climax":57.92}};
+const SCORE_TIMES={album:{length:88.9166667,beat:60/72,loopStart:0,loopEnd:160/3,downbeat:0,creditsStart:160/3,climax:250/3}};
+const CUE_LENGTHS={"launch": 49.23076923076923, "lanes": 38.01980198019802, "table": 51.891891891891895, "still": 54.08450704225352, "mist": 46.829268292682926, "sea": 30.0, "empty": 32.0, "gale": 43.63636363636363, "march": 41.29032258064516, "bowl": 55.65217391304348, "album": 53.333333333333336, "tide2018": 21.0989010989011, "tide2021": 25.263157894736842, "tide2024": 23.703703703703702};
 const SCORE_MEDIA={
-  tide2018:'./assets/audio/tide-2018.mp3',tide2021:'./assets/audio/tide-2021.mp3',tide2024:'./assets/audio/tide-2024.mp3',
-  "home": "./assets/audio/home.mp3",
-  "after": "./assets/audio/after.mp3",
-  "album": "./assets/audio/album.mp3"
+  "launch": "./assets/audio/launch.mp3",
+  "lanes": "./assets/audio/lanes.mp3",
+  "table": "./assets/audio/table.mp3",
+  "still": "./assets/audio/still.mp3",
+  "mist": "./assets/audio/mist.mp3",
+  "sea": "./assets/audio/sea.mp3",
+  "empty": "./assets/audio/empty.mp3",
+  "gale": "./assets/audio/gale.mp3",
+  "march": "./assets/audio/march.mp3",
+  "bowl": "./assets/audio/bowl.mp3",
+  "album": "./assets/audio/album.mp3",
+  "tide2018": "./assets/audio/tide-2018.mp3",
+  "tide2021": "./assets/audio/tide-2021.mp3",
+  "tide2024": "./assets/audio/tide-2024.mp3"
 };
 const FLIGHT_MP4='./assets/video/flight.mp4';
 const FLIGHT_WEBM='./assets/video/flight.webm';
 const NTNU_LOGO='./assets/art/ntnu.png';
 const DIGI_LOGO='./assets/art/digihumanity.png';
-function taiwanMap(){
-  mode='map';stopVoice();
-  const root=cinema('journeyFilm'),video=el('video');
-  video.className='journeyVideo';video.muted=true;video.defaultMuted=true;video.autoplay=true;video.playsInline=true;
-  video.controls=false;video.disablePictureInPicture=true;video.disableRemotePlayback=true;video.preload='auto';
-  video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
-  video.setAttribute('aria-label','從臺灣上空一路靠近屏東林邊車站');
-  const caption=el('div',undefined,'journeyCaption');
-  caption.append(el('span','2018 年　・　南下','journeyDate'),el('p','我是林予安。阿公，我在回家的路上了。'));
-  root.append(video,caption);syncScore();
-  let fading=false,attempt=0,retry=null;
-  const mp4=!!video.canPlayType('video/mp4; codecs="avc1.42E01E"');
-  const files=mp4?[FLIGHT_MP4,FLIGHT_WEBM]:[FLIGHT_WEBM,FLIGHT_MP4];
-  const advance=()=>{if(!alive())return;fading=true;video.pause();video.removeAttribute('src');video.load();stationFlyby()};
-  const skip=btn('略過影片',advance,'skip-flight');
-  skip.hidden=true;root.append(skip);
-  const delayTimer=setTimeout(()=>{if(alive())skip.hidden=false},2600);
-  const alive=()=>mode==='map'&&video.isConnected&&!fading;
-  function prompt(label,action){
-    retry?.remove();retry=btn(label,()=>{retry.remove();retry=null;action();},'filmPlay');
-    root.append(retry);
-  }
-  function play(){
-    if(!alive()||document.hidden)return;
-    video.play().catch(error=>{
-      if(!alive()||document.hidden)return;
-      if(error.name==='NotAllowedError')prompt('播放旅程影片',play);
-    });
-  }
-  function loadFilm(){
-    if(!alive())return;
-    retry?.remove();video.src=files[attempt];
-    video.load();play();
-  }
-  video.addEventListener('error',()=>{
-    if(!alive())return;
-    if(attempt++===0)loadFilm();
-    else {skip.hidden=false;prompt('重新播放旅程影片',()=>{attempt=0;loadFilm()})}
-  });
-  let broadcastStarted=false;
-  video.addEventListener('playing',()=>{retry?.remove();if(!broadcastStarted){broadcastStarted=true;autoVoice=setTimeout(()=>{if(mode==='map'||mode==='approach'||mode==='rail')playStationBroadcast('下一站，林邊火車站。下車旅客請提前準備。');},450);}});
-  video.addEventListener('timeupdate',()=>{caption.style.opacity=String(clamp((4.7-video.currentTime)/1.3,0,1));});
-  video.addEventListener('ended',()=>{
-    if(!alive())return;
-    clearTimeout(delayTimer);advance();
-  });
-  loadFilm();
-}
+function taiwanMap(){flyToLinbian()}
 let approachStart=0,approachDuration=0;
 function stationFlyby(){sceneChange(()=>showstationFlyby());}
 function showstationFlyby(){
@@ -1999,12 +1917,9 @@ function playStationBroadcast(fallbackWords){
   const vol=channelVolume('effects');
   if(!settings.effects||vol<=0)return;
   try{
-    const clip=new Audio(LINBIAN_BROADCAST);
-    voiceClip=clip;
-    if(audioCtx&&buses){try{voiceRoute=audioCtx.createMediaElementSource(clip);voiceRoute.connect(buses.effects);}catch{voiceRoute=null;}}
-    if(!voiceRoute)clip.volume=vol;
-    clip.onerror=()=>{if(fallbackWords&&!speak(fallbackWords))showToast('下一站，林邊。');};
-    clip.play().catch(()=>{if(fallbackWords&&!speak(fallbackWords))showToast('下一站，林邊。');});
+    const clip=startClip(LINBIAN_BROADCAST);
+    const fail=()=>{if(voiceClip===clip&&fallbackWords&&!speak(fallbackWords))showToast('下一站，林邊。')};
+    clip.onerror=fail;clip.play().catch(fail);
   }catch{if(fallbackWords&&!speak(fallbackWords))showToast('下一站，林邊。');}
 }
 function showtrainRide(){
@@ -2053,7 +1968,7 @@ function openScene(index,announce){
   current={...story[index],targets:story[index].targets.map(t=>({...t}))};mode='play';transitioning=true;ritualTarget=null;
   navigation=null;navigationStamp=0;
   game.index=index;game.segment='play';$('title').hidden=true;
-  setView(current);
+  syncScore();setView(current);
   const ritual=current.targets.find(t=>t.ritual&&done(t.id));
   if(ritual){faceBoat(sceneView);sceneView.style='dawn';sceneView.ritual={elapsed:26,postview:true};}
   save();soundscape('auto');updateTasks();updateVisibility();
@@ -3150,8 +3065,8 @@ document.addEventListener('visibilitychange',()=>{
   }else{
     if(audioCtx)audioCtx.resume().catch(()=>{});
     if('speechSynthesis'in window)window.speechSynthesis.resume();
-    if(voiceClip&&settings.effects)voiceClip.play().catch(()=>{});
-    if(video&&!video.ended)video.play().catch(()=>{});
+    if(voiceClip&&settings.effects&&!voiceClip.ended)voiceClip.play().catch(()=>{});
+    if(video&&!video.ended&&!fadeBusy)video.play().catch(()=>{});
   }
 });
 document.addEventListener('pointerlockchange',()=>{
@@ -3269,6 +3184,9 @@ function setBootProgress(pct,label){
 function nextFrame(){return new Promise(r=>requestAnimationFrame(()=>r()));}
 async function bootGame(){
   clientHint();
+  const directYear=Number(new URL(location.href).searchParams.get('tour'));
+  prepareCue([2018,2021,2024].includes(directYear)?'tide'+directYear:'launch',true);
+  if(!directYear&&settings.effects&&!navigator.connection?.saveData)reserveVoice(OPENING_RECORDING);
   setBootProgress(10,'準備環境與儲存設定…');
   if(document.readyState==='loading'){
     await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
@@ -3312,7 +3230,7 @@ async function bootGame(){
 
 /* === 版本號、更新日誌與問題反饋模組 === */
 (function initVersionAndFeedback(){
-  const GAME_VERSION = 'v27.0';
+  const GAME_VERSION = '2026/12/16';
 
   // 設定區：
   // 1) 推薦使用 Google Apps Script 網頁應用程式網址（可同時接收文字與截圖並存入 Google 雲端硬碟＋試算表）
@@ -3431,7 +3349,7 @@ async function bootGame(){
       ]
     },
     {
-      date: '2026/12/25',
+      date: '早期更新',
       items: [
         '優化整體劇情與角色互動細節。',
         '新增王船展間角色解說與實景照片補充。',
@@ -3439,8 +3357,8 @@ async function bootGame(){
         '精緻化升級畫面呈現與場景細節，並修正已知問題。'
       ]
     },
-    {date:'v26.1',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。']}
-    ,{date:'v27.0',items:['加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']}
+    {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
+    {date:'2026/12/16',items:['重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','辛丑年的街上落起小雨。看看撐傘的行人和水窪裡的倒影。','改善濕地光影和細節，版本號改用日期。']}
   ];
 
   const verBtn = $('version-btn');

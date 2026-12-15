@@ -24,7 +24,7 @@ function syncCopyUI(){
  if(!b||!hint)return;
  b.textContent=offlineBusy?'正在下載…':availableOffline?'移除離線檔案':'下載離線版';
  b.disabled=offlineBusy;
- hint.textContent=offlineText||(availableOffline?'已可離線遊玩。請用此瀏覽器開啟原網址。':'下載約 16 MB，斷網後仍可用原網址遊玩。')
+ hint.textContent=offlineText||(availableOffline?'已可離線遊玩。請用此瀏覽器開啟原網址。':'下載約 22 MB，斷網後仍可用原網址遊玩。')
 }
 async function offlineState(){
  try{
@@ -85,12 +85,7 @@ function describeFailure(){
   const retry=document.createElement('button');retry.id='reload-game';retry.textContent='重新載入';retry.onclick=()=>location.reload();label.parentElement.after(retry)
  }
 }
-const warmed=new Set();
-function warmMedia(url){
- if(!url||warmed.has(url)||navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType))return;
- warmed.add(url);
- const l=document.createElement('link');l.rel='prefetch';l.href=url;l.fetchPriority='low';document.head.append(l)
-}
+
 function clientHint(){
  if(!fullAvailable)return;
  const button=btn('全螢幕',setFullscreen,'fullscreen-label');

@@ -19,7 +19,7 @@ function coastalSky(style,T){
     disc:{value:new THREE.Vector3(...(title?[.81,.154,-.616]:[T.sun[0],T.sun[1],-T.sun[2]])).normalize()},
     skyTop:{value:from(title?'#102841':T.zen)},skyLow:{value:from(title?'#ffd29c':T.hor)},
     skyMid:{value:from(title?'#446983':T.mid)},silk:{value:from(T.sunCol)},
-    hill:{value:from(T.mtn)},night:{value:night?1:0},warm:{value:warm?1:0},fine:{value:1}
+    hill:{value:from(T.mtn)},cover:{value:0},night:{value:night?1:0},warm:{value:warm?1:0},fine:{value:1}
   };
   const mat=new THREE.ShaderMaterial({
     uniforms,side:THREE.BackSide,depthWrite:false,toneMapped:false,
@@ -31,7 +31,7 @@ function coastalSky(style,T){
     }`,
     fragmentShader:`varying vec3 ray;
     uniform sampler2D seeds;
-    uniform float phase,night,warm,fine;
+    uniform float phase,night,warm,fine,cover;
     uniform vec3 disc,skyTop,skyMid,skyLow,silk,hill;
     float field(vec2 v){return texture2D(seeds,(v+.5)/256.).r;}
     float banks(vec2 p){
@@ -57,6 +57,13 @@ function coastalSky(style,T){
       vec3 cc=mix(under,lit,.67*exp(-19.*abs(f-.555))*(1.-night));
       cc+=silk*exp(-glow*6.)*.31;
       col=mix(col,cc,cloud*.75);
+      if(cover>0.){
+        float grey=smoothstep(.21,.57,f);
+        vec3 storm=mix(skyLow,skyMid,smoothstep(0.,.43,h));
+        storm=mix(storm,skyTop,smoothstep(.22,.89,h));
+        storm=mix(storm,skyMid*(1.15-.45*grey)+vec3(.065,.058,.053)*f,smoothstep(.015,.19,h));
+        col=mix(col,storm,cover);
+      }
       float radius=mix(.029,.021,night);
       col+=silk*exp(-22.*glow)*.36;
       col=mix(col,mix(vec3(1.,.985,.825),vec3(.93,.96,.97),night),1.-smoothstep(radius-.0016,radius+.0016,glow));
@@ -120,10 +127,10 @@ function tideFrame(mesh){
 function surfaceWork(view){
   const kind=view.street?1:view.name==='house'?2:['title','sea','easter_beach'].includes(view.name)?3:0;
   if(!kind||!view.fixed?.group)return;
-  view.finish={type:{value:kind},rain:{value:view.style==='after'?1:0},noise:{value:districtNoise()},amount:{value:1}};
+  view.finish={type:{value:kind},rain:{value:view.style==='after'||view.drizzle?1:0},noise:{value:districtNoise()},amount:{value:1}};
   for(const mesh of view.fixed.group.children){
     const mat=mesh.material;if(!mat?.isMeshStandardMaterial||mat.map)continue;
-    mat.customProgramCacheKey=()=>'district27f';
+    mat.customProgramCacheKey=()=>view.pavement?'rain16':'coast16';
     mat.onBeforeCompile=sh=>{
       Object.assign(sh.uniforms,{dgField:view.finish.noise,dgKind:view.finish.type,dgWet:view.finish.rain,dgAmount:view.finish.amount});
       sh.vertexShader='varying vec3 dgPos;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dgPos=position;');
@@ -140,7 +147,7 @@ function surfaceWork(view){
             float spots=smoothstep(.48,.67,offset*.82+grain.y*.1+grit*.08);
             diffuseColor.rgb*=.79+.31*grain.x+.14*(grit-.48)+.105*(offset-.5);
             diffuseColor.rgb*=1.-.34*dgWet*spots;
-            roughnessFactor=mix(.91,.145,spots*dgWet);
+            roughnessFactor=mix(.91,.265,spots*dgWet);
           }else if(w.z>35.&&w.y>.1&&w.y<.21){
             vec2 stone=floorUV*vec2(.68,.97);stone.x+=.5*mod(floor(stone.y),2.);
             vec2 a=abs(fract(stone)-.5);
@@ -175,6 +182,7 @@ function surfaceWork(view){
         }
       }
       `);
+      if(view.pavement)wetFinish(sh,view.pavement);
     }
   }
 }

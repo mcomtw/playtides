@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#251f1a">
-<meta name="game-version" content="27.0.donggang">
+<meta name="game-version" content="2026/12/16">
 <meta name="description" content="在瀏覽器走進2018、2021與2024年的東港迎王。跟著林予安走過三次回家，從街口一路看到海邊送王。">
 <title>到了，打給我｜東港迎王的三次回家</title>
 
+<link rel="preload" as="image" href="./assets/video/flight-cover.jpg" fetchpriority="low">
 <link rel="icon" href="./assets/art/boat.svg" type="image/svg+xml">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./assets/art/boat-192.png">
@@ -33,6 +34,8 @@ window.addEventListener('error',function(e){
 <script defer src="./assets/js/characters.js"></script>
 <script defer src="./assets/js/places.js"></script>
 <script defer src="./assets/js/story.js"></script>
+<script defer src="./assets/js/score.js"></script>
+<script defer src="./assets/js/drizzle.js"></script>
 <script defer src="./assets/js/game.js"></script>
 </head>
 <body>
@@ -52,7 +55,7 @@ window.addEventListener('error',function(e){
   <div class="title-body"><span class="kicker">第一人稱敘事遊戲</span><h1>到了，打給我</h1><p class="subtitle">東港迎王的三次回家</p><p class="introtext"><span>2018 年，我借了一台相機回東港拍迎王。</span><span>阿公在街口等我。姑姑還特地交代，</span><span>「拍到幾點都沒關係，飯會留給你。」</span></p>
 <p class="mobile-desktop-tip" role="note">建議使用電腦，能看見更多場景細節。</p><div class="row"><button id="start" class="primary">開始旅程</button><button id="resume" hidden>繼續上次旅程</button><button id="vessel-open">王船展間</button><button id="title-controls" class="quiet">操作說明</button><button id="title-settings" class="quiet">設定</button></div><div id="replays" class="row" hidden style="margin-top:.75rem"></div></div>
   <div class="years"><span class="year"><b>2018</b>戊戌正科</span><span class="year"><b>2021</b>辛丑正科</span><span class="year"><b>2024</b>甲辰正科</span></div>
-  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">v27.0</button>
+  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">2026/12/16</button>
 </main>
 <div id="tags" hidden></div>
 <div id="hud" hidden><div id="chapter-info"><div id="chapter-date"></div><div id="place"></div><div id="task"></div><div id="task-progress" aria-live="polite"></div><ul id="task-list"></ul></div><nav id="tools" aria-label="遊戲選單"><button id="hud-book" title="J">相冊</button><button id="hud-map" title="M">地圖</button><button id="hud-pause" title="Esc">暫停</button></nav><aside id="wayfinding" aria-label="步行引導"><button id="minimap-button" aria-label="開啟步行地圖" title="點選查看地圖"><canvas id="minimap" width="240" height="220" aria-hidden="true"></canvas></button><div id="nav-goal"></div><div id="nav-distance"></div></aside><div id="crosshair" aria-hidden="true"></div><div id="compass-tip" hidden></div><button id="interaction" hidden></button><span id="retarget" hidden></span><div id="controls-hint"><kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　點擊畫面隱藏游標　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖</div><div id="state-chip"></div></div>
@@ -72,7 +75,7 @@ window.addEventListener('error',function(e){
     <header class="dg-modal-head">
       <div class="dg-modal-title-wrap">
         <h2 id="changelog-title">更新日誌</h2>
-        <span class="dg-ver-pill">v27.0</span>
+        <span class="dg-ver-pill">2026/12/16</span>
       </div>
       <div class="dg-head-actions">
         <button type="button" id="changelog-sort-btn" class="dg-sort-btn" title="切換日期排序">由新到舊</button>
@@ -91,7 +94,7 @@ window.addEventListener('error',function(e){
     <header class="dg-modal-head">
       <div class="dg-modal-title-wrap">
         <h2 id="feedback-title">問題反饋</h2>
-        <span class="dg-ver-pill">v27.0</span>
+        <span class="dg-ver-pill">2026/12/16</span>
       </div>
       <div class="dg-head-actions">
         <button type="button" id="feedback-close-btn" class="dg-close-btn" aria-label="關閉問題反饋">✕</button>

@@ -20,8 +20,8 @@ function streetShell(g, name, weather) {
     for(let j=0;j<chars.length;j++)brush.fillText(chars[j],x+122,t+256+(j-(chars.length-1)/2)*Math.min(148,453/chars.length))
   }
   const shopUV=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(p=>p.map(v=>v/2048));
-  const wet=weather==='after';
-  const warmNight=weather==='night'||weather==='eve'||weather==='dawn';
+  const wet=weather==='after'||weather==='rain'||weather==='duskRain';
+  const warmNight=weather==='duskRain'||weather==='night'||weather==='eve'||weather==='dawn';
   box(g,0,-.26,40,170,.43,201,'#666d68');
   box(g,0,-.047,39,19,.15,110,wet?'#4e6268':'#727870');
   // Road lane markings & white edge lines
@@ -1946,6 +1946,7 @@ function buildView(spec) {
   const g=geom();
   const view = {id:spec.id,year:spec.year,lightsOff:spec.id==='back21',name:spec.zone,style:spec.style,people:[],signs:[],street:spec.zone==='street'||spec.zone==='temple',ritual:null,blocks:[]};
   const y=spec.year||2018;
+  view.drizzle=!!(y===2021&&view.street);
   if(spec.zone==='house'){
     view.customDraws=[];
     view.props={};
@@ -2035,7 +2036,7 @@ function buildView(spec) {
       });
     }
   } else {
-    streetGeometry(g,spec.zone,spec.style);
+    streetGeometry(g,spec.zone,view.drizzle?(spec.style==='eve'?'duskRain':'rain'):spec.style);
     view.bounds=[-9.14,9.14,-3,spec.zone==='temple'?40:49];
     if(spec.boat){view.shipX=2.4;view.shipZ=32;view.shipAngle=-PI/2;view.ship=buildBoat(y,true);view.blocks.push([-.72,5.52,19.4,41.3]);}
     if(spec.boat){
@@ -2226,7 +2227,7 @@ function buildView(spec) {
   }
   view.fixed=renderer.mesh(g);
   if(renderer.isThree){
-    surfaceWork(view);
+    prepareWeather(view);surfaceWork(view);
     if(['sea','title','easter_beach'].includes(view.name))view.surf=tidalWater(view.name==='title',view.style)
   }
   return view;
@@ -2236,6 +2237,7 @@ function unloadView(view) {
   if(renderer.isThree)for(const person of view.people||[]){
     if(person.mesh?.isThreeHuman)person.mesh.group.traverse(o=>{if(!o.geometry?.userData.shared)o.geometry?.dispose?.();o.material?.dispose?.()})
   }
+  view.pavement?.target?.dispose();if(view.rainSet)renderer.drop(view.rainSet);
   renderer.drop(view.fixed);if(view.surf)renderer.drop(view.surf);
   if(view.sky)renderer.drop(view.sky);
   if(view.travel)renderer.drop(view.travel);

@@ -2284,3 +2284,17 @@ h1,h2,h3,h4,.dialog-text,.dialog-label,.vessel-detail p,.vessel-speech-text,.voi
  #overlay.vessel .tour-sound{top:5.8rem}
 }
 
+
+#title #version-btn,.dg-ver-pill{white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#title #go-wide{right:calc(clamp(1.25rem,6.5vw,7.8rem) + 8.7rem)}
+#scene-fade.film-blend{background:#2330339e;backdrop-filter:blur(8px)}
+#cinema.journeyFilm{background:linear-gradient(155deg,#365356,#0b2432)}
+#cinema .journey-cover{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:opacity .22s ease}
+#cinema.has-frame .journey-cover{opacity:0}
+#cinema.journeyFilm .journeyVideo{opacity:0;transition:none}
+#cinema.journeyFilm.has-frame .journeyVideo{opacity:1}
+#cinema .film-buffer{position:absolute;right:4%;top:7%;padding:.48em .85em;background:#142121cf;color:#f7eedc;font-size:.9rem}
+#cinema .journeyCaption{pointer-events:none}
+@media(max-width:720px){#cinema.journeyFilm .journeyCaption{padding-bottom:max(16vh,6rem)}}
+
+#scene-fade:not(.film-blend){background:linear-gradient(120deg,rgba(19,27,29,.79),rgba(30,25,21,.88))}

@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='v27-4380d0da872f';
+const VERSION='20261216-cd61f6dea8ce';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",
@@ -28,11 +28,19 @@ const FILES=[
   "assets/art/mark-1.png",
   "assets/art/memory.webp",
   "assets/art/ntnu.png",
-  "assets/audio/after.mp3",
   "assets/audio/album.mp3",
+  "assets/audio/bowl.mp3",
+  "assets/audio/empty.mp3",
+  "assets/audio/gale.mp3",
   "assets/audio/grandpa.mp3",
-  "assets/audio/home.mp3",
+  "assets/audio/lanes.mp3",
+  "assets/audio/launch.mp3",
   "assets/audio/linbian.mp3",
+  "assets/audio/march.mp3",
+  "assets/audio/mist.mp3",
+  "assets/audio/sea.mp3",
+  "assets/audio/still.mp3",
+  "assets/audio/table.mp3",
   "assets/audio/tide-2018.mp3",
   "assets/audio/tide-2021.mp3",
   "assets/audio/tide-2024.mp3",
@@ -41,13 +49,16 @@ const FILES=[
   "assets/js/coast.js",
   "assets/js/crowd.js",
   "assets/js/display.js",
+  "assets/js/drizzle.js",
   "assets/js/game.js",
   "assets/js/places.js",
+  "assets/js/score.js",
   "assets/js/sound.js",
   "assets/js/story.js",
   "assets/js/vessels.js",
   "assets/js/world.js",
   "assets/vendor/three.r128.min.js",
+  "assets/video/flight-cover.jpg",
   "assets/video/flight.mp4",
   "assets/video/flight.webm"
 ];

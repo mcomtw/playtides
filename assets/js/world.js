@@ -668,6 +668,7 @@ function createRenderer() {
     threeCam.lookAt(cam.x + b.forward[0], cam.y + b.forward[1], -(cam.z + b.forward[2]));
 
     configureAtmosphere(view, cam);
+    airLight(view,hemiLight,sunLight,scene.fog,lanternLights);
     updateThreeBoatFire(view);
 
     while (dynamicRoot.children.length > 0) dynamicRoot.remove(dynamicRoot.children[0]);
@@ -740,6 +741,7 @@ function createRenderer() {
       }
       if (actor.mesh && actor.mesh.animate) {
         actor.mesh.animate(visualTime, actor, walkPhase);
+        if(actor.mesh.contact&&view.street)actor.mesh.contact.position.y=.036;
       }
       if(batches&&actor.mesh?.isThreeHuman){
         placeObject(actor.mesh.group,ax,ay,az,aAngle,aLean,1,aPitch);
@@ -789,6 +791,13 @@ function createRenderer() {
     }
 
     const now=performance.now(),key=view.name==='gallery'?String(view.street):[cam.x.toFixed(1),cam.z.toFixed(1),view.lightsOff,!!view.street].join('/');
+    if(view.pavement){
+      reflections(view,scene,threeCam,webgl,now,w,h);
+      if(view.rainSet&&!settings.reduced){
+        view.rainSet.lines.visible=true;
+        dynamicRoot.add(view.rainSet.lines)
+      }
+    }
     const change=shadowView!==view||shadowSize!==sunLight.shadow.mapSize.width||shadowCam!==key;
     if(change||forceEyesOpen||(view.name!=='gallery'&&now-shadowTime>(useLowQuality?110:exhibitQuality?28:48))){
       webgl.shadowMap.needsUpdate=true;shadowView=view;shadowTime=now;shadowCam=key;shadowSize=sunLight.shadow.mapSize.width;

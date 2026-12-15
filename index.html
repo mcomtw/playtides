@@ -2205,7 +2205,7 @@ h1,h2,h3,h4,.dialog-text,.dialog-label,.vessel-detail p,.vessel-speech-text,.voi
   <div class="title-body"><span class="kicker">第一人稱敘事遊戲</span><h1>到了，打給我</h1><p class="subtitle">東港迎王的三次回家</p><p class="introtext"><span>2018 年，我借了一台相機回東港拍迎王。</span><span>阿公在街口等我。姑姑還特地交代，</span><span>「拍到幾點都沒關係，飯會留給你。」</span></p>
 <p class="mobile-desktop-tip" role="note">建議使用電腦，能看見更多場景細節。</p><div class="row"><button id="start" class="primary">開始旅程</button><button id="resume" hidden>繼續上次旅程</button><button id="vessel-open">王船展間</button><button id="title-controls" class="quiet">操作說明</button><button id="title-settings" class="quiet">設定</button></div><div id="replays" class="row" hidden style="margin-top:.75rem"></div></div>
   <div class="years"><span class="year"><b>2018</b>戊戌正科</span><span class="year"><b>2021</b>辛丑正科</span><span class="year"><b>2024</b>甲辰正科</span></div>
-  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">v26.1</button>
+  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">2026/12/15</button>
 </main>
 <div id="tags" hidden></div>
 <div id="hud" hidden><div id="chapter-info"><div id="chapter-date"></div><div id="place"></div><div id="task"></div><div id="task-progress" aria-live="polite"></div><ul id="task-list"></ul></div><nav id="tools" aria-label="遊戲選單"><button id="hud-book" title="J">相冊</button><button id="hud-map" title="M">地圖</button><button id="hud-pause" title="Esc">暫停</button></nav><aside id="wayfinding" aria-label="步行引導"><button id="minimap-button" aria-label="開啟步行地圖" title="點選查看地圖"><canvas id="minimap" width="240" height="220" aria-hidden="true"></canvas></button><div id="nav-goal"></div><div id="nav-distance"></div></aside><div id="crosshair" aria-hidden="true"></div><div id="compass-tip" hidden></div><button id="interaction" hidden></button><span id="retarget" hidden></span><div id="controls-hint"><kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　點擊畫面隱藏游標　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖</div><div id="state-chip"></div></div>
@@ -2225,7 +2225,7 @@ h1,h2,h3,h4,.dialog-text,.dialog-label,.vessel-detail p,.vessel-speech-text,.voi
     <header class="dg-modal-head">
       <div class="dg-modal-title-wrap">
         <h2 id="changelog-title">更新日誌</h2>
-        <span class="dg-ver-pill">v26.1</span>
+        <span class="dg-ver-pill">2026/12/15</span>
       </div>
       <div class="dg-head-actions">
         <button type="button" id="changelog-sort-btn" class="dg-sort-btn" title="切換日期排序">由新到舊</button>
@@ -2244,7 +2244,7 @@ h1,h2,h3,h4,.dialog-text,.dialog-label,.vessel-detail p,.vessel-speech-text,.voi
     <header class="dg-modal-head">
       <div class="dg-modal-title-wrap">
         <h2 id="feedback-title">問題反饋</h2>
-        <span class="dg-ver-pill">v26.1</span>
+        <span class="dg-ver-pill">2026/12/15</span>
       </div>
       <div class="dg-head-actions">
         <button type="button" id="feedback-close-btn" class="dg-close-btn" aria-label="關閉問題反饋">✕</button>
@@ -13686,7 +13686,7 @@ async function bootGame(){
 
 /* === 版本號、更新日誌與問題反饋模組 === */
 (function initVersionAndFeedback(){
-  const GAME_VERSION = 'v26.1';
+  const GAME_VERSION = '2026/12/15';
 
   // 設定區：
   // 1) 推薦使用 Google Apps Script 網頁應用程式網址（可同時接收文字與截圖並存入 Google 雲端硬碟＋試算表）
@@ -13805,7 +13805,7 @@ async function bootGame(){
       ]
     },
     {
-      date: '2026/12/25',
+      date: '2026/12/23',
       items: [
         '優化整體劇情與角色互動細節。',
         '新增王船展間角色解說與實景照片補充。',
@@ -13813,7 +13813,7 @@ async function bootGame(){
         '精緻化升級畫面呈現與場景細節，並修正已知問題。'
       ]
     },
-    {date:'v26.1',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。']}
+    {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。']}
   ];
 
   const verBtn = $('version-btn');

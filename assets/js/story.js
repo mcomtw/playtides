@@ -2151,7 +2151,7 @@ function drawMinimap() {
   const canvas=$('minimap');
   const context=canvas.getContext('2d');
   const w=canvas.width,h=canvas.height;
-  context.fillStyle=portInk.field;context.fillRect(0,0,w,h);
+  context.clearRect(0,0,w,h);context.fillStyle='rgba(36,25,18,0.52)';context.fillRect(0,0,w,h);
   context.strokeStyle='rgba(211,172,120,0.065)';context.lineWidth=1;
   for(let gx=24;gx<w;gx+=24){context.beginPath();context.moveTo(gx,0);context.lineTo(gx,h);context.stroke();}
   for(let gy=24;gy<h;gy+=24){context.beginPath();context.moveTo(0,gy);context.lineTo(w,gy);context.stroke();}
@@ -2164,7 +2164,7 @@ function drawMinimap() {
   context.fillRect(a.x,a.y,(right-left)*scale,(far-near)*scale);
   context.strokeStyle='rgba(216,179,119,0.42)';context.lineWidth=1.6;
   context.strokeRect(a.x,a.y,(right-left)*scale,(far-near)*scale);
-  context.fillStyle=portInk.field;context.strokeStyle='rgba(148,118,86,0.34)';context.lineWidth=1;
+  context.fillStyle='rgba(22,15,10,0.68)';context.strokeStyle='rgba(148,118,86,0.38)';context.lineWidth=1;
   for(const [l,r,n,f]of sceneView.blocks){
     const p=xy({x:l,z:f});
     context.fillRect(p.x,p.y,(r-l)*scale,(f-n)*scale);

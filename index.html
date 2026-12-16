@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0c1521">
+<meta name="theme-color" content="#1c140e">
 <meta name="game-version" content="2026/12/16">
 <meta name="description" content="在瀏覽器走進2018、2021與2024年的東港迎王。跟著林予安走過三次回家，從街口一路看到海邊送王。">
 <title>火照歸港｜三年一科東港送王爺的牽掛與歸途</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
 <link rel="preload" as="script" href="./assets/js/loading.js">
 <link rel="icon" href="./assets/art/boat.svg" type="image/svg+xml">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -24,15 +27,15 @@ window.addEventListener('error',function(e){
 },true);
 </script>
 <style>
-html,body{margin:0;background:#0c1521}
-#boot-loader{position:fixed;isolation:isolate;overflow:hidden;inset:0;z-index:130;background:radial-gradient(ellipse at 35% 49%,#1c3049 0%,#0e1a2b 68%,#0c1521);color:#fff2d3;transition:opacity .46s ease;--song:"Songti TC","Noto Serif TC","PMingLiU",serif;--hei:"PingFang TC","Noto Sans TC",sans-serif;font-family:var(--hei)}
+html,body{margin:0;background:#1c140e}
+#boot-loader{position:fixed;isolation:isolate;overflow:hidden;inset:0;z-index:130;background:radial-gradient(ellipse at 35% 49%,#36271d 0%,#211812 68%,#17110d);color:#fff2d3;transition:opacity .46s ease;--song:"Songti TC","Noto Serif TC","PMingLiU",serif;--hei:"PingFang TC","Noto Sans TC",sans-serif;font-family:var(--hei)}
 #boot-loader.ready{opacity:0;pointer-events:none}
 .reel,.portrait-slide{position:absolute;inset:0}
 .portrait-slide{opacity:0;transition:opacity .68s ease;pointer-events:none}
 .portrait-slide.visible{opacity:1}
-.location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#16263b;overflow:hidden}
+.location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#261b14;overflow:hidden}
 .location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);will-change:transform;animation:panShot 10s ease-out both}
-.location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b1317f5 0,rgba(9,18,19,.74) 17%,transparent 54%),linear-gradient(100deg,#0a19217a,transparent 49%,#0d191326 85%,#07111575);box-shadow:inset 0 0 8vw #191a1745}
+.location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.92) 0,rgba(0,0,0,.64) 17%,transparent 54%),linear-gradient(100deg,rgba(0,0,0,.46),transparent 49%,rgba(0,0,0,.16) 85%,rgba(0,0,0,.44));box-shadow:inset 0 0 8vw #191a1745}
 .portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);will-change:transform;animation:portraitIn .9s ease-out both}
 @keyframes panShot{from{transform:scale(1.07) translateX(-1.8%)}to{transform:scale(1.01)}}
 @keyframes portraitIn{from{transform:translateX(-55%)}to{transform:translateX(-50%)}}
@@ -46,7 +49,7 @@ html,body{margin:0;background:#0c1521}
 #knowledge b{color:#dfb578;font-size:.9em;letter-spacing:.18em}
 #knowledge b:before{content:'◆';font-size:.65em;vertical-align:2px;margin-right:.78em}
 .boot-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#boot-loader:has(#reload-game) .boot-live{height:auto;width:auto;clip-path:none;bottom:5%;left:5%;background:#101c2e;padding:1em}
+#boot-loader:has(#reload-game) .boot-live{height:auto;width:auto;clip-path:none;bottom:5%;left:5%;background:#211813;padding:1em}
 #boot-loader #reload-game{position:absolute;bottom:14%;left:6%;z-index:3}
 #loading-dock{position:fixed;z-index:140;bottom:max(2.8dvh,env(safe-area-inset-bottom));right:max(4.3vw,env(safe-area-inset-right));width:clamp(89px,min(13vw,16vh),202px);pointer-events:none;opacity:1;color:#f2e2be;transition:opacity .36s ease;font:500 clamp(12px,1.72vmin,23px)/1.3 "PingFang TC",sans-serif;letter-spacing:.08em}
 #loading-dock.gone{opacity:0}
@@ -143,9 +146,9 @@ html,body{margin:0;background:#0c1521}
   <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">2026/12/16</button>
 </main>
 <div id="tags" hidden></div>
-<div id="hud" hidden><div id="chapter-info"><div id="chapter-date"></div><div id="place"></div><div id="task"></div><div id="task-progress" aria-live="polite"></div><ul id="task-list"></ul></div><nav id="tools" aria-label="遊戲選單"><button id="hud-book" title="J">相冊</button><button id="hud-map" title="M">地圖</button><button id="hud-pause" title="Esc">暫停</button></nav><aside id="wayfinding" aria-label="步行引導"><button id="minimap-button" aria-label="開啟步行地圖" title="點選查看地圖"><canvas id="minimap" width="240" height="220" aria-hidden="true"></canvas></button><div id="nav-goal"></div><div id="nav-distance"></div></aside><div id="crosshair" aria-hidden="true"></div><div id="compass-tip" hidden></div><button id="interaction" hidden></button><span id="retarget" hidden></span><div id="controls-hint"><kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　點擊畫面隱藏游標　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖</div><div id="state-chip"></div></div>
+<div id="hud" hidden><div id="esc-hint" hidden role="status" aria-live="polite"></div><div id="chapter-info"><div id="chapter-date"></div><div id="place"></div><div id="task"></div><div id="task-progress" aria-live="polite"></div><ul id="task-list"></ul></div><nav id="tools" aria-label="遊戲選單"><button id="hud-book" title="J">相冊</button><button id="hud-map" title="M">地圖</button><button id="hud-pause" title="Esc">暫停</button></nav><aside id="wayfinding" aria-label="步行引導"><button id="minimap-button" aria-label="開啟步行地圖" title="點選查看地圖"><canvas id="minimap" width="240" height="220" aria-hidden="true"></canvas></button><div id="nav-goal"></div><div id="nav-distance"></div></aside><div id="crosshair" aria-hidden="true"></div><div id="compass-tip" hidden></div><button id="interaction" hidden></button><span id="retarget" hidden></span><div id="controls-hint"><kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　點擊畫面隱藏游標　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 暫停</div><div id="state-chip"></div></div>
 <div id="hud-tour" hidden role="dialog" aria-modal="true" aria-label="遊戲介面導覽">
-  <div class="tour-box tour-tl"><b>左上角｜選單</b><p>查看相冊、地圖或暫停遊戲。</p></div>
+  <div class="tour-box tour-tl"><b>快捷鍵｜選單</b><p>按 J 開啟相冊、M 查看地圖、Esc 顯示游標（再按一次暫停）。</p></div>
   <div class="tour-box tour-tr"><b>右上角｜任務指引</b><p>看看下一步要做什麼。</p></div>
   <div class="tour-box tour-bl"><b>左下角｜小地圖</b><p>沿著金色路線前往下一站。</p></div>
   <div class="tour-box tour-br"><b>右下角｜操作提示</b><p>WASD 移動、按住 Shift 跑步、E 與物件人物互動、P 拍照。</p></div>

@@ -322,15 +322,21 @@ function speak(text,slow=false){
   return true;
 }
 
-let autoRelock=true,silentLockAttempt=false;
+let autoRelock=true,silentLockAttempt=false,wasPointerLocked=false,escHintVisible=false;
 function syncPointerUi(){
   const locked=document.pointerLockElement===world;
   document.body.classList.toggle('pointer-locked',locked);
   const hint=$('controls-hint');
   if(hint&&!isTouch){
     hint.innerHTML=locked
-      ?'<kbd>WASD</kbd> 行走　滑鼠轉動視角　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 顯示游標'
-      :'<kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　<span class="lock-cue">點擊畫面隱藏游標</span>　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖';
+      ?'<kbd>WASD</kbd> 行走　滑鼠轉動視角　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 顯示游標（再按一次暫停）'
+      :'<kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　<span class="lock-cue">點擊畫面隱藏游標</span>　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 暫停';
+  }
+  const escHint=$('esc-hint');
+  if(escHint){
+    const show=!isTouch&&!locked&&escHintVisible&&isPlaying();
+    escHint.hidden=!show;
+    if(show)escHint.innerHTML='已顯示游標｜若要暫停請再按一次 <kbd>Esc</kbd>';
   }
 }
 function unlockPointer(){if(document.pointerLockElement===world)document.exitPointerLock?.();}
@@ -348,10 +354,13 @@ function lockPointer(silent=false,allowTransition=false){
 function isPlaying(){return mode==='play'&&!modal&&!transitioning&&!fadeBusy&&sceneView;}
 function clearSceneUi(){
   $('hud').hidden=true;$('tags').hidden=true;$('touch-controls').hidden=true;$('interaction').hidden=true;$('retarget').hidden=true;$('compass-tip').hidden=true;
+  clearArchiveCue();
+  escHintVisible=false;if($('esc-hint'))$('esc-hint').hidden=true;
   labels.clear();$('tags').replaceChildren();activeTarget=null;
 }
 function modalOpen(kind,keepPointerLock=false){
   if(!modal)lostFocus=document.activeElement;
+  escHintVisible=false;
   modal=kind;resetInput();
   if(!keepPointerLock)unlockPointer();
   $('overlay').hidden=false;$('overlay').className=kind==='dialogue'?'dialogue':(kind==='controls'?'controls-mode':'');
@@ -374,7 +383,24 @@ function modalClose(relock=true){
   }
   closeOverlay(relock);
 }
+function clearArchiveCue(){document.getElementById('archive-cue')?.remove();}
+function showArchiveCue(archKey,arch){
+  clearArchiveCue();
+  if(!archKey||!arch)return;
+  const cue=document.createElement('button');
+  cue.type='button';cue.id='archive-cue';cue.className='archive-float-cue';
+  cue.setAttribute('aria-label',`實景照片補充：${arch.title}，點擊查看`);
+  const th=el('img');th.src=localAsset(arch.src);th.alt=arch.title;
+  const copy=el('span',undefined,'cue-copy');
+  const keyHint=el('span',undefined,'cue-key');
+  keyHint.innerHTML=isTouch?'輕點即可查看':'按 <kbd>V</kbd> 即可查看';
+  copy.append(el('span','實景照片補充！','cue-tag'),el('span',arch.title,'cue-title'),keyHint);
+  cue.append(th,copy);
+  cue.onclick=e=>{e.stopPropagation();openArchiveLightbox(archKey);};
+  document.body.append(cue);
+}
 function closeOverlay(relock=false){
+  clearArchiveCue();
   const focus=lostFocus;modal=null;lostFocus=null;$('overlay').hidden=true;$('panel').replaceChildren();
   stopVoice();updateVisibility();
   if(relock&&autoRelock&&!isTouch&&isPlaying()){
@@ -724,19 +750,9 @@ function renderDialogue(){
   const showArchLine=lineArchId?d.index:(arch?Math.min(arch.triggerLine,Math.max(0,d.lines.length-1)):-1);
   if(arch&&d.index===showArchLine){
     currentArchiveId=archKey;
-    const card=el('aside',undefined,'archiveCard');
-    const tw=el('div',undefined,'archiveThumbWrap');
-    tw.setAttribute('role','button');tw.setAttribute('tabindex','0');tw.setAttribute('aria-label',`放大檢視實景照片：${arch.title}`);
-    const th=el('img');th.src=localAsset(arch.src);th.alt=arch.title;
-    tw.append(th,el('span',arch.credit,'archiveThumbCredit'));
-    tw.onclick=()=>openArchiveLightbox(archKey);
-    tw.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)tw.click()}};
-    const ab=el('div',undefined,'archiveBody');
-    ab.append(el('span','實景影像補充','archiveTag'),el('h4',arch.title),el('p',arch.caption));
-    const af=el('div',undefined,'archiveFoot');
-    const openB=btn(isTouch?'放大檢視實景':'[V] 放大檢視與縮放',()=>openArchiveLightbox(archKey),'archiveOpenBtn');
-    af.append(openB);ab.append(af);
-    card.append(tw,ab);body.append(card);
+    showArchiveCue(archKey,arch);
+  }else{
+    clearArchiveCue();
   }
   const row=el('div',undefined,'row');row.id='dialog-actions';
   if(line){
@@ -905,12 +921,12 @@ const portInk=(()=>{
   const theme=getComputedStyle(document.documentElement);
   const read=(token,fallback)=>theme.getPropertyValue('--'+token).trim()||fallback;
   return {
-    navy:read('paper-ink','#101c2e'),gold:read('paper-gold','#f1c887'),cream:read('paper-text','#fcf2dc'),
-    field:read('well','#0b1524'),serif:read('serif','serif')
+    navy:read('paper-ink','#211813'),gold:read('paper-gold','#f1c887'),cream:read('paper-text','#fcf2dc'),
+    field:read('well','#17100c'),serif:read('serif','serif')
   };
 })();
 function mapGround(zone){
-  return zone==='house'?'#253044':zone==='sea'?'#173147':'#1d2b40';
+  return zone==='house'?'rgba(84,61,44,0.68)':zone==='sea'?'rgba(66,49,37,0.68)':'rgba(74,54,39,0.68)';
 }
 function sceneMap(){
   const p=modalOpen('map');header(p,'步行示意',current?.title||'行程');
@@ -1017,7 +1033,7 @@ function stagePhoto(target,choice){
   function snap(){
     try{
       const image=capturePhoto(shot.cam);game.memories[current.year]={image,caption:current.year===2018?'我和阿公，背後是王船':current.year===2021?'那年，我們在飯桌邊自拍':target.caption,year:current.year,group:true};
-      if(current.year===2021){const g=shot.grandpa;game.portrait=capturePhoto(shotCamera(g.x,1.00,g.z-.95,g.x,.92,g.z));}
+      if(current.year===2021){const g=shot.grandpa,prevMesh=g.mesh;g.mesh=humanMesh('grandpa',false,1,true,null,'rest',0,'smile');try{game.portrait=capturePhoto(shotCamera(g.x,1.00,g.z-.95,g.x,.92,g.z));}finally{g.mesh=prevMesh;}}
     }finally{v.people=session.people;Object.assign(camera,session.original);exposure=null;closeOverlay(false);}
     flashPhoto();finishTarget(target,choice);
     const p=modalOpen('photo-preview');header(p,'東港留影　／　'+String(current.year),title,false);
@@ -2080,6 +2096,7 @@ function updateVisibility(){
   $('retarget').hidden=true;
   $('crosshair').hidden=watching;
   $('state-chip').textContent=can&&current?.year===2021&&(current.zone!=='house'||(current.id==='home21'&&done('mask')))?'已戴口罩　·　備用口罩在背包':'';
+  if($('esc-hint'))$('esc-hint').hidden=!(!isTouch&&can&&escHintVisible&&document.pointerLockElement!==world);
 }
 function openScene(index,announce){
   if(!renderer){showRenderError();return;}
@@ -2974,7 +2991,7 @@ function photoReader(year,back=false){
   const record=game.memories[year];if(!record?.image)return;
   const p=modalOpen('print-reader');header(p,String(year)+'　／　回程相冊',record.caption,false);
   const frame=el('div',undefined,'album-print'+(back?' is-back':''));
-  if(back){frame.append(el('small','2021 年 10 月 30 日'),el('p',pencilWords));}
+  if(back){const hw=el('img');hw.src=window.GRANDPA_HANDWRITING_URI||localAsset('./assets/art/grandpa-handwriting.png');hw.alt='坐我旁邊的，是特地回來找我的';hw.className='handwriting-note';frame.append(el('small','2021 年 10 月 30 日'),hw);}
   else{const im=el('img');im.src=record.image;im.alt=record.caption;frame.append(im,el('small',year+'　東港'));}
   const row=el('div',undefined,'row');if(year===2021&&game.done.home24?.includes('backpage'))row.append(btn(back?'翻回正面':'翻到背面',()=>photoReader(year,!back),'primary'));
   row.append(btn('回相冊',()=>journal()));p.append(frame,row);
@@ -3144,7 +3161,7 @@ addEventListener('keydown',event=>{
       }
     }
     if(advanceKey){
-      if(event.target.closest?.('.archiveOpenBtn'))return;
+      if(event.target.closest?.('#archive-cue,.archiveOpenBtn'))return;
       if(event.repeat){event.preventDefault();return;}
       if(conversation?.index>=conversation?.lines.length||event.target.closest?.('.choiceRows button'))return;
       event.preventDefault();dialogNext();return;
@@ -3194,9 +3211,14 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===world){
+    if(modal&&!['dialogue','photo-preview','handling','shutter'].includes(modal)){unlockPointer();return;}
+    wasPointerLocked=true;escHintVisible=false;autoRelock=true;drag=null;
+  }else{
+    if(wasPointerLocked&&isPlaying()&&!isTouch)escHintVisible=true;
+    wasPointerLocked=false;resetInput();
+  }
   syncPointerUi();
-  if(document.pointerLockElement===world){if(modal&&!['dialogue','photo-preview','handling','shutter'].includes(modal)){unlockPointer();return;}autoRelock=true;drag=null;}
-  else resetInput();
 });
 document.addEventListener('pointerlockerror',()=>{
   if(!silentLockAttempt)showToast('滑鼠鎖定暫不可用，仍可拖曳看向。');

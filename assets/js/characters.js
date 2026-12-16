@@ -330,8 +330,9 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   }
 
   if (person === 'player') {
-    const pack = new THREE.Mesh(sharedShape('Sphere',0.155, 14, 12), mat('#59756b', 0.80));
-    pack.scale.set(1.05, 1.18, 0.65); pack.position.set(0, 0.21, -0.19); pack.castShadow = true;
+    const pattern=geom();travelPack(pattern,true);
+    const pack=renderer.mesh(pattern).group;
+    pack.rotation.y=Math.PI;pack.scale.setScalar(.92);pack.position.set(0,.009,-.209);
     const camBody = new THREE.Mesh(sharedShape('Box',0.130, 0.088, 0.064), mat('#242b30', 0.28, 0.65));
     camBody.position.set(0.03, 0.19, 0.195);
     const camTop = new THREE.Mesh(sharedShape('Box',0.130, 0.024, 0.064), mat('#dce3e6', 0.22, 0.85));

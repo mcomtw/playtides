@@ -30,7 +30,7 @@ function createCrowdBatches(webgl){
   function family(m){
     let result=keys.get(m); if(result)return result;
     const r=Math.round((m.roughness||0)*8)/8,metal=Math.round((m.metalness||0)*8)/8;
-    const id=[m.type,m.map?.id||0,m.opacity,m.transparent,m.depthWrite,m.side,r,metal,m.emissive?.getHex()||0].join(':');
+    const id=[m.type,!!m.vertexColors,m.map?.id||0,m.opacity,m.transparent,m.depthWrite,m.side,r,metal,m.emissive?.getHex()||0].join(':');
     if(!lit.has(id)){
       const mat=m.clone();mat.color.setHex(0xffffff);
       if(mat.isMeshStandardMaterial){mat.roughness=Math.max(.12,r);mat.metalness=metal}

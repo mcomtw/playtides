@@ -897,10 +897,80 @@ function envelopeModel(g,closed){
   if(closed)face(g,[-.254,y+.005,.155],[.254,y+.005,.155],[0,y+.012,-.044],'#e2c58c');
   else face(g,[-.254,y,.155],[.254,y,.155],[0,.056,.27],'#e2c58c');
 }
+// Full-size canvas daypack. The front faces -Z in story coordinates.
+// Rounded gussets and stitched panels share the same pattern on the actor and the set.
+function travelPack(g,worn=false){
+  const honey='#f1af4e',gold='#d78b35',navy='#264e67',blue='#386b87',web='#233d4a',hide='#ac6031',cream='#ffe6ac',zip='#402d27';
+  const path=(points,r,c)=>{for(let i=1;i<points.length;i++)rod(g,points[i-1],points[i],r,c,5)};
+  // Dimensions in mm measured from the bottom seam.
+  const start=g.data.length;
+  function panel(w,b,t,topR,botR,z1,z2,bevel,front,side,x0=0){
+    function ring(inset,z){
+      const p=[];
+      for(const [cx,cy,r,offset] of [[w-topR,t-topR,topR,0],[-w+topR,t-topR,topR,1],[-w+botR,b+botR,botR,2],[w-botR,b+botR,botR,3]]){
+        for(let i=0;i<=5;i++){
+          const a=(offset+i/5)*PI/2;
+          p.push([x0+cx+(r-inset)*Math.cos(a),cy+(r-inset)*Math.sin(a),z])
+        }
+      }
+      return p
+    }
+    const rings=[ring(bevel,z1),ring(bevel*.27,z1+bevel*.3),ring(0,z1+bevel),ring(0,z2-bevel),ring(bevel,z2)];
+    for(let i=0;i<24;i++){
+      const j=(i+1)%24;
+      face(g,[x0,(t+b)/2,z1],rings[0][j],rings[0][i],front);
+      face(g,[x0,(t+b)/2,z2],rings[4][i],rings[4][j],side);
+      for(let k=0;k<4;k++)quad(g,rings[k][i],rings[k][j],rings[k+1][j],rings[k+1][i],k<2?front:side)
+    }
+    return ring
+  }
+  const shell=panel(155,0,373,111,38,-84,74,25,honey,gold);
+  const rim=shell(14,-81);
+  path([...rim,rim[0]],3,'#bf782d');
+  // Zipper runs across the crown and down both sides, ending in leather pulls.
+  const crown=[[156,164,-23],...shell(-1,-23).slice(0,12),[-156,164,-23]];
+  path(crown,6,web);path(crown.map(([x,y,z])=>[x*1.006,y+1,z-2]),2,'#edcc91');
+  for(const x of [-116,-94]){
+    const y=x===-116?349:362;
+    rod(g,[x,y,-25],[x-6,y-22,-62],4,'#efca86',6);
+    rod(g,[x-6,y-22,-62],[x-12,y-46,-84],5,hide,5,7)
+  }
+  // Folded carrying loop, broad padded straps and narrower adjustment webbing.
+  const loop=[[-44,361,39],[-43,396,40],[-32,412,40],[-18,417,40],[18,417,40],[32,412,40],[43,396,40],[44,361,39]];
+  path(loop,10,web);path(loop.map(([x,y,z])=>[x,y,z-8]),3,'#638394');
+  for(const s of [-1,1]){
+    const belt=worn?[[72,320,56],[86,368,135],[103,374,215],[120,337,276],[133,206,324],[155,118,279],[140,60,80]]:
+      [[72,312,55],[98,318,111],[141,268,155],[167,163,177],[160,93,153],[118,32,59]];
+    for(let i=1;i<belt.length;i++){
+      const q=(a,off)=>[s*(a[0]+off),a[1],a[2]];
+      const w=i===belt.length-1?11:22;
+      quad(g,q(belt[i-1],-w),q(belt[i-1],w),q(belt[i],w),q(belt[i],-w),web);
+      for(const side of [-w,w])rod(g,q(belt[i-1],side),q(belt[i],side),4,navy,5)
+    }
+    panel(25,27,158,19,20,-47,59,10,navy,navy,s*149);
+    panel(26,144,161,8,8,-49,61,5,blue,blue,s*149);
+  }
+  panel(156,0,62,14,35,-86,75,12,hide,'#8e4c2f');
+  box(g,0,55,-87,283,3,2,'#edb071');
+  const pocket=panel(128,47,205,43,23,-140,-76,18,blue,navy);
+  const seam=pocket(12,-139);
+  path([...seam,seam[0]],2.5,web);
+  box(g,0,165,-142,223,12,5,web);
+  box(g,0,165,-146,213,2,2,'#e4bd78');
+  box(g,76,161,-150,14,15,7,'#f7ce85');
+  rod(g,[76,160,-154],[66,121,-156],6,'#d58440',6,8);
+  for(let i=-9;i<=9;i++)box(g,i*11,76,-142,5,1.6,1.8,'#aacbd0');
+  // Woven seaside patch with a sail and two waves.
+  panel(43,245,303,8,8,-90,-82,3,cream,hide);
+  face(g,[-23,267,-92],[0,295,-92],[0,267,-92],navy);
+  face(g,[4,267,-92],[4,288,-92],[22,267,-92],'#bd5237');
+  for(const y of [256,262])path([[-27,y,-92],[-13,y-2,-92],[0,y+1,-92],[13,y-2,-92],[27,y,-92]],1.6,navy);
+  for(let i=start;i<g.data.length;i+=7){g.data[i]*=.001;g.data[i+1]*=.001;g.data[i+2]*=.001}
+}
+
 function extraProp(g,id){
   if(id==='bag'){
-    softSolid(g,0,.11,0,.17,.23,.10,'#647369',16,7);box(g,0,.10,-.085,.235,.18,.058,'#52675e');
-    for(const s of [-1,1]){rod(g,[s*.085,.28,.062],[s*.15,.14,.13],.014,'#b8a481',6);rod(g,[s*.15,.14,.13],[s*.09,.005,.06],.014,'#b8a481',6);}
+    travelPack(g);
   }else if(id==='ruler'){
     box(g,0,0,0,.39,.014,.047,'#bc9769');for(let i=0;i<32;i++)box(g,-.18+i*.0115,.008,.013,.002,.002,i%5?.010:.022,'#554734');
   }else if(id==='ladle'){
@@ -1173,7 +1243,7 @@ function closingStill(index){
   let key='phone',shot=shotCamera(.04,1.22,.10,.15,.86,1.38);
   if(index===1){key='phone';place(p.phone,{x:.16,y:1.05,z:.66,pitch:-1.2});}
   if(index===2){place(p.phone,{x:.29,y:1.08,z:.40,pitch:-1.17});}
-  if(index===3){key='bag';place(p.bag,{x:-.34,y:.82,z:1.28});p.bowl.hidden=false;}
+  if(index===3){key='bag';place(p.bag,{x:-.34,y:.796,z:1.28,angle:.27});p.bowl.hidden=false;}
   if(index===4){key='bowl';p.bowl.hidden=false;p.photo24.hidden=false;place(p.photo24,{x:-.23,y:1.00,z:1.36,pitch:-1.18});shot=shotCamera(.03,1.13,.22,-.04,.97,1.35);}
   Object.assign(camera,shot);if(index===1||index===2){handsForView();grip(p,p[key],.075,false);}
   drawScene();
@@ -1184,7 +1254,7 @@ function makeDesk(g,view){
   box(g,-.72,1.52,1.94,.76,.84,.045,'#bbaa89');box(g,-.72,1.53,1.90,.60,.60,.02,'#4b6975');
   box(g,.86,.82,1.65,.35,.06,.28,'#526a70');box(g,.86,.89,1.64,.32,.06,.26,'#baa375');
   view.bounds=[-2,2,-1,2];view.closingSet=true;
-  addPhysical(view,'phone',.44,.810,1.14);addPhysical(view,'bag',.78,.82,1.54);
+  addPhysical(view,'phone',.44,.810,1.14);addPhysical(view,'bag',.695,.796,1.325);
   addPhysical(view,'bowl',.04,.80,1.18,true);addPhysical(view,'photo24',-.31,.82,1.42,true);
 }
 

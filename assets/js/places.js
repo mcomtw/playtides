@@ -2638,10 +2638,11 @@ function paintFx(view,cam) {
     const tw=ink.measureText(a.angryText).width;
     const bw=Math.min(drawWidth-12,tw+size*2),bh=size*2.22;
     const cx=clamp(q.x,bw/2+5,drawWidth-bw/2-5),bx=cx-bw/2,by=Math.max(5,q.y-bh-size*.85);
-    ink.fillStyle=portInk.navy;ink.strokeStyle=portInk.gold;ink.lineWidth=Math.max(1,size/14);
+    ink.fillStyle='rgba(6,12,20,.55)';ink.strokeStyle='rgba(241,200,135,.58)';ink.lineWidth=Math.max(1,size/14);
     ink.fillRect(bx,by,bw,bh);ink.strokeRect(bx,by,bw,bh);
     ink.beginPath();ink.moveTo(cx-5,by+bh-1);ink.lineTo(cx,by+bh+5);ink.lineTo(cx+5,by+bh-1);ink.fill();ink.stroke();
     ink.fillStyle=portInk.cream;ink.textAlign='center';ink.textBaseline='middle';
+    ink.shadowColor='#000';ink.shadowBlur=4;
     ink.fillText(a.angryText,cx,by+bh/2,bw-size);
     ink.restore();
   }

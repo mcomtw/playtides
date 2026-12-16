@@ -575,7 +575,14 @@ let ritualSkipHold=0,ritualSkipKeyDown=false,ritualSkipTouch=false;
 function updateArchiveTransform(){
   const img=$('archive-lightbox')?.querySelector('.lbStage img');
   const val=$('archive-lightbox')?.querySelector('.lbZoomVal');
-  if(img)img.style.transform=`translate3d(${archivePanX}px,${archivePanY}px,0) scale(${archiveZoom})`;
+  if(img){
+    const stage=img.parentElement;
+    const dx=Math.max(0,(img.clientWidth*archiveZoom-stage.clientWidth)/2);
+    const dy=Math.max(0,(img.clientHeight*archiveZoom-stage.clientHeight)/2);
+    archivePanX=clamp(archivePanX,-dx,dx);
+    archivePanY=clamp(archivePanY,-dy,dy);
+    img.style.transform=`translate3d(${archivePanX}px,${archivePanY}px,0) scale(${archiveZoom})`;
+  }
   if(val)val.textContent=`${Math.round(archiveZoom*100)}%`;
 }
 function zoomArchive(delta){
@@ -587,6 +594,7 @@ function resetArchiveZoom(){archiveZoom=1;archivePanX=0;archivePanY=0;updateArch
 function closeArchiveLightbox(){
   if(!archiveLightboxOpen)return;
   archiveLightboxOpen=false;archiveDrag=null;
+  window.removeEventListener('resize',updateArchiveTransform);
   const box=$('archive-lightbox');box.hidden=true;box.replaceChildren();
   $('panel')?.focus?.({preventScroll:true});
 }
@@ -613,9 +621,8 @@ function openArchiveLightbox(id){
   });
   stage.addEventListener('pointermove',e=>{
     if(!archiveDrag||archiveDrag.id!==e.pointerId)return;
-    const lim=280*(archiveZoom-1);
-    archivePanX=clamp(archiveDrag.px+(e.clientX-archiveDrag.x),-lim,lim);
-    archivePanY=clamp(archiveDrag.py+(e.clientY-archiveDrag.y),-lim,lim);
+    archivePanX=archiveDrag.px+e.clientX-archiveDrag.x;
+    archivePanY=archiveDrag.py+e.clientY-archiveDrag.y;
     updateArchiveTransform();
   });
   for(const ev of ['pointerup','pointercancel','lostpointercapture']){
@@ -636,6 +643,7 @@ function openArchiveLightbox(id){
   bar.append(zc,hint);
   sheet.append(top,stage,cap,bar);
   box.append(sheet);
+  window.addEventListener('resize',updateArchiveTransform);
   box.onclick=e=>{if(e.target===box)closeArchiveLightbox();};
   closeBtn.focus({preventScroll:true});
 }
@@ -2035,7 +2043,7 @@ function playStationBroadcast(fallbackWords){
   }catch{if(fallbackWords&&!speak(fallbackWords))showToast('下一站，林邊。');}
 }
 function showtrainRide(){
-  mode='rail';
+  mode='rail';clearSceneUi();
   setView({zone:'rail',style:'train',year:2018,spawn:[.90,1.68,.85,-.06,1.48]});
   const r=cinema('glass rail-stop');const body=el('div',undefined,'cinema-bottom');
   const words='下一站，林邊火車站。下車旅客請提前準備。';
@@ -3482,7 +3490,7 @@ async function bootGame(){
       ]
     },
     {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
-    {date:'2026/12/16',items:['對話、選項、設定與王船展間沿用主畫面的深靛紙紋與金線。對話框改用不透明底色。','遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
+    {date:'2026/12/16',items:['劇情對話恢復電影黑邊與透明字幕，手機和實景照片直接疊在場景上。設定與選單保留深靛紙紋。','遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
   ];
 
   const verBtn = $('version-btn');

@@ -32,7 +32,7 @@ async function offlineState(){
   const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
   const ready=await caches.match(new URL('ready.donggang',homeDir));
   const version=ready?await ready.text():'';
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version.startsWith('20261216-indigo-'));
+  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version.startsWith('20261216-cinema-'));
   syncCopyUI();
   if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
  }catch{}

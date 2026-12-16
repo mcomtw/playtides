@@ -730,7 +730,7 @@ function createRenderer() {
           const u = remainF / 0.65;
           fallAmt = u * u * (3 - 2 * u);
         }
-        aPitch = -1.42 * fallAmt;
+        aPitch = 1.42 * fallAmt;
         ay += 0.13 * fallAmt;
       }
       if(actor.extra&&!actor.pusher){
@@ -792,7 +792,7 @@ function createRenderer() {
 
     const now=performance.now(),key=view.name==='gallery'?String(view.street):[cam.x.toFixed(1),cam.z.toFixed(1),view.lightsOff,!!view.street].join('/');
     if(view.pavement){
-      reflections(view,scene,threeCam,webgl,now,w,h);
+      updateRaindrops(view);
       if(view.rainSet&&!settings.reduced){
         view.rainSet.lines.visible=true;
         dynamicRoot.add(view.rainSet.lines)

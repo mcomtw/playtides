@@ -840,6 +840,21 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
     isThree: true,
     isThreeHuman: true,
     contact:ao,
+    wearCoat(){
+      if(this.coat||!this.rainReady)return;
+      const yellow=mat('#ffcf26',.49),trim=mat('#fff4aa',.46);
+      const attach=(part,shape,color,y,z=0)=>{
+        const piece=new THREE.Mesh(shape,color);piece.position.set(0,y,z);part.add(piece);return piece
+      };
+      const coat=attach(torsoGroup,sharedShape('Lathe',[[.236,-.138],[.241,-.118],[.207,.147],[.201,.293],[.177,.35],[.10,.405]].map(v=>new THREE.Vector2(...v)),16),yellow,0);
+      coat.scale.z=.91;this.coat=coat;
+      attach(torsoGroup,sharedShape('Cylinder',.235,.239,.023,16,1,true),trim,-.087).scale.z=.91;
+      attach(torsoGroup,sharedShape('Box',.014,.436,.011),trim,.106,.194).rotation.x=-.094;
+      for(const arm of armPivots)for(const limb of arm.children.slice(0,2))limb.material=yellow;
+      const hood=attach(headGroup,sharedShape('Sphere',.309,18,12,0,Math.PI*2,0,2.21),yellow,.235,-.032);
+      hood.rotation.x=-Math.PI/2;hood.scale.z=1.04;
+      attach(headGroup,sharedShape('Torus',.248,.014,5,18),trim,.235,.15).scale.y=1.04;
+    },
     rainReady:person==='extra'&&pose==='rest'?torsoGroup:null,
     group: root,
     disposables: [],

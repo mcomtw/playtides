@@ -60,6 +60,9 @@ function setUmbrellas(view){
    takeUmbrella(a.mesh,n*3+2);chosen.push(a);n++
  }
  view.canopyCount=n;
+ const walkers=candidates.filter(a=>!a.pusher&&!a.mesh.rainHandle&&a.z<46);
+ walkers.forEach((a,i)=>{if(i%2===0)a.mesh.wearCoat()});
+ if(!walkers.length&&chosen.length)chosen[0].mesh.wearCoat();
 }
 function canopyPatina(){
  if(!audioCtx||!buses)return;
@@ -112,8 +115,7 @@ function prepareWeather(view){
    u.cover.value=even?.48:.82;u.disc.value.set(.17,-.92,-.65).normalize();u.warm.value=even?.17:.045;
  }
  if(view.drizzle||view.street&&view.style==='after'){
-  view.pavement={map:{value:null},projector:{value:new THREE.Matrix4()},strength:{value:0},rain:{value:view.drizzle?1:0},
-    time:{value:0},mirror:{value:0},camera:new THREE.PerspectiveCamera(),last:-1,target:null};
+  view.pavement={time:{value:0},rain:{value:view.drizzle?1:0}};
  }
 }
 function airLight(view,hemi,sun,fog,lanterns){
@@ -124,44 +126,20 @@ function airLight(view,hemi,sun,fog,lanterns){
  sun.color.setHex(eve?0xffc7a0:0xe4eff6);
  if(fog){fog.color.setHex(eve?0x9f9ca2:0xa9b9bf);fog.near=10;fog.far=eve?78:89}
 }
-function reflections(view,scene,main,gl,now,w,h){
+function updateRaindrops(view){
  const a=view.pavement,rain=view.rainSet;
  if(!a)return;
  a.time.value=settings.reduced?0:visualTime;
- if(rain){rain.lines.visible=false;rain.uniforms.phase.value=a.time.value;rain.lines.geometry.setDrawRange(0,useLowQuality?1250:exhibitQuality?5800:3440)}
- if(useLowQuality||main.getWorldDirection(new THREE.Vector3()).y>.76){
-   a.strength.value=0;
-   if(useLowQuality&&a.target){a.target.dispose();a.target=null;a.map.value=null}
-   return
- }
- const cw=Math.floor(Math.min(w,exhibitQuality?1024:640)),ch=Math.floor(cw*h/w);
- const close=forceEyesOpen||a.last<0||now-a.last>(exhibitQuality?39:77);
- if(!a.target||a.target.width!==cw||a.target.height!==ch){
-   a.target?.dispose();a.target=new THREE.WebGLRenderTarget(cw,ch,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,stencilBuffer:false})
- }else if(!close&&a.strength.value>0)return;
- const cam=a.camera;cam.copy(main);cam.position.y=.056-main.position.y;
- const v=main.getWorldDirection(new THREE.Vector3());v.y=-v.y;cam.up.y*=-1;cam.lookAt(v.add(cam.position));cam.updateMatrixWorld(true);
- a.projector.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
- const dest=gl.getRenderTarget(),tone=gl.toneMapping;
- a.mirror.value=1;a.map.value=null;a.strength.value=0;
- try{
-   gl.setRenderTarget(a.target);gl.toneMapping=THREE.NoToneMapping;
-   gl.render(scene,cam)
- }finally{
-   gl.setRenderTarget(dest);gl.toneMapping=tone;
-   a.map.value=a.target.texture;a.mirror.value=0;a.strength.value=1;a.last=now
+ if(rain){
+  rain.uniforms.phase.value=a.time.value;
+  rain.lines.geometry.setDrawRange(0,useLowQuality?900:exhibitQuality?3100:2000)
  }
 }
-
-
-// Project the reflected scene onto patchy asphalt. Rain rings stay in street coordinates.
+// Keep the damp asphalt and local rain rings without rendering a second camera.
 function wetFinish(sh,a){
- Object.assign(sh.uniforms,{dgImage:a.map,dgCamera:a.projector,dgMirror:a.mirror,dgShow:a.strength,dgTime:a.time,dgShower:a.rain});
- sh.fragmentShader=`uniform float dgMirror,dgShow,dgTime,dgShower;
- uniform mat4 dgCamera;uniform sampler2D dgImage;
- `+sh.fragmentShader.replace('#include <tonemapping_fragment>',`
- if(dgMirror>.5&&dgPos.y<.19)discard;
- if(dgPos.y>.014&&dgPos.y<.139&&abs(dgPos.x)<10.9&&dgMirror<.5){
+ Object.assign(sh.uniforms,{dgTime:a.time,dgShower:a.rain});
+ sh.fragmentShader='uniform float dgTime,dgShower;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',`
+ if(dgPos.y>.014&&dgPos.y<.139&&abs(dgPos.x)<10.9){
    vec2 uv=dgPos.xz;
    vec4 field=texture2D(dgField,uv*vec2(.0023,.00125)+.5);
    vec3 grain=texture2D(dgField,uv*vec2(.093,.066)).rgb-.5;
@@ -169,23 +147,13 @@ function wetFinish(sh,a){
    float low=texture2D(dgField,uv*vec2(.00084,.00058)).a;
    float border=smoothstep(6.1,8.68,abs(uv.x));
    float pool=smoothstep(.487,.682,.53*field.x+.4*low+.144*chip.x+.085*grain.g+.085*border);
-   float puddle=mix(.063,.45,pool)*dgShow*(.77+.23*dgShower);
    vec2 tile=uv*1.8;
    vec3 seed=texture2D(dgField,(floor(tile)+.5)/256.).rgb;
    vec2 radial=fract(tile)-(.31+.38*seed.xy);
    float d=length(radial);
    float cycle=fract(dgTime*(.72+.7*seed.x)+seed.z);
    float pulse=exp(-abs(d-.26*cycle)*75.)*(1.-cycle)*step(.23,seed.z)*dgShower;
-   vec2 waves=grain.xy*.0036+chip*.005+field.gb*.001+radial*pulse*.088;
-   vec4 proj=dgCamera*vec4(dgPos,1.);
-   vec2 pos=proj.xy/proj.w*.5+.5+waves;
-   float fresnel=1.-clamp(abs(normalize(cameraPosition-dgPos).y),0.,1.);
-   float edge=smoothstep(0.,.025,min(min(pos.x,1.-pos.x),min(pos.y,1.-pos.y)));
-   vec3 mir=texture2D(dgImage,pos).rgb;
-   mir=mix(mir,texture2D(dgImage,pos+vec2(.0005,.004)).rgb,.22);
-   vec3 shade=gl_FragColor.rgb*(.98-.32*pool)+vec3(.004,.008,.011);
-   float weight=(.46+.54*fresnel)*puddle*edge;
-   gl_FragColor.rgb=mix(shade,mir*vec3(.81,.92,1.),weight);
+   gl_FragColor.rgb=gl_FragColor.rgb*(.98-.27*pool)+vec3(.006,.011,.014)+vec3(.016,.024,.029)*pool;
    gl_FragColor.rgb+=vec3(.083,.116,.13)*pulse*(.16+pool)*dgAmount;
  }
  #include <tonemapping_fragment>`)

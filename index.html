@@ -31,9 +31,9 @@ html,body{margin:0;background:#0c1113}
 .portrait-slide{opacity:0;transition:opacity .68s ease;pointer-events:none}
 .portrait-slide.visible{opacity:1}
 .location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#1a292c;overflow:hidden}
-.location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);animation:panShot 10s ease-out both}
+.location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);will-change:transform;animation:panShot 10s ease-out both}
 .location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b1317f5 0,rgba(9,18,19,.74) 17%,transparent 54%),linear-gradient(100deg,#0a19217a,transparent 49%,#0d191326 85%,#07111575);box-shadow:inset 0 0 8vw #191a1745}
-.portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);animation:portraitIn .9s ease-out both}
+.portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);will-change:transform;animation:portraitIn .9s ease-out both}
 @keyframes panShot{from{transform:scale(1.07) translateX(-1.8%)}to{transform:scale(1.01)}}
 @keyframes portraitIn{from{transform:translateX(-55%)}to{transform:translateX(-50%)}}
 .wordmark{position:absolute;right:5.2%;top:6.7%;display:flex;gap:.7em;align-items:center;transform:translateY(-50%);font:700 clamp(16px,2.85vmin,36px) var(--song);letter-spacing:.115em}
@@ -101,19 +101,19 @@ html,body{margin:0;background:#0c1113}
 </div>
 <script src="./assets/js/loading.js"></script>
 <link rel="stylesheet" href="./assets/css/game.css">
-<script defer src="./assets/vendor/three.r128.min.js"></script>
-<script defer src="./assets/js/crowd.js"></script>
-<script defer src="./assets/js/coast.js"></script>
-<script defer src="./assets/js/display.js"></script>
-<script defer src="./assets/js/sound.js"></script>
-<script defer src="./assets/js/world.js"></script>
-<script defer src="./assets/js/vessels.js"></script>
-<script defer src="./assets/js/characters.js"></script>
-<script defer src="./assets/js/places.js"></script>
-<script defer src="./assets/js/story.js"></script>
-<script defer src="./assets/js/score.js"></script>
-<script defer src="./assets/js/drizzle.js"></script>
-<script defer src="./assets/js/game.js"></script>
+<link rel="preload" as="script" class="engine-part" href="./assets/vendor/three.r128.min.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/crowd.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/coast.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/display.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/sound.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/world.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/vessels.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/characters.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/places.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/story.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/score.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/drizzle.js">
+<link rel="preload" as="script" class="engine-part" href="./assets/js/game.js">
 <button type="button" id="stand-seat" class="small quiet" hidden>從椅子起身</button><div id="scene-fade" aria-hidden="true"></div><div id="grain" aria-hidden="true"></div>
 
 <noscript><style>#boot-loader{display:none}</style></noscript>
@@ -214,5 +214,19 @@ html,body{margin:0;background:#0c1113}
 <div id="finder" aria-hidden="true" hidden><b>＋</b><small>AF-S　　1/125　　F 2.8</small></div><div id="toast" role="status" hidden></div><div id="flash"></div>
 <noscript><p style="position:fixed;inset:0;background:#110f0d;padding:3rem;z-index:99">請啟用 JavaScript，才能遊玩《到了，打給我》。</p></noscript>
 
+<script>
+(async function startEngine(){
+ const paint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ const artwork=window.GameLoading?.first;
+ await Promise.race([artwork,new Promise(ok=>setTimeout(ok,1000))]);
+ await paint();await paint();
+ for(const ref of document.querySelectorAll('.engine-part')){
+   if(ref.href.endsWith('/world.js')||ref.href.endsWith('/game.js'))await paint();
+   const part=document.createElement('script');
+   part.async=false;part.src=ref.href;
+   document.body.append(part)
+ }
+})();
+</script>
 </body>
 </html>

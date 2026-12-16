@@ -28,7 +28,7 @@ window.GameLoading=(()=>{
    }
    shot.append(landscape);panel.append(shot,person,info);
    const old=scene.firstElementChild;
-   if(!old){scene.append(panel);panel.classList.add('visible')}
+   if(!old){document.querySelector("#knowledge span").textContent=facts[fact]}
    await Promise.allSettled([person.decode(),landscape.decode()]);
    if(closed)return;
    if(!person.naturalWidth)person.hidden=true;
@@ -37,6 +37,7 @@ window.GameLoading=(()=>{
     const still=document.createElement('canvas');still.width=person.naturalWidth;still.height=person.naturalHeight;
     still.getContext('2d').drawImage(person,0,0);person.src=still.toDataURL()
    }
+   if(!old){scene.append(panel);panel.classList.add("visible")}
    if(old){
      scene.append(panel);void panel.offsetWidth;panel.classList.add('visible');old.classList.remove('visible');
      setTimeout(()=>old.remove(),700)
@@ -54,7 +55,7 @@ window.GameLoading=(()=>{
  }
  function frame(now){
    const dt=Math.min(.16,(now-last)/1000);last=now;
-   if(!closed&&!ending)target=Math.max(target,35*(1-Math.exp(-(now-born)/4200)));
+   if(!closed&&!ending)target=Math.max(target,42*(1-Math.exp(-(now-born)/2300)));
    const next=progress+(target-progress)*(1-Math.exp(-dt*(ending?10:4)));
    progress=target-next<.45?target:next;write(progress);
    if(progress<target||!closed&&!ending)tick=requestAnimationFrame(frame);else tick=0
@@ -85,9 +86,9 @@ window.GameLoading=(()=>{
  }):null;
  try{events?.observe({type:'resource',buffered:true})}catch{}
  phase(5);
- return {phase,begin,async finish(){
+ return {phase,begin,first,async finish(){
    await Promise.race([first,new Promise(r=>setTimeout(r,1200))]);
-   const remaining=(reduced?0:2550)-(performance.now()-born);
+   const remaining=(reduced?0:1850)-(performance.now()-born);
    if(remaining>0)await new Promise(r=>setTimeout(r,remaining));
    closed=true;clearTimeout(rotator);events?.disconnect();hide(serial)
  }};

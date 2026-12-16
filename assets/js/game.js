@@ -1984,20 +1984,11 @@ function showmemorial(next){
     aimAt(-2.40,.95,6.37);drawScene();altar.hidden=true;r.classList.add('at-table');
     cap.querySelector('h2').textContent='飯桌上還留著阿公平常坐的那個空位。';cap.querySelector('p').textContent='姑姑端湯出來，照舊從那個位子旁邊繞過去。我伸手把鍋蓋接過來。';cinematicFrame=setTimeout(go,5500);},6500);
 }
-function albumFilm(next){
- for(const url of [2018,2021,2024].map(y=>game.memories[y]?.image).concat([game.tablePhoto,game.portrait])){
-   if(url){const im=new Image();im.src=url;im.decode?.().catch(()=>{})}
- }
- sceneChange(()=>showalbumFilm(next))
-}
+function albumFilm(next){sceneChange(()=>showalbumFilm(next))}
 function showalbumFilm(next){
   mode='album';game.segment='album';syncScore();save();clearSceneUi();soundscape('none');
   const root=cinema('film albumFilm');root.setAttribute('aria-label','翻閱林予安的家庭相冊');
-  const book=el('div',undefined,'album-book');const spine=el('div',undefined,'album-spine');
-  const left=el('article',undefined,'album-side album-left'),right=el('article',undefined,'album-side album-right');
-  const leaf=el('div',undefined,'album-leaf'),front=el('div',undefined,'album-leaf-face front'),back=el('div',undefined,'album-leaf-face back');
-  const cover=el('div',undefined,'album-cover');cover.append(el('span','到了，打給我'),el('small','予安的相冊　·　2018—2024'));
-  leaf.append(front,back);book.append(spine,left,right,leaf,cover);root.append(book);
+  const book=el('div',undefined,'album-book');root.append(book);
   const types=[
     [{image:game.memories[2018]?.image,day:'01　2018　街口',words:'我伸長手，想把整艘船拍進去。洗出來才發現，阿公一直看著我。'},
       {image:game.tablePhoto,day:'02　2018　飯桌',words:'拍完了沒？湯涼了喔。那時候我哪知道，連這一句也會想念。'}],
@@ -2013,24 +2004,80 @@ function showalbumFilm(next){
     else if(!data.note)face.append(el('div','照片還沒放進來','album-photo album-empty'));
     face.append(el('p',data.words));
   }
-  let index=0,turning=false,ended=false;
-  function setSpread(i){fill(left,types[i][0]);fill(right,types[i][1]);book.dataset.spread=String(i);root.querySelector('.album-count').textContent=`${i*2+1}–${i*2+2} / 6`}
-  const tools=el('div',undefined,'album-controls'),prev=btn('← 上一頁',()=>change(-1),'small'),nextB=btn('翻下一頁 →',()=>change(1),'primary'),skip=btn('略過相冊',finish,'small quiet'),count=el('span','1–2 / 6','album-count');
-  tools.append(prev,count,nextB,skip);root.append(tools);
-  function finish(){if(ended)return;ended=true;clearTimeout(cinematicFrame);turning=true;cover.classList.remove('open');cover.classList.add('closing');root.classList.add('finished');setTimeout(()=>{if(mode==='album')next()},settings.reduced?180:1450)}
-  function change(direction){
-    if(ended||turning)return;
-    if(direction<0&&index===0)return;
-    if(direction>0&&index===types.length-1){finish();return}
-    turning=true;clearTimeout(cinematicFrame);const old=index,newIndex=index+direction;
-    if(direction>0){fill(front,types[old][1]);fill(back,types[newIndex][0]);leaf.classList.remove('backward');leaf.classList.add('forward')}
-    else{fill(front,types[newIndex][1]);fill(back,types[old][0]);leaf.classList.remove('forward');leaf.classList.add('backward')}
-    setTimeout(()=>{index=newIndex;setSpread(index);leaf.classList.remove('forward','backward');turning=false;nextB.textContent=index===types.length-1?'合上相冊':'翻下一頁 →';prev.disabled=index===0;cinematicFrame=setTimeout(()=>change(1),settings.reduced?2600:5100)},settings.reduced?50:1100)
+  // Four physical sheets. The inside covers carry the first and last prints.
+  const sheets=[],prints=types.flat(),names=['到了，打給我','東港'];
+  for(let k=0;k<4;k++){
+    const sheet=el('div',undefined,'bound-sheet');
+    for(let side=0;side<2;side++){
+      const page=k*2+side;
+      const face=el('article',undefined,'bound-face '+(side?'verso ':'recto '));
+      if(page===0||page===7){
+        face.classList.add('cloth-cover');
+        face.append(el('small','東 港　／　家 庭 相 冊'),el('strong',names[page===0?0:1]),el('span','2018　·　2021　·　2024'));
+      }else{
+        face.classList.add('album-side',side?'album-left':'album-right');
+        fill(face,prints[page-1]);
+      }
+      sheet.append(face)
+    }
+    sheets.push(sheet);book.append(sheet)
   }
-  root.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){change(1);e.preventDefault()}if(e.key==='ArrowLeft'){change(-1);e.preventDefault()}});
-  setSpread(0);prev.disabled=true;
-  requestAnimationFrame(()=>cover.classList.add('open'));
-  cinematicFrame=setTimeout(()=>change(1),settings.reduced?2400:4400);
+  let index=-1,turning=true,ended=false,skipLater=false;
+  const tools=el('div',undefined,'album-controls'),prev=btn('← 上一頁',()=>change(-1),'small'),nextB=btn('翻下一頁 →',()=>change(1),'primary'),skip=btn('略過相冊',()=>{if(turning)skipLater=true;else close(true)},'small quiet'),count=el('span','1–2 / 6','album-count');
+  tools.append(prev,count,nextB,skip);root.append(tools);
+  const live=()=>mode==='album'&&book.isConnected;
+  function settle(){
+    sheets.forEach((s,k)=>{
+      s.style.zIndex=k<=index?String(k+1):String(4-k);
+      s.setAttribute('aria-hidden',String(k!==index&&k!==index+1))
+    })
+  }
+  function pivot(layer,property){
+    return Promise.all(layer.getAnimations().filter(a=>a.transitionProperty===property).map(a=>a.finished.catch(()=>{})))
+  }
+  async function turn(target){
+    turning=true;clearTimeout(cinematicFrame);
+    const moving=sheets[Math.max(index,target)];
+    moving.style.zIndex='9';
+    const forward=target>index;
+    book.classList.toggle('opening',index<0);
+    if(index<0)book.classList.remove('shut');
+    if(target===3)book.classList.add('back-shut');
+    moving.classList.toggle('leaf-left',forward);
+    await pivot(moving,'transform');
+    if(!live())return;
+    index=target;settle();book.classList.remove('opening');book.dataset.spread=String(index);
+    if(index===3){end();return}
+    count.textContent=(index*2+1)+'–'+(index*2+2)+' / 6';
+    prev.disabled=index===0;nextB.textContent=index===2?'合上相冊':'翻下一頁 →';
+    turning=false;tools.classList.add('available');
+    if(skipLater){close(true);return}
+    cinematicFrame=setTimeout(()=>change(1),settings.reduced?3000:5100)
+  }
+  function end(){cinematicFrame=setTimeout(()=>{if(live())next()},settings.reduced?120:650)}
+  async function close(early){
+    if(ended||!live())return;
+    ended=turning=true;clearTimeout(cinematicFrame);tools.classList.remove('available');
+    if(!early||index===2){turn(3);return}
+    // Skipping closes the whole left stack with its original front cover.
+    book.classList.add('shut');
+    sheets.slice(0,index+1).forEach((s,k)=>{s.style.zIndex=String(10-k);s.classList.remove('leaf-left')});
+    await pivot(sheets[0],'transform');if(live())end()
+  }
+  function change(d){
+    if(ended||turning||index+d<0)return;
+    if(index+d===3){close(false);return}
+    turn(index+d)
+  }
+  root.addEventListener('keydown',e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){change(e.key==='ArrowRight'?1:-1);e.preventDefault()}
+  });
+  book.classList.add('shut');settle();prev.disabled=true;
+  if(settings.reduced)book.style.setProperty('--flip','1ms');
+  const decoded=Array.from(book.querySelectorAll('img'),im=>im.decode?.());
+  Promise.allSettled([...decoded,new Promise(ok=>setTimeout(ok,settings.reduced?50:970))]).then(()=>{
+    if(live()){void book.offsetWidth;turn(0)}
+  })
 }
 function trainRide(){sceneChange(()=>showtrainRide());}
 function playStationBroadcast(fallbackWords){
@@ -3039,7 +3086,7 @@ function movePlayer(dt){
             npc.angryCooldown=visualTime+5.0;
             if(sprinting||npc.bumpCount>=3){
               npc.bumpCount=0;
-              // Knocked down IN THE EXACT PUSH DIRECTION! Orient back along push vector so pitch falls forward along push!
+              // Face the player and fall onto the back, away from the impact.
               const fx=moveDirX*.86+pnx*.14, fz=moveDirZ*.86+pnz*.14;
               npc.angle=Math.atan2(-fx,fz);
               npc.fallStart=visualTime;
@@ -3313,7 +3360,9 @@ async function bootGame(){
   resize();
   setBootProgress(62,'建構東港王船與首頁場景…');
   await nextFrame();
+  await nextFrame();
   toTitle();
+  await nextFrame();
   soundInit();
   setBootProgress(81,'載入字體與視覺素材…');
   await nextFrame();
@@ -3335,10 +3384,10 @@ async function bootGame(){
     }
   }
   setBootProgress(92,'繪製首幀畫面…');
-  requestAnimationFrame(loop);
-  await nextFrame();
+  drawScene();
   await nextFrame();
   await window.GameLoading?.finish();
+  requestAnimationFrame(loop);
   await new Promise(r=>setTimeout(r,220));
   const loader=$('boot-loader');
   if(loader){loader.classList.add('ready');setTimeout(()=>loader.remove(),500);}

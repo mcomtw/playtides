@@ -1946,7 +1946,7 @@ function buildView(spec) {
   const g=geom();
   const view = {id:spec.id,year:spec.year,lightsOff:spec.id==='back21',name:spec.zone,style:spec.style,people:[],signs:[],street:spec.zone==='street'||spec.zone==='temple',ritual:null,blocks:[]};
   const y=spec.year||2018;
-  view.drizzle=!!(y===2021&&view.street);
+  view.drizzle=!!(y===2024&&spec.id==='street24'&&view.street);
   if(spec.zone==='house'){
     view.customDraws=[];
     view.props={};
@@ -2806,11 +2806,19 @@ function distantBuilding(g,x,z,width,height,depth,tone,front=true) {
   function dressFront(wz,dir){
     // Ground-floor arcade fascia + shuttered storefront + horizontal signboard
     box(g,x,2.52,wz+dir*.38,width+.10,.22,.82,'#c4b698');
+    box(g,x,2.37,wz+dir*.38,width+.09,.07,.75,'#5e655f');
     box(g,x,1.20,wz+dir*.04,width*.62,2.30,.08,'#5b7372');
     box(g,x,2.92,wz+dir*.46,width*.72,.52,.10,signCols[seed%signCols.length],.08);
+    // Thin shutter ribs, downpipe and weathered storefront edges.
+    if(!useLowQuality){
+      for(let slit=-Math.floor(width*.25);slit<Math.floor(width*.25);slit+=.36)box(g,x+slit,1.19,wz+dir*.095,.024,1.97,.033,'#74908a');
+      box(g,x-width*.43,1.45,wz+dir*.48,.07,2.9,.09,'#6e807c');
+      for(let stain=0;stain<3;stain++)box(g,x+(stain-1)*width*.24,3.23,wz+dir*.5,width*.12,.025,.018,'#c4b8a2');
+    }
     // Upper floor windows with frames, sills, balcony rails & occasional warm interior glow
     for(let floor=4.0;floor<height-.55;floor+=2.15){
       box(g,x,floor-.62,wz+dir*.26,width*.86,.08,.48,trim);
+      box(g,x,floor-.68,wz+dir*.27,width*.84,.045,.44,'#56696c');
       box(g,x,floor-.26,wz+dir*.48,width*.84,.62,.05,'#576362');
       for(let col=-width/2+1.15;col<width/2-.65;col+=1.85){
         const lit=((seed+Math.round(floor+col))%4===0);
@@ -2818,8 +2826,13 @@ function distantBuilding(g,x,z,width,height,depth,tone,front=true) {
         box(g,x+col,floor,wz+dir*.07,.04,1.10,.04,'#b8b1a2');
         box(g,x+col,floor-.54,wz+dir*.08,1.18,.07,.12,trim);
       }
-      // AC condenser unit on side
-      if(width>5.5) box(g,x+width*.36,floor-.28,wz+dir*.24,.64,.44,.32,'#b7bfb4');
+      // AC condenser with a visible louver and drainage pipe.
+      if(width>5.5){
+        const acx=x+width*.36;
+        box(g,acx,floor-.28,wz+dir*.24,.64,.44,.32,'#b7bfb4');
+        if(!useLowQuality){for(let l=-1;l<=1;l++)box(g,acx,floor-.28+l*.11,wz+dir*.43,.48,.018,.014,'#5c7275');
+        box(g,acx+.31,floor-.7,wz+dir*.31,.035,.63,.05,'#849795')}
+      }
     }
   }
   function dressSide(wx,dir){

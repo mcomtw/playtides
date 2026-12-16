@@ -1,6 +1,6 @@
 "use strict";
 // Download only on request. No save slots, names or feedback are cached by the worker.
-let offlineBusy=false,offlineText='',availableOffline=false;
+let offlineBusy=false,offlineText='',availableOffline=false,autoUpdateRequested=false;
 const homeDir=new URL('./',location.href).href;
 const canOffline=window.isSecureContext&&'serviceWorker' in navigator&&'caches' in window&&/^https?:$/.test(location.protocol);
 const localPrefix='donggang:'+homeDir+':';
@@ -22,20 +22,24 @@ for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEven
 function syncCopyUI(){
  const b=document.getElementById('cache-game'),hint=document.getElementById('cache-hint');
  if(!b||!hint)return;
- b.textContent=offlineBusy?'正在下載…':availableOffline?'移除離線檔案':'下載離線版';
- b.disabled=offlineBusy;
- hint.textContent=offlineText||(availableOffline?'已可離線遊玩。請用此瀏覽器開啟原網址。':'下載約 22 MB，斷網後仍可用原網址遊玩。')
+ b.textContent=offlineBusy?'正在預載…':availableOffline?'已完成預載':'預載所有內容';
+ b.disabled=offlineBusy||availableOffline;
+ hint.textContent=offlineText||(availableOffline?'預載完成。留在這個網址遊玩，斷網也能開啟。':'將約 22 MB 的遊戲檔案存於這個瀏覽器，同一網址直接遊玩。')
 }
 async function offlineState(){
  try{
   const reg=await navigator.serviceWorker.getRegistration(homeDir);
   const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&await caches.match(new URL('ready.donggang',homeDir)));
-  syncCopyUI()
+  const ready=await caches.match(new URL('ready.donggang',homeDir));
+  const version=ready?await ready.text():'';
+  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version.startsWith('20261216-revision-'));
+  syncCopyUI();
+  if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
  }catch{}
 }
 if(canOffline)navigator.serviceWorker.addEventListener('message',e=>{
  if(!offlineBusy||e.data?.type!=='dg-copy')return;
+ window.GameLoading?.cache(e.data.count,e.data.total);
  offlineText='正在儲存遊戲檔案　'+e.data.count+' / '+e.data.total;
  syncCopyUI()
 });
@@ -43,11 +47,7 @@ async function cacheGame(){
  if(offlineBusy)return;
  offlineBusy=true;offlineText='準備中…';syncCopyUI();
  try{
-  if(availableOffline){
-   const reg=await navigator.serviceWorker.getRegistration(homeDir);
-   if(reg?.scope===homeDir&&reg?.active?.scriptURL===homeDir+'sw.js')await reg.unregister();
-   for(const name of await caches.keys())if(name.startsWith(localPrefix))await caches.delete(name);
-   availableOffline=false;offlineText='已移除離線檔案。遊戲進度與相冊仍會保留。'
+  if(availableOffline){offlineText='遊戲檔案已存入這個瀏覽器。';return
   }else{
    const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
    const worker=reg.installing||reg.waiting||reg.active;
@@ -64,14 +64,14 @@ async function cacheGame(){
    offlineText=''
   }
  }catch{offlineText='未完成下載。請檢查網路和瀏覽器儲存空間後再試。'}
- finally{offlineBusy=false;syncCopyUI()}
+ finally{offlineBusy=false;window.GameLoading?.cacheDone();syncCopyUI()}
 }
 function screenSettings(panel){
  if(!fullAvailable&&!canOffline)return;
  const row=el('div',undefined,'view-options');
  if(fullAvailable)row.append(btn('全螢幕',setFullscreen,'small fullscreen-label'));
  if(canOffline){
-  const b=btn('下載離線版',cacheGame,'small');b.id='cache-game';row.append(b);
+  const b=btn('預載所有內容',cacheGame,'small');b.id='cache-game';row.append(b);
   const info=el('p','','smallnote');info.id='cache-hint';info.setAttribute('aria-live','polite');
   row.append(info)
  }
@@ -115,6 +115,17 @@ function boatGestures(v,surface,zoom){
 
 // A local catalogue, fetched only when requested. Image rights stay with each source.
 let shipCatalogue;
+const studyWarm=new Map();
+async function warmVesselArchive(year=2024){
+ try{
+   if(!shipCatalogue){const response=await fetch('./assets/archive/vessels.json');if(!response.ok)return;shipCatalogue=await response.json()}
+   const picks=shipCatalogue.filter(item=>Number(item.y)===Number(year)).slice(0,4);
+   for(const item of picks){
+     if(studyWarm.has(item.img)||navigator.connection?.saveData)continue;
+     const image=new Image();image.referrerPolicy='no-referrer';image.decoding='async';image.src=item.local||item.img;studyWarm.set(item.img,image);
+   }
+ }catch{}
+}
 async function compareShip(v){
   if(document.getElementById('ship-study'))return;
   const dialog=el('dialog');dialog.id='ship-study';dialog.lang='zh-Hant';dialog.setAttribute('aria-labelledby','study-title');
@@ -140,12 +151,12 @@ async function compareShip(v){
     heading.textContent=item.h;text.textContent=item.d;credit.textContent=item.name;
     index.textContent=(cur+1)+' / '+items.length;original.href=item.img;source.href=item.src;
     im.alt=item.h;im.referrerPolicy='no-referrer';im.decoding='async';
-    status.textContent='正在讀取原站照片…';status.hidden=false;
+    status.textContent='正在讀取原站照片…';status.hidden=false;window.GameLoading?.cache(0,1);
     frame.replaceChildren(status);note.hidden=false;
     frame.classList.remove('enlarge','preview');window.balanceStudy?.(text);
     function preview(label){
       if(no!==token||!dialog.open)return;
-      frame.classList.add('preview');
+      window.GameLoading?.cacheDone();frame.classList.add('preview');
       const copy=document.createElement('canvas'),src=renderer.surface||world;
       copy.width=Math.min(1024,src.width);copy.height=Math.round(copy.width*src.height/src.width);
       copy.getContext('2d').drawImage(src,0,0,copy.width,copy.height);
@@ -155,7 +166,7 @@ async function compareShip(v){
     }
     const fail=()=>preview('遊戲模型　／　原圖暫時無法載入\n可從來源文章查看照片。');
     if(!navigator.onLine&&!item.local){preview('遊戲模型　／　目前離線\n連線後即可查看實船照片。');return}
-    im.onload=()=>{if(no===token&&dialog.open){frame.classList.remove('preview');frame.replaceChildren(im);im.onclick=()=>frame.classList.toggle('enlarge')}};
+    im.onload=()=>{if(no===token&&dialog.open){window.GameLoading?.cacheDone();frame.classList.remove('preview');frame.replaceChildren(im);im.onclick=()=>frame.classList.toggle('enlarge')}};
     frame.classList.remove('enlarge');
     im.onerror=fail;im.src=item.local||item.img;
     setTimeout(()=>{if(no===token&&status.isConnected)fail()},8500);
@@ -165,7 +176,7 @@ async function compareShip(v){
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(e.key==='ArrowRight'?1:-1)}
   };
   const refresh=()=>go(0);
-  dialog.onclose=()=>{token++;removeEventListener('online',refresh);dialog.remove();if(vesselRoom===v)document.querySelector('.photoLink')?.focus()};
+  dialog.onclose=()=>{window.GameLoading?.cacheDone();token++;removeEventListener('online',refresh);dialog.remove();if(vesselRoom===v)document.querySelector('.photoLink')?.focus()};
   document.body.append(dialog);dialog.showModal();exit.focus();
   addEventListener('online',refresh);
   try{

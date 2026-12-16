@@ -58,6 +58,26 @@ function makeACNHLimb(a, b, rTop, rBot, mat, segs = 12) {
   return m;
 }
 
+let contactTexture;
+function clothContact(){
+ if(contactTexture)return contactTexture;
+ const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');
+ const g=ctx.createRadialGradient(32,32,1,32,32,31);g.addColorStop(0,'rgba(8,19,23,.7)');g.addColorStop(.48,'rgba(8,19,23,.31)');g.addColorStop(1,'rgba(8,19,23,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+ contactTexture=new THREE.CanvasTexture(c);return contactTexture
+}
+const fabricCache=new Map();
+function clothTexture(color,variant=0){
+ const key=color+'/'+variant;if(fabricCache.has(key))return fabricCache.get(key);
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,128,128);
+ for(let y=0;y<128;y+=3){ctx.fillStyle='rgba(255,244,224,.10)';ctx.fillRect(0,y,128,1)}
+ for(let x=0;x<128;x+=4){ctx.fillStyle='rgba(15,29,32,.095)';ctx.fillRect(x,0,1,128)}
+ for(let y=0;y<128;y+=8)for(let x=(y%16?3:0);x<128;x+=8){ctx.fillStyle='rgba(246,230,199,.11)';ctx.fillRect(x,y,2,2)}
+ if(variant%3===1){ctx.strokeStyle='rgba(255,238,210,.12)';ctx.lineWidth=1;for(let x=-128;x<128;x+=19){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+128,128);ctx.stroke()}}
+ const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2.2,1.8);tex.anisotropy=Math.min(8,renderer?.webgl?.capabilities.getMaxAnisotropy()||4);
+ fabricCache.set(key,tex);return tex
+}
+
 let extraVariantCursor = 0;
 let crewVariantCursor = 0;
 
@@ -116,7 +136,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
     ? new THREE.MeshStandardMaterial({ map: getACNHTex('grandpa_plaid'), roughness: 0.74 })
     : person === 'aunt'
       ? new THREE.MeshStandardMaterial({ map: getACNHTex('aunt_floral'), roughness: 0.74 })
-      : mat(P.shirt, 0.74, 0.02);
+      : new THREE.MeshStandardMaterial({map:clothTexture(P.shirt,person==='extra'?extraStyle:person==='player'?3:1),roughness:.86,metalness:0});
   const innerMat = mat(P.inner, 0.78, 0.01);
   const pantsMat = person === 'child'
     ? new THREE.MeshStandardMaterial({ map: getACNHTex('denim'), roughness: 0.80 })
@@ -131,10 +151,10 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   rig.scale.setScalar(P.scale);
   root.add(rig);
 
-  // Soft ground-contact AO disc
+  // Soft radial contact shadow stays below each animated person.
   const ao = new THREE.Mesh(
-    sharedShape('Circle',seated ? 0.34 : 0.29, 20),
-    new THREE.MeshBasicMaterial({ color: 0x0d1b1e, transparent: true, opacity: 0.26, depthWrite: false })
+    sharedShape('Circle',seated ? 0.36 : 0.32, 24),
+    new THREE.MeshBasicMaterial({ map:clothContact(), transparent: true, opacity:0.56, depthWrite: false, polygonOffset:true,polygonOffsetFactor:-1 })
   );
   ao.rotation.x = -PI / 2;
   ao.position.y = 0.008;
@@ -846,11 +866,13 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
       }
       if (actor && actor.fallUntil && t < actor.fallUntil) {
         if (currentExpr !== 'angry') setExpression('angry');
-        headGroup.rotation.y = Math.sin(t * 12 + phaseSeed) * 0.22;
-        armPivots[0].rotation.x = -1.15 + Math.sin(t * 16) * 0.38;
-        armPivots[1].rotation.x = -1.15 - Math.sin(t * 16) * 0.38;
-        legPivots[0].rotation.x = Math.sin(t * 15) * 0.45;
-        legPivots[1].rotation.x = -Math.sin(t * 15) * 0.45;
+        const elapsed=t-(actor.fallStart||t),remaining=actor.fallUntil-t;
+        headGroup.rotation.y = Math.sin(t * 8 + phaseSeed) * (remaining<.8?.08:.18);
+        const brace=elapsed<.5?-.8:remaining<.8?-1.35:-1.0;
+        armPivots[0].rotation.x = brace + Math.sin(t * 11) * .12;
+        armPivots[1].rotation.x = brace - Math.sin(t * 11) * .12;
+        legPivots[0].rotation.x = Math.sin(t * 11) * (remaining<.8?.17:.36);
+        legPivots[1].rotation.x = -Math.sin(t * 11) * (remaining<.8?.17:.36);
         return;
       }
       if (actor && actor.angryUntil && t < actor.angryUntil) {

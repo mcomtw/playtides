@@ -105,7 +105,7 @@ function makeRain(view){
 function prepareWeather(view){
  if(view.drizzle){
    setUmbrellas(view);view.rainSet=makeRain(view);
-   const u=view.sky.uniforms,even=view.id==='people21';
+   const u=view.sky.uniforms,even=view.id==='street24'&&view.style==='eve';
    const color=(k,v)=>u[k].value.set(...rgb(v));
    color('skyTop',even?'#293c54':'#445d72');color('skyMid',even?'#526379':'#748896');
    color('skyLow',even?'#db9975':'#cfcebe');color('hill','#536573');color('silk','#abb6b0');
@@ -118,7 +118,7 @@ function prepareWeather(view){
 }
 function airLight(view,hemi,sun,fog,lanterns){
  if(!view.drizzle)return;
- const eve=view.id==='people21';
+ const eve=view.id==='street24'&&view.style==='eve';
  hemi.color.setHex(eve?0xabbedc:0xcddfed);hemi.groundColor.setHex(0x716866);
  hemi.intensity=eve?.70:.87;sun.intensity=eve?.69:.67;
  sun.color.setHex(eve?0xffc7a0:0xe4eff6);

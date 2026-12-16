@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261216-cd61f6dea8ce';
+const VERSION='20261216-revision-572ad757e55e';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",
@@ -51,6 +51,7 @@ const FILES=[
   "assets/js/display.js",
   "assets/js/drizzle.js",
   "assets/js/game.js",
+  "assets/js/loading.js",
   "assets/js/places.js",
   "assets/js/score.js",
   "assets/js/sound.js",

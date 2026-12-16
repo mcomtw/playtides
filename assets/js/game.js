@@ -1673,24 +1673,32 @@ function showHudTour(){
   if(hudTourShown||mode!=='play')return;
   hudTourShown=true;hudTourActive=true;
   const tour=$('hud-tour');if(!tour)return;
+  const tl=tour.querySelector('.tour-tl'),tr=tour.querySelector('.tour-tr'),bl=tour.querySelector('.tour-bl'),br=tour.querySelector('.tour-br'),ct=tour.querySelector('.tour-center span');
   if(isTouch){
-    const tl=tour.querySelector('.tour-tl'),tr=tour.querySelector('.tour-tr'),bl=tour.querySelector('.tour-bl'),br=tour.querySelector('.tour-br'),ct=tour.querySelector('.tour-center span');
-    if(tl)tl.innerHTML='<b>左上角｜小地圖與選單</b><p>即時顯示所在位置與金色路線，點擊可展開完整地圖；下方可隨時開啟「相冊」或「暫停」。</p>';
+    if(tl){tl.hidden=false;tl.innerHTML='<b>左上角｜小地圖與選單</b><p>即時顯示所在位置與金色路線，點擊可展開完整地圖；下方可隨時開啟「相冊」或「暫停」。</p>';}
     if(tr)tr.innerHTML='<b>右上角｜任務指引</b><p>顯示目前的地點與當前目標，完成後會自動切換至下一個任務。</p>';
     if(bl)bl.innerHTML='<b>左下角｜移動搖桿</b><p>拖曳左下角搖桿控制移動方向，滑動畫面空白處可轉動視角。</p>';
     if(br)br.innerHTML='<b>右下角｜互動與拍照</b><p>靠近人物或物件時點「互動」展開對話，隨時可點「拍照」記錄東港風景。</p>';
     if(ct)ct.textContent='輕點畫面任意處跳過介面介紹';
+  }else{
+    if(tl)tl.hidden=true;
+    if(ct)ct.textContent='按鍵盤或滑鼠任意鍵繼續';
   }
   tour.hidden=false;
+  const blockCtx=(e)=>{e.preventDefault();e.stopPropagation();};
   const dismiss=(e)=>{
     if(!hudTourActive)return;
     e?.preventDefault?.();e?.stopPropagation?.();
     hudTourActive=false;tour.hidden=true;
     removeEventListener('keydown',dismiss,true);
-    tour.removeEventListener('pointerdown',dismiss);
+    removeEventListener('pointerdown',dismiss,true);
+    removeEventListener('mousedown',dismiss,true);
+    setTimeout(()=>removeEventListener('contextmenu',blockCtx,true),400);
   };
   addEventListener('keydown',dismiss,true);
-  tour.addEventListener('pointerdown',dismiss);
+  addEventListener('pointerdown',dismiss,true);
+  addEventListener('mousedown',dismiss,true);
+  addEventListener('contextmenu',blockCtx,true);
 }
 
 function filmButton(root,label,fn){const skip=btn(label,fn,'filmSkip small quiet');root.append(skip);}
@@ -1907,18 +1915,7 @@ function turnToTV(target,ready){
   }
   requestAnimationFrame(frame);
 }
-const GOT_IT_STICKER_SVG=`<svg viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <rect x="6" y="6" width="98" height="98" rx="22" fill="#fbf2df" stroke="#c95740" stroke-width="3.5"/>
-  <rect x="12" y="12" width="86" height="86" rx="16" stroke="#d8a863" stroke-width="1.5" stroke-dasharray="4 3"/>
-  <circle cx="55" cy="40" r="17" fill="#f3d6a2" stroke="#5b3a29" stroke-width="2.2"/>
-  <path d="M47 38c1.5-2 3.5-2 5 0M58 38c1.5-2 3.5-2 5 0" stroke="#4a2e20" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M48 45c2.5 3.2 11.5 3.2 14 0" stroke="#c95740" stroke-width="2.4" stroke-linecap="round"/>
-  <circle cx="43" cy="43" r="2.6" fill="#e89482" opacity=".7"/>
-  <circle cx="67" cy="43" r="2.6" fill="#e89482" opacity=".7"/>
-  <path d="M75 34c4 0 6 3 6 7s-3 8-7 8h-4v-9l3-6h2z" fill="#f6dfb7" stroke="#5b3a29" stroke-width="2"/>
-  <rect x="20" y="63" width="70" height="26" rx="13" fill="#c95740"/>
-  <text x="55" y="81" text-anchor="middle" fill="#fff8eb" font-family="'Noto Serif TC',serif" font-weight="700" font-size="16" letter-spacing="3">收到！</text>
-</svg>`;
+const GOT_IT_STICKER_SVG=`<img class="lineStickerImg" src="assets/art/sticker-gotit.png" alt="收到！" width="384" height="384" decoding="async">`;
 
 function openingMessage(){
   reserveJourney();
@@ -3514,18 +3511,9 @@ async function bootGame(){
   }
 }
 
-/* === 版本號、更新日誌與問題反饋模組 === */
-(function initVersionAndFeedback(){
-  const GAME_VERSION = '2026/12/16';
-
-  // 設定區：
-  // 1) 推薦使用 Google Apps Script 網頁應用程式網址（可同時接收文字與截圖並存入 Google 雲端硬碟＋試算表）
-  // 2) 若改用 Google 表單，可填入 googleFormUrl 與文字欄位代碼 googleFormTextEntry（例如 'entry.123456789'）
-  const FEEDBACK_CONFIG = {
-    appsScriptUrl: 'https://script.google.com/macros/s/AKfycbz84EgkBBgwbaHXAprkiYJaeSo74AwsSXsvVZbXH8QLeuTdtKH_5dviWobBxcAVG91d/exec',
-    googleFormUrl: '',
-    googleFormTextEntry: ''
-  };
+/* === 版本號與更新日誌模組 === */
+(function initVersionAndChangelog(){
+  const GAME_VERSION = '2026/12/17';
 
   const CHANGELOG_DATA = [
     {
@@ -3625,8 +3613,7 @@ async function bootGame(){
         '畫面優化，新增光影',
         '修正錯誤'
       ]
-    }
-  ,
+    },
     {
       date: '2026/11/25',
       items: [
@@ -3635,7 +3622,7 @@ async function bootGame(){
       ]
     },
     {
-      date: '早期更新',
+      date: '2026/12/01',
       items: [
         '優化整體劇情與角色互動細節。',
         '新增王船展間角色解說與實景照片補充。',
@@ -3643,8 +3630,36 @@ async function bootGame(){
         '精緻化升級畫面呈現與場景細節，並修正已知問題。'
       ]
     },
-    {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
-    {date:'2026/12/16',items:['劇情對話恢復電影黑邊與透明字幕，手機和實景照片直接疊在場景上。設定與選單保留深靛紙紋。','遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
+    {
+      date: '2026/12/15',
+      items: [
+        '依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。',
+        '展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。',
+        '調整中文分行、畫質選項與海邊、街道的聲音。',
+        '加入王船自動巡覽、三段配樂、全螢幕與離線下載。',
+        '調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。',
+        '音樂、實景照片與南下影片分開載入。'
+      ]
+    },
+    {
+      date: '2026/12/16',
+      items: [
+        '更新主選單與操作說明，加入故事虛構聲明。',
+        '優化載入邏輯。',
+        '2024 年新增有細雨、雨傘與雨衣。',
+        '優化家庭相冊可雙頁翻閱。',
+        '提升衣服布紋、街屋細節。',
+        '介面UI更新。',
+        '正式命名遊戲名稱：火照歸港。'
+      ]
+    },
+    {
+      date: '2026/12/17',
+      items: [
+        '修正已知問題。',
+        '優化裝置體驗。'
+      ]
+    }
   ];
 
   const verBtn = $('version-btn');
@@ -3652,29 +3667,10 @@ async function bootGame(){
   const logBody = $('changelog-body');
   const logSortBtn = $('changelog-sort-btn');
   const logCloseBtn = $('changelog-close-btn');
-  const openFbBtn = $('open-feedback-btn');
 
-  const fbModal = $('feedback-modal');
-  const fbCloseBtn = $('feedback-close-btn');
-  const fbBackBtn = $('feedback-back-btn');
-  const fbForm = $('feedback-form');
-  const fbCats = $('feedback-cats');
-  const fbText = $('feedback-text');
-  const fbDropzone = $('feedback-dropzone');
-  const fbFile = $('feedback-file');
-  const fbPreview = $('feedback-preview');
-  const fbPreviewImg = $('feedback-preview-img');
-  const fbPreviewInfo = $('feedback-preview-info');
-  const fbRemoveShot = $('feedback-remove-shot');
-  const fbStatus = $('feedback-status');
-  const fbSubmitBtn = $('feedback-submit-btn');
-
-  if (!verBtn || !logModal || !fbModal) return;
+  if (!verBtn || !logModal) return;
 
   let newestFirst = true;
-  let selectedCategory = '畫面與場景';
-  let attachedShot = null; // { name, type, dataUrl, sizeKB }
-  let isSubmitting = false;
 
   function renderChangelog() {
     const list = newestFirst ? [...CHANGELOG_DATA].reverse() : [...CHANGELOG_DATA];
@@ -3710,7 +3706,6 @@ async function bootGame(){
 
   function openChangelog() {
     renderChangelog();
-    fbModal.hidden = true;
     logModal.hidden = false;
     logBody.scrollTop = 0;
     logCloseBtn.focus();
@@ -3721,296 +3716,21 @@ async function bootGame(){
     if (verBtn && !verBtn.hidden) verBtn.focus();
   }
 
-  function setStatus(type, message, extraNode) {
-    fbStatus.className = 'dg-fb-status' + (type ? ' is-' + type : '');
-    fbStatus.replaceChildren();
-    const p = document.createElement('div');
-    p.textContent = message;
-    fbStatus.appendChild(p);
-    if (extraNode) fbStatus.appendChild(extraNode);
-    fbStatus.hidden = false;
-  }
-
-  function clearStatus() {
-    fbStatus.hidden = true;
-    fbStatus.replaceChildren();
-  }
-
-  function openFeedback() {
-    logModal.hidden = true;
-    fbModal.hidden = false;
-    clearStatus();
-    fbText.focus();
-  }
-
-  function closeFeedback() {
-    fbModal.hidden = true;
-    if (verBtn && !verBtn.hidden) verBtn.focus();
-  }
-
-  function clearScreenshot() {
-    attachedShot = null;
-    fbFile.value = '';
-    fbPreview.hidden = true;
-    fbPreviewImg.removeAttribute('src');
-    fbPreviewInfo.textContent = '';
-  }
-
-  function processImageFile(file) {
-    if (!file || !file.type || !file.type.startsWith('image/')) {
-      setStatus('err', '請選擇圖片檔案（PNG、JPG 或 WebP）。');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 1440;
-        let w = img.naturalWidth || img.width;
-        let h = img.naturalHeight || img.height;
-        if (w > maxDim || h > maxDim) {
-          const scale = maxDim / Math.max(w, h);
-          w = Math.round(w * scale);
-          h = Math.round(h * scale);
-        }
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        const outType = 'image/jpeg';
-        const dataUrl = c.toDataURL(outType, 0.82);
-        const sizeKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
-        const baseName = (file.name || 'screenshot').replace(/\.[^.]+$/, '');
-        attachedShot = {
-          name: baseName + '.jpg',
-          type: outType,
-          dataUrl,
-          sizeKB
-        };
-        fbPreviewImg.src = dataUrl;
-        fbPreviewInfo.textContent = `${attachedShot.name}（${w}×${h}，約 ${sizeKB} KB）`;
-        fbPreview.hidden = false;
-        clearStatus();
-      };
-      img.onerror = () => setStatus('err', '無法讀取這張圖片，請換一張截圖試試。');
-      img.src = reader.result;
-    };
-    reader.onerror = () => setStatus('err', '讀取圖片時發生錯誤。');
-    reader.readAsDataURL(file);
-  }
-
-  function buildReportText(message) {
-    return [
-      `【《火照歸港》問題反饋】`,
-      `版本：${GAME_VERSION}`,
-      `類型：${selectedCategory}`,
-      `時間：${new Date().toLocaleString('zh-TW')}`,
-      `畫面尺寸：${window.innerWidth}×${window.innerHeight}`,
-      `內容：`,
-      message,
-      attachedShot ? `（已附加截圖：${attachedShot.name}）` : '（未附加截圖）'
-    ].join('\n');
-  }
-
-  function createFallbackActions(reportText) {
-    const wrap = document.createElement('div');
-    wrap.className = 'dg-fb-fallback-actions';
-
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.textContent = '複製回報文字';
-    copyBtn.addEventListener('click', async () => {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(reportText);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = reportText;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
-        }
-        if (typeof showToast === 'function') showToast('已複製回報文字');
-        copyBtn.textContent = '已複製 ✓';
-      } catch (_) {
-        copyBtn.textContent = '請手動選取複製';
-      }
-    });
-    wrap.appendChild(copyBtn);
-
-    if (attachedShot) {
-      const dlBtn = document.createElement('button');
-      dlBtn.type = 'button';
-      dlBtn.textContent = '下載壓縮截圖';
-      dlBtn.addEventListener('click', () => {
-        const a = document.createElement('a');
-        a.href = attachedShot.dataUrl;
-        a.download = attachedShot.name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      });
-      wrap.appendChild(dlBtn);
-    }
-    return wrap;
-  }
-
   verBtn.addEventListener('click', openChangelog);
   logCloseBtn.addEventListener('click', closeChangelog);
   logSortBtn.addEventListener('click', () => {
     newestFirst = !newestFirst;
     renderChangelog();
   });
-  openFbBtn.addEventListener('click', openFeedback);
-  fbCloseBtn.addEventListener('click', closeFeedback);
-  fbBackBtn.addEventListener('click', openChangelog);
-
   logModal.addEventListener('click', e => {
     if (e.target === logModal) closeChangelog();
   });
-  fbModal.addEventListener('click', e => {
-    if (e.target === fbModal) closeFeedback();
-  });
-
-  fbCats.addEventListener('click', e => {
-    const btn = e.target.closest('.dg-cat-btn');
-    if (!btn) return;
-    selectedCategory = btn.dataset.cat || '其他建議';
-    fbCats.querySelectorAll('.dg-cat-btn').forEach(b => b.classList.toggle('active', b === btn));
-  });
-
-  fbDropzone.addEventListener('click', () => fbFile.click());
-  fbDropzone.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      fbFile.click();
-    }
-  });
-  fbFile.addEventListener('change', () => {
-    if (fbFile.files && fbFile.files[0]) processImageFile(fbFile.files[0]);
-  });
-  ['dragenter', 'dragover'].forEach(ev => {
-    fbDropzone.addEventListener(ev, e => {
-      e.preventDefault();
-      fbDropzone.classList.add('dragover');
-    });
-  });
-  ['dragleave', 'drop'].forEach(ev => {
-    fbDropzone.addEventListener(ev, e => {
-      e.preventDefault();
-      fbDropzone.classList.remove('dragover');
-    });
-  });
-  fbDropzone.addEventListener('drop', e => {
-    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) processImageFile(file);
-  });
-  fbRemoveShot.addEventListener('click', clearScreenshot);
-
-  document.addEventListener('paste', e => {
-    if (fbModal.hidden) return;
-    const items = e.clipboardData && e.clipboardData.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type && item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) {
-          processImageFile(file);
-          break;
-        }
-      }
-    }
-  });
-
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') {
-      if (!fbModal.hidden) {
-        e.stopImmediatePropagation();
-        closeFeedback();
-      } else if (!logModal.hidden) {
-        e.stopImmediatePropagation();
-        closeChangelog();
-      }
+    if (e.key !== 'Escape') return;
+    if (!logModal.hidden) {
+      e.preventDefault();
+      closeChangelog();
     }
-  }, true);
-
-  fbForm.addEventListener('submit', async e => {
-    e.preventDefault();
-    if (isSubmitting) return;
-    const message = fbText.value.trim();
-    if (!message) {
-      setStatus('err', '請先填寫問題說明再送出。');
-      fbText.focus();
-      return;
-    }
-
-    const reportText = buildReportText(message);
-
-    // 方案 A：透過 Google Apps Script 網頁應用程式同時傳送文字與截圖至 Google 雲端硬碟＋試算表
-    if(!navigator.onLine){setStatus('err','目前離線。請連線後再送出回報。');return;}
-    if (FEEDBACK_CONFIG.appsScriptUrl) {
-      isSubmitting = true;
-      fbSubmitBtn.disabled = true;
-      fbSubmitBtn.textContent = '傳送中…';
-      setStatus('', '正在傳送反饋…');
-      try {
-        const payload = {
-          version: GAME_VERSION,
-          category: selectedCategory,
-          message,
-          timestamp: new Date().toISOString(),
-          viewport: `${window.innerWidth}x${window.innerHeight}`,
-          userAgent: navigator.userAgent,
-          screenshotBase64: attachedShot ? attachedShot.dataUrl : '',
-          screenshotName: attachedShot ? attachedShot.name : '',
-          screenshotType: attachedShot ? attachedShot.type : ''
-        };
-        await fetch(FEEDBACK_CONFIG.appsScriptUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        fbText.value = '';
-        clearScreenshot();
-        setStatus('ok', '已送出反饋！感謝你協助完善《火照歸港》。');
-        if (typeof showToast === 'function') showToast('問題反饋已送出');
-      } catch (_) {
-        setStatus('err', '傳送時發生網路異常，你可以先複製回報文字或下載截圖：', createFallbackActions(reportText));
-      } finally {
-        isSubmitting = false;
-        fbSubmitBtn.disabled = false;
-        fbSubmitBtn.textContent = '送出反饋';
-      }
-      return;
-    }
-
-    // 方案 B：開啟預填文字的 Google 表單
-    if (FEEDBACK_CONFIG.googleFormUrl) {
-      let targetUrl = FEEDBACK_CONFIG.googleFormUrl;
-      if (FEEDBACK_CONFIG.googleFormTextEntry) {
-        const sep = targetUrl.includes('?') ? '&' : '?';
-        targetUrl += `${sep}usp=pp_url&${encodeURIComponent(FEEDBACK_CONFIG.googleFormTextEntry)}=${encodeURIComponent(reportText)}`;
-      }
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
-      setStatus(
-        'ok',
-        attachedShot
-          ? '已為你開啟 Google 表單並帶入文字內容。若表單有截圖上傳欄，請點下方下載截圖後附加：'
-          : '已為你開啟 Google 表單並帶入文字內容，請在表單頁面確認送出。',
-        createFallbackActions(reportText)
-      );
-      return;
-    }
-
-    // 尚未設定接收網址時的本地整理與備援
-    setStatus(
-      'warn',
-      '尚未綁定 Google 雲端硬碟（Apps Script）或 Google 表單網址。設定完成後即可直接自動上傳；目前你可以先複製整理好的回報內容：',
-      createFallbackActions(reportText)
-    );
   });
 })();
 

@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261216-arrival-f2cd82b6e90a';
+const VERSION='20261216-fireport-2b0952cefcb4';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",
@@ -24,6 +24,7 @@ const FILES=[
   "assets/art/boat-512.png",
   "assets/art/boat.svg",
   "assets/art/digihumanity.png",
+  "assets/art/fireport.png",
   "assets/art/mark-0.png",
   "assets/art/mark-1.png",
   "assets/art/memory.webp",
@@ -56,11 +57,13 @@ const FILES=[
   "assets/cast/street.webp",
   "assets/cast/temple.webp",
   "assets/css/game.css",
+  "assets/css/harbor.css",
   "assets/js/characters.js",
   "assets/js/coast.js",
   "assets/js/crowd.js",
   "assets/js/display.js",
   "assets/js/drizzle.js",
+  "assets/js/embers.js",
   "assets/js/game.js",
   "assets/js/loading.js",
   "assets/js/places.js",

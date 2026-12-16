@@ -638,189 +638,48 @@ function openArchiveLightbox(id){
 function openControlsGuide(opts={}){
   controlsReturnTo=opts.returnTo||null;
   controlsOnContinue=opts.onContinue||null;
-  const firstTime=!!opts.isFirstTime;
-  const p=modalOpen('controls');
-  let activeTab=isTouch?'touch':'keyboard';
-
-  const head=el('div',undefined,'ctrlHead');
-  const backBtn=btn('‹',()=>{
-    if(firstTime&&controlsOnContinue){const fn=controlsOnContinue;controlsOnContinue=null;closeOverlay(false);fn();}
-    else modalClose();
-  },'ctrlBack');
-  backBtn.setAttribute('aria-label',firstTime?'開始旅程':'返回');
-  const tw=el('div',undefined,'ctrlTitleWrap');
-  tw.append(el('h2','操作說明'),el('span','CONTROLS'));
-  head.append(backBtn,tw);
-  if(firstTime)head.append(el('span','初次遊玩指引','vmBadge'));
-  p.append(head);
-
-  const tabs=el('div',undefined,'ctrlTabs');
-  const tKb=btn('鍵盤滑鼠',()=>{activeTab='keyboard';renderBody();},'ctrlTab');
-  const tTouch=btn('手機／平板觸控',()=>{activeTab='touch';renderBody();},'ctrlTab');
-  tabs.append(tKb,tTouch);
-  p.append(tabs);
-
-  const body=el('div');p.append(body);
-
-  function addSection(title,en,rows,isTouchList){
-    const sh=el('div',undefined,'ctrlSecHead');sh.append(el('b',title),el('span',en));
-    body.append(sh);
-    const grid=el('div',undefined,'ctrlGrid');
-    for(const [label,keysArr] of rows){
-      const r=el('div',undefined,'ctrlRow');
-      r.append(el('span',label));
-      const bd=el('div',undefined,'ctrlBadges');
-      for(const k of keysArr){
-        const node=el(isTouchList?'span':'kbd',k,isTouchList?'touchPill':'');
-        bd.append(node);
-      }
-      r.append(bd);grid.append(r);
-    }
-    body.append(grid);
+  const p=modalOpen('controls'),first=!!opts.isFirstTime;
+  const paper=el('div',undefined,'how'),head=el('div',undefined,'how-head');
+  head.append(el('h2','操作說明'));
+  const tabs=el('div',undefined,'how-tabs');
+  let touch=!!isTouch;
+  const kb=btn('電腦',()=>{touch=false;display()}),phone=btn('手機／平板',()=>{touch=true;display()});
+  tabs.append(kb,phone);head.append(tabs);
+  const main=el('div',undefined,'how-basic'),extra=el('details',undefined,'how-extra');
+  const brief=el('summary','更多操作'),list=el('div');
+  extra.append(brief,list);
+  const action=btn(first?'出發':controlsReturnTo?'返回上一頁':'回到主畫面',()=>modalClose(),'primary');
+  const foot=el('div',undefined,'how-foot');foot.append(action);
+  paper.append(head,main,extra,foot);p.append(paper);
+  function row(title,keys){
+    const r=el('div',undefined,'how-row'),k=el('span');
+    if(Array.isArray(keys))for(const v of keys)k.append(el('kbd',v));
+    else k.textContent=keys;
+    r.append(el('span',title),k);return r
   }
-
-  function renderBody(){
-    tKb.classList.toggle('active',activeTab==='keyboard');
-    tTouch.classList.toggle('active',activeTab==='touch');
-    body.replaceChildren();
-    const vis=el('div',undefined,'ctrlVisual');
-    if(activeTab==='keyboard'){
-      vis.innerHTML=`
-        <div class="kbLayout">
-          <div class="kbBoard">
-            <div class="kbRow">
-              <div class="kbKey k-ui"><b>Esc</b><span>暫停／關閉</span></div>
-              <div class="kbKey k-photo"><b>-</b><span>縮小照片</span></div>
-              <div class="kbKey k-photo"><b>+</b><span>放大照片</span></div>
-              <div class="kbKey k-photo"><b>0</b><span>重設縮放</span></div>
-            </div>
-            <div class="kbRow">
-              <div class="kbKey"><b>Q</b><span></span></div>
-              <div class="kbKey k-move"><b>W</b><span>前進</span></div>
-              <div class="kbKey k-act"><b>E</b><span>互動／跳過</span></div>
-              <div class="kbKey"><b>R</b><span></span></div>
-              <div class="kbKey"><b>T</b><span></span></div>
-              <div class="kbKey k-act"><b>P</b><span>隨手拍照</span></div>
-            </div>
-            <div class="kbRow">
-              <div class="kbKey k-move"><b>A</b><span>左移</span></div>
-              <div class="kbKey k-move"><b>S</b><span>後退</span></div>
-              <div class="kbKey k-move"><b>D</b><span>右移</span></div>
-              <div class="kbKey"><b>F</b><span></span></div>
-              <div class="kbKey k-ui"><b>J</b><span>相冊</span></div>
-              <div class="kbKey k-act wide"><b>Enter</b><span>繼續／離場</span></div>
-            </div>
-            <div class="kbRow">
-              <div class="kbKey k-move wide"><b>Shift</b><span>長按跑步</span></div>
-              <div class="kbKey"><b>Z</b><span></span></div>
-              <div class="kbKey"><b>X</b><span></span></div>
-              <div class="kbKey k-photo"><b>V</b><span>實景照片</span></div>
-              <div class="kbKey k-ui"><b>M</b><span>步行地圖</span></div>
-              <div class="kbKey k-move"><b>↑↓←→</b><span>轉視角</span></div>
-            </div>
-            <div class="kbRow">
-              <div class="kbKey k-act space"><b>Space 空白鍵</b><span>繼續對話 ／ 送王結束後離場</span></div>
-            </div>
-          </div>
-          <div class="kbMouseBox">
-            <div class="kbMouseTop">滾輪：縮放實景照片</div>
-            <div class="kbMouse">
-              <div class="kbMouseBtns">
-                <div class="kbMouseL">點擊鎖定<br>繼續對話</div>
-                <div class="kbMouseR">拖曳照片<br>檢視細節</div>
-              </div>
-              <div class="kbMouseWheel"></div>
-              <div class="kbMouseBody">移動滑鼠<br>= 轉動視角</div>
-            </div>
-          </div>
-        </div>
-        <div class="kbLegend">
-          <span><i class="c-move"></i>移動 ／ 視角</span>
-          <span><i class="c-act"></i>互動 ／ 對話 ／ 儀式</span>
-          <span><i class="c-photo"></i>實景照片檢視</span>
-          <span><i class="c-ui"></i>選單與介面</span>
-        </div>`;
-      body.append(vis);
-      addSection('探索與移動','EXPLORATION',[
-        ['前後左右行走',['W','A','S','D']],
-        ['長按跑步（加速移動）',['Shift']],
-        ['轉動視角',['滑鼠移動','方向鍵']],
-        ['隱藏游標鎖定視角',['點擊畫面']],
-        ['顯示游標 ／ 暫停',['Esc']],
-        ['與人物或物件互動',['E']],
-        ['隨手拍照',['P']],
-        ['開啟相冊',['J']],
-        ['開啟步行地圖',['M']],
-      ],false);
-      addSection('對話與實景照片','DIALOGUE & ARCHIVE',[
-        ['繼續對話',['Space','Enter','左鍵']],
-        ['選擇對話選項',['1','2','3']],
-        ['開啟／關閉實景照片',['V']],
-        ['照片放大 ／ 縮小',['+','-','滑鼠滾輪']],
-        ['重設照片縮放',['0','R']],
-        ['關閉實景照片',['V','Esc']],
-      ],false);
-      addSection('送王儀式','RITUAL',[
-        ['送王結束後安靜離場',['Space','Enter']],
-        ['跳過燒王船過程（2021、2024 年）',['長按 E']],
-      ],false);
-    }else{
-      vis.innerHTML=`
-        <div class="touchDevice">
-          <div class="touchScreenMock">
-            <div class="touchLeftCol">
-              <div class="touchHudTop">
-                <div class="touchMiniMap">步行<br>小地圖</div>
-                <div class="touchTopBtns"><span>相冊</span><span>地圖</span><span>暫停</span></div>
-              </div>
-              <div class="touchStickArea">
-                <div class="touchStickCircle"><div class="touchStickKnob"></div></div>
-                <small>左側搖桿：移動</small>
-              </div>
-            </div>
-            <div class="touchRightCol">
-              <div class="touchSwipeZone">
-                右側空白處滑動：轉動視角
-                <b>對話中輕點卡片可放大實景照片</b>
-              </div>
-              <div class="touchActBtns">
-                <div class="touchActCircle photo">拍照</div>
-                <div class="touchActCircle use">互動</div>
-              </div>
-            </div>
-          </div>
-        </div>`;
-      body.append(vis);
-      addSection('探索與移動','EXPLORATION',[
-        ['行走移動',['左側虛擬搖桿']],
-        ['轉動視角',['右側畫面滑動']],
-        ['人物／物件互動',['點「互動」鈕或標記']],
-        ['隨手拍照',['點「拍照」鈕']],
-        ['相冊 ／ 地圖 ／ 暫停',['點右上角選單']],
-        ['開啟完整步行地圖',['點左上角小地圖']],
-      ],true);
-      addSection('對話、實景照片與儀式','DIALOGUE & RITUAL',[
-        ['繼續對話',['輕點「繼續」鈕']],
-        ['放大檢視實景照片',['輕點復古照片卡片']],
-        ['照片縮放與移動',['點 ＋／－ 與手指拖曳']],
-        ['跳過燒王船（2021 起）',['長按「跳過燒王船」']],
-        ['送王結束後離場',['點「安靜離場」']],
-      ],true);
-    }
+  function display(){
+    kb.setAttribute('aria-pressed',!touch);phone.setAttribute('aria-pressed',touch);
+    main.replaceChildren(
+      row('移動',touch?'推動左側搖桿':['W','A','S','D']),
+      row('轉動視角',touch?'滑動右側畫面':'移動滑鼠或按方向鍵'),
+      row('與人或物件互動',touch?'靠近後點「互動」':['E']),
+      row('繼續對話',touch?'點「繼續」':'空白鍵或點一下'),
+      row('拍照',touch?'點「拍照」':['P'])
+    );
+    const more=touch?[
+      ['相冊、地圖與暫停','點左上角選單'],['查看實景照','點照片卡片'],['照片縮放與移動','點 ＋／－，拖動照片'],
+      ['略過燒王船（2021 年起）','長按「跳過燒王船」'],['送王結束後','點「安靜離場」']
+    ]:[
+      ['跑步','移動時按住 Shift'],['鎖定視角','點一下遊戲畫面'],['顯示游標、暫停',['Esc']],
+      ['相冊',['J']],['地圖',['M']],['選擇對話選項',['1','2','3']],
+      ['開啟或關閉實景照',['V']],['照片縮放','滑鼠滾輪或 ＋／－'],['重設縮放',['0','R']],
+      ['略過燒王船（2021 年起）','長按 E'],['送王結束後離場','空白鍵或 Enter']
+    ];
+    list.replaceChildren(...more.map(x=>row(...x)));
   }
-  renderBody();
-
-  const foot=el('div',undefined,'ctrlFooter');
-  if(firstTime){
-    foot.append(el('span','之後隨時可從主畫面或「設定」再次查看','smallnote'));
-    foot.append(btn('我了解了，開始旅程 →',()=>{
-      const fn=controlsOnContinue;controlsOnContinue=null;closeOverlay(false);fn?.();
-    },'primary'));
-  }else{
-    foot.append(btn(controlsReturnTo?'返回上一頁':'關閉說明',()=>modalClose(),'primary'));
-  }
-  p.append(foot);
+  display()
 }
+
 
 let dialogueLineAt=0;
 function renderDialogue(){
@@ -935,7 +794,7 @@ function Settings(){
 }
 
 function sources(){
-  const p=modalOpen('sources');header(p,'東港迎王的三次回家','創作來源與參考資料');
+  const p=modalOpen('sources');header(p,'三年一科東港送王爺的牽掛與歸途','創作來源與參考資料');
   p.append(el('p','三科王船依各年影像重新繪製。龍紋、色彩及前鏡姓氏參照實船，畫格人物、艙室、尺寸和帆的轉角為遊戲詮釋。不同拍攝時段的光線也會影響顏色。街景與家庭故事為創作。'),el('p','穿梭影像、開場留言與片尾標誌由製作團隊提供。十四段原創配樂共用回家主題，依故事發展重新編曲。','smallnote'));
   const list=el('ol',undefined,'source-list');
   for(const [year,s] of Object.entries(vesselRecords)){const li=el('li');li.append(link(year+'　'+s.source,s.url),el('span',s.detail));list.append(li);}
@@ -1129,8 +988,8 @@ async function downloadCard(){
   const card=document.createElement('canvas');card.width=1080;card.height=550;
   const ctx=card.getContext('2d');
   ctx.fillStyle='#12252d';ctx.fillRect(0,0,1080,550);
-  ctx.fillStyle='#f7d395';ctx.font='bold 43px system-ui, sans-serif';ctx.fillText('到了，打給我',52,74);
-  ctx.font='18px system-ui, sans-serif';ctx.fillText('東港迎王的三次回家',54,111);
+  ctx.fillStyle='#f7d395';ctx.font='bold 43px system-ui, sans-serif';ctx.fillText('火照歸港',52,74);
+  ctx.font='18px system-ui, sans-serif';ctx.fillText('三年一科東港送王爺的牽掛與歸途',54,111);
   for(const [i,year] of [2018,2021,2024].entries()){
     const x=52+i*332;const photo=game.memories[year];
     ctx.fillStyle='#32454a';ctx.fillRect(x,153,312,170);
@@ -1148,7 +1007,7 @@ async function downloadCard(){
   ctx.fillStyle='#9dbdb9';ctx.font='15px system-ui, sans-serif';ctx.fillText('三次回家 · 東港迎王',52,521);
   card.toBlob(blob=>{
     if(!blob){showToast('這台裝置無法輸出圖片，照片仍在相冊。');return;}
-    const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='東港迎王的三次回家.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='火照歸港_紀念卡.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
   },'image/png');
 }
 
@@ -1786,7 +1645,29 @@ const chapterWords={
     '經過東港街口，姑姑把車窗搖下來。\n廟前在試鑼，收音機裡正在報颱風。'
   ]
 };
+// Keep this prologue separate from the chapter card and the Taipei closing shots.
+function storyNotice(after){
+  cardYear=2018;mode='chapter';afterLoss=false;syncScore();clearSceneUi();soundscape('none');
+  $('title').hidden=true;loadYear(2018);
+  const root=cinema('story-notice'),copy=el('div',undefined,'notice-copy');
+  const zh=el('p'),en=el('p');en.lang='en';
+  zh.append(el('span','本遊戲中的人物、對話與情節均為敘事需要所作之虛構演繹，'),el('span','不應與現實產生過度聯想或延伸。'),el('span','如有雷同，純屬巧合。'));
+  en.append(el('span','All characters, dialogues, and plotlines in this game are fictionalized for narrative purposes and should not be extended into reality.'),el('span','Any resemblance to actual persons or events is purely coincidental.'));
+  copy.append(zh,en);root.append(copy);
+  const reduced=settings.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const show=copy.animate([{opacity:0},{opacity:1,offset:reduced?.025:.16},{opacity:1,offset:reduced?.975:.855},{opacity:0}],{duration:5000,fill:'both',easing:'linear'});
+  show.onfinish=()=>{
+    if(!copy.isConnected||mode!=='chapter')return;
+    const page=showChapterCard(2018,after);
+    if(!reduced)page.animate([{opacity:0},{opacity:1}],{duration:540,easing:'ease-out'})
+  };
+}
 function chapterFilm(year,after){
+  if(year===2018)return storyNotice(after);
+  return showChapterCard(year,after)
+}
+function showChapterCard(year,after){
+
   cardYear=year;mode='chapter';afterLoss=year>=2023;syncScore();clearSceneUi();soundscape('none');$('title').hidden=true;
   const root=cinema('chapterFilm'),page=btn('',turn,'chapterPage');root.append(page);
   let i=0,finished=false,done=false;
@@ -1802,7 +1683,7 @@ function chapterFilm(year,after){
     if(!done)page.querySelector('i').textContent='正在準備這一年的旅程…';
     ready.then(()=>{if(page.isConnected&&mode==='chapter')sceneChange(after)});
   }
-  show();page.focus({preventScroll:true});
+  show();page.focus({preventScroll:true});return page;
 }
 function intro(){sceneChange(()=>chapterFilm(2018,openingMessage));}
 function enterScene(index,announce){
@@ -2030,7 +1911,7 @@ function showalbumFilm(next){
     face.append(el('p',data.words));
   }
   // Four physical sheets. The inside covers carry the first and last prints.
-  const sheets=[],prints=types.flat(),names=['到了，打給我','東港'];
+  const sheets=[],prints=types.flat(),names=['火照歸港','東港'];
   for(let k=0;k<4;k++){
     const sheet=el('div',undefined,'bound-sheet');
     for(let side=0;side<2;side++){
@@ -3340,10 +3221,10 @@ function loop(timestamp){
   if(!modal){visualTime+=dt;}
   if(mode==='title'){
     if(!settings.reduced)titleClock+=dt;
-    const portrait=drawWidth/drawHeight<.85;
-    camera.yaw=(portrait?.61:.336)+Math.sin(titleClock*.27)*.018;
+    const portrait=drawWidth/drawHeight<=.8;
+    camera.yaw=(portrait?.685:Math.max(.175,.68-Math.atan(.235*drawWidth/drawHeight)))+Math.sin(titleClock*.27)*.018;
     camera.x=-11.2+Math.sin(titleClock*.25)*.55;
-    camera.pitch=portrait?.083:.115;
+    camera.pitch=portrait?.063:.115;
   }
   if(isPlaying()){
     if(!hudTourActive){movePlayer(dt);ritualLoop(dt);processionSound();}
@@ -3532,7 +3413,7 @@ async function bootGame(){
       date: '2026/11/21',
       items: [
         '在相冊與謝幕之間加入黑底白字的故事結尾。',
-        '以「到了，打給我」呼應開場，讓阿公離開後的日常與主角的改變有完整收束。'
+        '以阿公的留言呼應開場，讓阿公離開後的日常與主角的改變有完整收束。'
       ]
     },
     {
@@ -3562,7 +3443,7 @@ async function bootGame(){
       ]
     },
     {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
-    {date:'2026/12/16',items:['重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
+    {date:'2026/12/16',items:['遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
   ];
 
   const verBtn = $('version-btn');
@@ -3720,7 +3601,7 @@ async function bootGame(){
 
   function buildReportText(message) {
     return [
-      `【《到了，打給我》問題反饋】`,
+      `【《火照歸港》問題反饋】`,
       `版本：${GAME_VERSION}`,
       `類型：${selectedCategory}`,
       `時間：${new Date().toLocaleString('zh-TW')}`,
@@ -3893,7 +3774,7 @@ async function bootGame(){
         });
         fbText.value = '';
         clearScreenshot();
-        setStatus('ok', '已送出反饋！感謝你協助完善《到了，打給我》。');
+        setStatus('ok', '已送出反饋！感謝你協助完善《火照歸港》。');
         if (typeof showToast === 'function') showToast('問題反饋已送出');
       } catch (_) {
         setStatus('err', '傳送時發生網路異常，你可以先複製回報文字或下載截圖：', createFallbackActions(reportText));

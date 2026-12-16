@@ -24,7 +24,7 @@ function syncCopyUI(){
  if(!b||!hint)return;
  b.textContent=offlineBusy?'正在預載…':availableOffline?'已完成預載':'預載所有內容';
  b.disabled=offlineBusy||availableOffline;
- hint.textContent=offlineText||(availableOffline?'預載完成。留在這個網址遊玩，斷網也能開啟。':'將約 24 MB 的遊戲檔案存於這個瀏覽器，同一網址直接遊玩。')
+ hint.textContent=offlineText||(availableOffline?'預載完成。留在這個網址遊玩，斷網也能開啟。':'將約 26 MB 的遊戲檔案存於這個瀏覽器，同一網址直接遊玩。')
 }
 async function offlineState(){
  try{
@@ -32,7 +32,7 @@ async function offlineState(){
   const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
   const ready=await caches.match(new URL('ready.donggang',homeDir));
   const version=ready?await ready.text():'';
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version.startsWith('20261216-arrival-'));
+  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version.startsWith('20261216-fireport-'));
   syncCopyUI();
   if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
  }catch{}

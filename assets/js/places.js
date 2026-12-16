@@ -1948,21 +1948,21 @@ function updateTelevision(view,now){
       caption(beat<3?'「你靠這麼近……我怎麼睡得著啦。」':beat<6?'「笨蛋，你心跳聲比冷氣還大聲喔。」':'「那……今晚不要關燈，看著我就好。」',240,259,17,'#ffe3ee');p.textAlign='left';
 
     }else if(showKey==='viralNews'){
-      // 特別新聞：獨立遊戲《到了，打給我》掀起網路熱潮！
+      // 特別新聞：獨立遊戲《火照歸港》掀起網路熱潮！
       const beat=t%8;
       fill(0,0,480,270,'#173a54');for(let j=0;j<6;j++)fill(j*92-90,30,72,165,j%2?'#255470':'#2f627d');
-      // News inset screen showing the game "到了，打給我" & glowing King Boat!
+      // News inset screen showing the game "火照歸港" & glowing King Boat!
       fill(180,32,286,154,'#f0dcb4');fill(186,38,274,142,'#192838');
       oval(418,64,14,14,'#ffd885');
       artPath(p,'M205 128 Q275 154 388 134 L444 106 Q434 134 414 148 Q324 172 225 148Z','#b83625','#e8b84b',2);
       artPath(p,'M222 136 Q320 162 426 126',null,'#f5cf6b',3.5);
       fill(204,52,188,42,'rgba(20,16,12,0.82)');
-      caption('到了，打給我',218,80,24,'#ffd97d');
+      caption('火照歸港',218,80,24,'#ffd97d');
       caption('★ 爆紅熱議 #東港迎王',212,110,14,'#a8e6cf');
       actor(95,108,1.28,'#3c3339','#bc6555',true,0,true);
       fill(0,192,480,78,'#132e42');fill(0,192,480,5,'#f0be59');
       fill(15,12,62,23,'#c9382e');caption('LIVE',23,30,17,'#fff9e7');caption('港灣新聞',86,29,17,'#f2e8d2');
-      caption('《到了，打給我》掀起網路熱潮！',16,229,23,'#fff5d6');
+      caption('《火照歸港》掀起網路熱潮！',16,229,23,'#fff5d6');
       caption(beat<4?'網路焦點 ／ 3D 東港迎王遊戲感動萬人，網友淚推太想阿公':'網路焦點 ／ 動森畫風還原迎王祭典，破十萬人打卡朝聖',16,256,14,'#b8dce3');
 
     }else{

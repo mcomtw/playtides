@@ -139,7 +139,7 @@
   color:var(--paper-text);border:1px solid var(--paper-edge);border-radius:2px;background:var(--well);
   padding:.72em .85em;min-width:0;max-width:100%;font:400 1rem/1.45 var(--s);
 }
-:where(#panel,.dg-modal) :where(input,textarea)::placeholder{color:#acb2bd;opacity:1}
+:where(#panel,.dg-modal) :where(input,textarea)::placeholder{color:#a99b86;opacity:1}
 #panel .identity{max-width:none;gap:1.45rem}
 .identity label{gap:.6em;color:var(--paper-note)}
 .identity .primary{justify-self:center}
@@ -372,10 +372,14 @@
 .chatNav small,.lineTopTitle small,.lineVoiceHint,.lineSenderName,.lineDockLabel,.lineStickerText small,.callHead small,.chatMeta{color:var(--paper-note)}
 .lineTranscript small,.lineTopTitle b,.chatNav b,.lineStickerText b,.chatTheirs b,.linePlayIcon{color:var(--paper-gold)}
 .lineAvatar,.chatAv,.storyPhone .contactFace{color:var(--paper-gold);background:var(--well);border-color:var(--paper-edge)}
-.linePlayIcon,.lineVoiceBtn.playing .linePlayIcon,.lineSendArrow,.lineAppTag{
+.linePlayIcon,.lineVoiceBtn.playing .linePlayIcon,.lineSendArrow{
   background:var(--foil);background-blend-mode:overlay,normal;color:var(--foil-text);box-shadow:none;
 }
-.lineSendArrow,.lineAppTag{border-radius:2px}
+.lineSendArrow{border-radius:2px}
+.lineAppTag{background:#06c755;color:#ffffff;border-radius:4px;box-shadow:none}
+.lineDatePill{background:rgba(46,35,26,.82);color:#e4d3b8;border:1px solid rgba(214,175,122,.22)}
+.lineReadMeta{color:var(--paper-note)}
+.lineTopBack,.chatBack{color:#e8d8be;opacity:.9}
 #cinema.film:has(.lineVoicePhone){background:radial-gradient(ellipse at 53% 47%,rgba(0,0,0,.52),rgba(0,0,0,.84) 86%);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:.45rem}
 .lineVoicePhone{max-height:100%;min-height:0;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.82),inset 0 1px 0 rgba(255,244,226,.22)}
 .lineVoicePhone::before{flex:none}
@@ -385,10 +389,12 @@
 .lineVoiceBtn{min-width:0;gap:.45rem}
 .vmBars{min-width:0;overflow:hidden}
 .lineStickerBtn.ready{animation:none;border-color:#e5b46d}
-.lineStickerBtn svg{width:clamp(34px,12vw,52px);height:auto}
-.lineStickerBtn:hover:not(:disabled),.lineVoiceBtn:hover{background:#2c4058;box-shadow:0 0 10px #dfb16324;border-color:#ffdf9b}
-.lineStickerBtn:disabled{background:#111b2c70;opacity:1;filter:grayscale(.5);border-color:#45556a}
-.lineStickerBtn:disabled .lineSendArrow{color:#c3cad4;background:#354356}
+.lineStickerBtn svg,.lineStickerBtn .lineStickerImg{width:clamp(38px,12vw,54px);height:clamp(38px,12vw,54px);flex:none;object-fit:contain;display:block}
+.lineSentSticker{width:clamp(92px,26vw,116px);height:clamp(92px,26vw,116px);padding:2px;background:transparent}
+.lineSentSticker .lineStickerImg{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.lineStickerBtn:hover:not(:disabled),.lineVoiceBtn:hover{background:#3a2b20;box-shadow:0 0 10px #dfb16324;border-color:#ffdf9b}
+.lineStickerBtn:disabled{background:#20181390;opacity:1;filter:grayscale(.35);border-color:#5b4a3c}
+.lineStickerBtn:disabled .lineSendArrow{color:#cfc3b3;background:#44352a}
 @media(max-height:515px){
   .lineVoicePhone{padding:6px;width:min(96vw,488px);max-height:calc(100dvh - 16px);border-radius:22px}
   .lineVoicePhone::before,.lineStatus,.lineDatePill,.lineSenderName,.lineVoiceHint,.lineTopTitle small{display:none}
@@ -399,11 +405,11 @@
   .lineTranscript p{display:inline;font-size:.9rem}
   .lineStickerDock{padding:6px 15px;gap:.3rem}
   .lineDockLabel{font-size:.68rem}
-  .lineStickerBtn{padding:.25rem .72rem}.lineStickerBtn svg{width:38px}
+  .lineStickerBtn{padding:.25rem .72rem}.lineStickerBtn svg,.lineStickerBtn .lineStickerImg{width:38px;height:38px}.lineSentSticker{width:76px;height:76px}
   .lineStickerText b{font-size:.88rem}.lineStickerText small{margin-top:0;font-size:.68rem}
 }
 @media(max-width:365px){
-  .lineStickerBtn{gap:.38rem;padding:.42rem .55rem}
+  .lineStickerBtn{gap:.38rem;padding:.42rem .55rem}.lineStickerBtn .lineStickerImg{width:36px;height:36px}.lineSentSticker{width:88px;height:88px}
   .lineStickerText b{font-size:.84rem;letter-spacing:.01em}
   .lineStickerText small{font-size:.67rem}.lineSendArrow{padding:.35em}
   .lineVoiceBtn{padding:.56rem .38rem}.vmTime{font-size:.68rem}
@@ -1069,7 +1075,8 @@ body:has(#ship-study[open]) #overlay.vessel{visibility:hidden}
 }
 
 /* 6. 電腦版隱藏左上角相冊／地圖／暫停按鈕（手機版保留），改於左上角顯示 ESC 暫停提示 */
-body:not(.touch) #tools {
+body:not(.touch) #tools,
+body:not(.touch) #hud-tour .tour-tl {
   display: none !important;
 }
 #esc-hint {

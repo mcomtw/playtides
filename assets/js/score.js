@@ -6,7 +6,7 @@ const cueByScene={
  home21:'still',flow21:'mist',people21:'mist',sea21:'sea',back21:'still',
  street24:'gale',storm24:'gale',update24:'march',march24:'march',sea24:'sea',home24:'bowl'
 };
-const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'bowl',
+const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'credits',credits:'bowl',
  tide2018:'tide2021',tide2021:'tide2024',tide2024:'tide2018'};
 let cardYear=2018,nextPrepared='',retryScoreAt=0;
 function remember(map,key,value,cap){
@@ -48,7 +48,8 @@ function trackForScene(){
  if(mode==='chapter')return ({2018:'launch',2021:'still',2023:'empty',2024:'gale'})[cardYear]||'launch';
  if(mode==='memorial')return 'empty';
  if(mode==='ending')return 'bowl';
- if(['album','epilogue','closing','credits'].includes(mode))return 'album';
+ if(mode==='credits')return 'credits';
+ if(['album','epilogue','closing'].includes(mode))return 'album';
  if(mode==='play'&&current){
    if(afterLoss&&current.year===2021)return 'empty';
    return cueByScene[current.id]||'launch'
@@ -76,8 +77,8 @@ function syncScore(){
    const ticket=++musicSerial;musicRequest=ticket;
    readTrack(key).then(buffer=>{
      if(ticket!==musicSerial||musicKey!==key)return;
-     const credits=key==='album'&&mode==='credits',old=musicPlayback;
-     const offset=credits?SCORE_TIMES.album.creditsStart+Math.max(0,creditElapsed/1000-creditLead):0;
+     const credits=key==='credits'&&mode==='credits',old=musicPlayback;
+     const offset=credits?Math.max(0,creditElapsed/1000):0;
      const newTrack=startScoreBuffer(key,buffer,offset,audioCtx.currentTime+.012,!credits);
      musicRequest=0;musicPlayback=newTrack;musicDuck=-1;
      updateScoreLevel(old ? .27 : .068);
@@ -94,7 +95,7 @@ function updateScoreLevel(timeConstant){
  const speaking=voiceClip&&!voiceClip.paused&&!voiceClip.ended||window.speechSynthesis?.speaking;
  const volume=modal==='vessel'?.55:speaking?.14:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
   quiet?(sceneView.ritual.elapsed>15?.46:.21):modal==='dialogue'?.34:mode==='memorial'?.39:
-  musicKey==='album'?.72:current?.style==='storm'?.43:.57;
+  (musicKey==='album'||musicKey==='credits')?.78:current?.style==='storm'?.43:.57;
  if(volume===musicDuck)return;
  musicDuck=volume;
  musicPlayback.level.gain.setTargetAtTime(volume,Math.max(audioCtx.currentTime,musicPlayback.began),timeConstant||(speaking?.054:modal==='dialogue'?.10:.26))

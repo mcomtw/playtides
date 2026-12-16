@@ -146,21 +146,11 @@ function startScoreBuffer(key,buffer,offset,when,loop){
 }
 
 function cueCreditMusic(){
-  const previous=musicPlayback;
-  if(previous?.key!=='album'||!previous.src.loop||audioCtx.state!=='running')return 0;
-  const score=SCORE_TIMES.album,now=audioCtx.currentTime;
-  let pos=previous.offset+now-previous.began;
-  if(pos>=score.loopEnd)pos=score.loopStart+(pos-score.loopStart)%(score.loopEnd-score.loopStart);
-  const phase=((pos-score.downbeat)%score.beat+score.beat)%score.beat;
-  const lead=phase<.035?.035:score.beat-phase;
-  const downbeat=now+lead;
-  // The short overlap lets the preceding piano resonance continue under the next downbeat.
-  previous.level.gain.setTargetAtTime(0,downbeat,.085);
-  previous.src.stop(downbeat+.58);
-  musicPlayback=startScoreBuffer('album',previous.src.buffer,score.creditsStart,downbeat,false);
-  musicPlayback.level.gain.linearRampToValueAtTime(.72,downbeat+.085);
-  musicDuck=.72;
-  return lead;
+  if(musicPlayback&&musicPlayback.key!=='credits'){
+    fadeScore(musicPlayback);
+    musicPlayback=null;
+  }
+  return 0;
 }
 
 function stopBurn(){
@@ -1115,35 +1105,137 @@ function startClosing(){
     render();syncScore();page.focus({preventScroll:true});
   });
 }
-const CREDIT_ROWS=[
-  ['製作人','Producer',['王翊安']],
-  ['遊戲總監','Game Director',['王翊安']],
-  ['企劃','Game Design',['楊詠淳','王翊安','陳冠丞']],
-  ['劇本設計','Narrative Design',['王翊安','楊詠淳']],
-  ['主程式設計','Lead Programmer',['王翊安']],
-  ['配音員','Voice Actor',['陳冠丞']],
-  ['文史資料考證','Historical Research',['楊詠淳','陳冠丞']],
-  ['遊戲測試','Quality Assurance (QA)',['王翊安','楊詠淳','陳冠丞']],
-  ['特別指導','Special Advisor',['蔣旭政']],
-  ['特別感謝','Special Thanks',['國立臺灣師範大學 數位人文跨域人才智慧領航計畫']]
+const CREDITS_DURATION_MS=102000;
+const CREDITS_LYRICS=[
+  [14000,17960,'以為拍張照 能鎖住時光'],
+  [20400,24420,'把你的笑容 留在了相框'],
+  [26940,32710,'你總叮嚀我 到了記得講'],
+  [33340,37060,'我卻把牽掛 當成了平常'],
+  [39120,44390,'我好想你 當夜色漸漸微涼'],
+  [45680,49920,'想起你總是 留著那盞燈光'],
+  [52320,58280,'原來最痛的 不是你不在身旁'],
+  [59400,64079,'是長大才懂 你的溫柔多燙'],
+  [65379,69620,'抬頭看星空 你已化作星光'],
+  [72060,76600,'依然像從前 默默守護在身旁'],
+  [78620,84500,'手裡那相片 成為了過往'],
+  [86080,90660,'我會繼續向前 不讓你失望']
+];
+const CREDIT_SECTIONS=[
+  {
+    title:'主創團隊',en:'CORE CREATIVE TEAM',
+    groups:[
+      {role:'製作人',en:'Producer',names:['王翊安  |  Yi-An Wang']},
+      {role:'遊戲總監',en:'Game Director',names:['王翊安  |  Yi-An Wang']},
+      {role:'監製',en:'Executive Producer',names:['林昕靚  |  Hsin-Ching Lin']}
+    ]
+  },
+  {
+    title:'開發與製作團隊',en:'DEVELOPMENT & PRODUCTION',
+    groups:[
+      {role:'企劃',en:'Game Design & Planning',names:['楊詠淳  |  Yung-Chun Yang','王翊安  |  Yi-An Wang','陳冠丞  |  Kuan-Cheng Chen','林昕靚  |  Hsin-Ching Lin']},
+      {role:'劇本設計',en:'Narrative & Script Design',names:['王翊安  |  Yi-An Wang','楊詠淳  |  Yung-Chun Yang']},
+      {role:'台詞設計',en:'Dialogue Design',names:['王翊安  |  Yi-An Wang','林昕靚  |  Hsin-Ching Lin']},
+      {role:'文史資料考證',en:'Historical & Cultural Research',names:['楊詠淳  |  Yung-Chun Yang','陳冠丞  |  Kuan-Cheng Chen']},
+      {role:'主程式設計',en:'Lead Programmer',names:['王翊安  |  Yi-An Wang']},
+      {role:'測試',en:'Quality Assurance',names:['全體製作團隊  |  All Production Team Members']}
+    ]
+  },
+  {
+    title:'聲音演員',en:'VOICE CAST',
+    note:'依本名姓氏筆畫排序  |  Listed in Order of Surname Stroke Count',
+    cast:[
+      ['丁翠鈺  |  Tsui-Yu Ding','飾 淑琴志工  as Volunteer Shu-Chin'],
+      ['王翊安  |  Yi-An Wang','飾 主角  as Protagonist'],
+      ['林昕靚  |  Hsin-Ching Lin','飾 新聞主播、旁白  as News Anchor & Narrator'],
+      ['來品希  |  Pin-Hsi Lai','飾 姑姑  as Aunt'],
+      ['高子鈞  |  Tzu-Chun Kao','飾 榮和師傅  as Master Rong-He'],
+      ['楊詠淳  |  Yung-Chun Yang','飾 表妹  as Cousin'],
+      ['蔣旭政  |  Hsu-Cheng Chiang','飾 阿公  as Grandpa'],
+      ['謝宜杰  |  Yi-Chieh Hsieh','飾 阿哲師傅  as Master A-Zhe']
+    ]
+  },
+  {
+    title:'音樂與音效團隊',en:'MUSIC & SOUND DESIGN',
+    groups:[
+      {role:'音樂音效製作',en:'Music & Sound Production',names:['王翊安  |  Yi-An Wang']},
+      {role:'音樂音效指導',en:'Music & Sound Direction',names:['謝宜杰  |  Yi-Chieh Hsieh']},
+      {role:'音樂音效錄音',en:'Music & Sound Recording',names:['彭致惟  |  Chih-Wei Peng','謝宜杰  |  Yi-Chieh Hsieh']}
+    ]
+  },
+  {
+    title:'指導與特別感謝',en:'ADVISORY & SPECIAL THANKS',
+    groups:[
+      {role:'特別指導',en:'Special Advisor',names:['蔣旭政  |  Hsu-Cheng Chiang']},
+      {role:'台語指導',en:'Taiwanese Hokkien Consultant',names:['丁翠鈺  |  Tsui-Yu Ding']},
+      {role:'特別感謝',en:'Special Thanks',names:[
+        '國立臺灣師範大學 數位人文跨域人才智慧領航計畫',
+        'National Taiwan Normal University',
+        'Interdisciplinary Digital Humanities Talent Smart Pilot Program'
+      ]}
+    ]
+  },
+  {
+    title:'聲明與致謝',en:'NOTICES & ACKNOWLEDGMENT',
+    notices:[
+      '本遊戲中的人物、對話與情節均為敘事需要所作之虛構演繹，不應與現實產生過度聯想或延伸。',
+      'All characters, dialogues, and plotlines in this game are fictionalized interpretations created for narrative purposes and should not be over-associated with or extended to reality.',
+      '部分音效音樂內容由 AI 輔助生成。',
+      'Portions of the music and sound effects were generated with AI assistance.'
+    ]
+  },
+  {
+    final:true,title:'感謝您的遊玩',en:'THANK YOU FOR PLAYING'
+  }
 ];
 let creditElapsed=0,creditDuration=0,creditLead=0,creditView=null,creditLast=null;
 function creditsHeader(){
   const title=el('h2','遊戲製作團隊','creditTitle');
   title.append(el('span','Game Credits'));return title;
 }
-function creditGroup([role,english,names]){
-  const block=el('section',undefined,'creditGroup'),h=el('h3',role);
-  h.append(el('span',' | '+english));
-  const list=el('ul',undefined,'creditNames');
-  list.append(...names.map(name=>el('li',name)));block.append(h,list);return block;
+function renderCreditSection(sec){
+  if(sec.final){
+    const fin=el('section',undefined,'creditGroup creditFinal');
+    const h=el('h2',sec.title,'creditFinalTitle');
+    h.append(el('span',sec.en));
+    fin.append(h);
+    return fin;
+  }
+  const wrap=el('section',undefined,'creditSection');
+  const sh=el('div',undefined,'creditSectionHead');
+  sh.append(el('h2',sec.title),el('span',sec.en));
+  wrap.append(sh);
+  if(sec.note)wrap.append(el('p',sec.note,'creditSectionNote'));
+  if(sec.groups){
+    for(const g of sec.groups){
+      const block=el('div',undefined,'creditGroup'),h=el('h3',g.role);
+      h.append(el('span','  '+g.en));
+      const list=el('ul',undefined,'creditNames creditStack');
+      list.append(...g.names.map(name=>el('li',name)));
+      block.append(h,list);wrap.append(block);
+    }
+  }
+  if(sec.cast){
+    const list=el('ul',undefined,'creditCastList');
+    for(const [actor,role] of sec.cast){
+      const li=el('li',undefined,'creditCastItem');
+      li.append(el('strong',actor),el('span',role));
+      list.append(li);
+    }
+    wrap.append(list);
+  }
+  if(sec.notices){
+    const box=el('div',undefined,'creditNotices');
+    for(const line of sec.notices)box.append(el('p',line));
+    wrap.append(box);
+  }
+  return wrap;
 }
 function startCredits(){sceneChange(()=>showstartCredits());}
 function showstartCredits(){
   closeCinema();if(modal)closeOverlay();
   mode='credits';game.segment='credits';save();clearSceneUi();resetInput();soundscape('none');
   creditElapsed=0;creditLast=null;creditLead=cueCreditMusic();
-  creditDuration=(creditLead+SCORE_TIMES.album.length-SCORE_TIMES.album.creditsStart)*1000;
+  creditDuration=CREDITS_DURATION_MS;
   syncScore();
   const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊');
   const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
@@ -1151,18 +1243,20 @@ function showstartCredits(){
   const identity=el('span',undefined,'digiWindow'),dh=el('img');dh.src=localAsset(DIGI_LOGO);dh.alt='DigiHumanity 數位人文計畫';identity.append(dh);
   pair.append(university,identity);logos.append(pair);
   const stage=el('div',undefined,'creditStage'),roll=el('article',undefined,'creditRoll');
+  const lyricsWrap=el('aside',undefined,'creditLyrics');lyricsWrap.setAttribute('aria-hidden','true');
+  const lyricText=el('p','','lyricText');lyricsWrap.append(lyricText);
   const reduced=settings.reduced;
-  if(!reduced)roll.append(creditsHeader(),...CREDIT_ROWS.map(creditGroup));
+  if(!reduced)roll.append(creditsHeader(),...CREDIT_SECTIONS.map(renderCreditSection));
   else roll.classList.add('creditCards');
-  stage.append(roll);root.append(logos,stage);
-  creditView={logos,pair,stage,roll,reduced,card:-1};
+  stage.append(roll,lyricsWrap);root.append(logos,stage);
+  creditView={logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
   drawCredits(performance.now());
 }
 function drawCredits(now){
   if(mode!=='credits'||!creditView)return;
   if(creditLast!==null)creditElapsed+=Math.max(0,now-creditLast);
   creditLast=now;
-  const {logos,pair,stage,roll,reduced}=creditView,t=creditElapsed;
+  const {logos,pair,stage,roll,reduced,lyricsWrap,lyricText}=creditView,t=creditElapsed;
   const clamp01=x=>Math.min(1,Math.max(0,x));
   const fade=(a,b,x)=>clamp01((x-a)/(b-a));
   const logoEnd=3250;
@@ -1170,24 +1264,41 @@ function drawCredits(now){
   pair.style.opacity=String(Math.min(fade(240,810,t),1-fade(2360,2830,t)));
   logos.hidden=t>=logoEnd;stage.hidden=t<logoEnd;
   if(t>=logoEnd){
-    const thanksAt=1000*(creditLead+SCORE_TIMES.album.climax-SCORE_TIMES.album.creditsStart);
+    const thanksAt=creditDuration-5800;
     const travel=clamp01((t-logoEnd)/(thanksAt-logoEnd));
-    const closing=1-fade(creditDuration-1020,creditDuration,t);
+    const closing=1-fade(creditDuration-1400,creditDuration,t);
     if(reduced){
-      const groups=[[],[0,1],[2,3],[4,5],[6,7],[8],[9]];
-      const u=travel*(groups.length-1),i=Math.min(groups.length-1,Math.floor(u));
+      const total=CREDIT_SECTIONS.length+1;
+      const u=travel*(total-1),i=Math.min(total-1,Math.floor(u));
       if(creditView.card!==i){
         creditView.card=i;
-        roll.replaceChildren(...(i===0?[creditsHeader()]:groups[i].map(index=>creditGroup(CREDIT_ROWS[index]))));
+        roll.replaceChildren(i===0?creditsHeader():renderCreditSection(CREDIT_SECTIONS[i-1]));
       }
-      const last=i===groups.length-1,within=last?clamp01((t-thanksAt)/500):u-i;
-      roll.style.opacity=String(last?Math.min(within,closing):Math.min(fade(0,.075,within),1-fade(.94,1,within)));
+      const last=i===total-1,within=last?clamp01((t-thanksAt)/600):u-i;
+      roll.style.opacity=String(last?Math.min(within,closing):Math.min(fade(0,.08,within),1-fade(.92,1,within)));
     }else{
       const height=stage.clientHeight,last=roll.lastElementChild?.offsetHeight||0;
-      const start=height*.49,end=height*.5-roll.offsetHeight+last*.5;
+      const start=height*.52,end=height*.5-roll.offsetHeight+last*.5;
       roll.style.transform='translate3d(0,'+((1-travel)*start+travel*end)+'px,0)';
-      roll.style.opacity=String(Math.min(fade(logoEnd,logoEnd+350,t),closing));
+      roll.style.opacity=String(Math.min(fade(logoEnd,logoEnd+420,t),closing));
     }
+    let activeIdx=-1,lyricOp=0,lyricShift=0;
+    for(let k=0;k<CREDITS_LYRICS.length;k++){
+      const [s,e]=CREDITS_LYRICS[k];
+      if(t>=s&&t<=e){
+        activeIdx=k;
+        const fi=fade(s,s+680,t),fo=1-fade(e-680,e,t);
+        lyricOp=Math.min(fi,fo)*closing;
+        lyricShift=(1-fi)*10-(1-fo)*8;
+        break;
+      }
+    }
+    if(activeIdx!==creditView.lyricIdx){
+      creditView.lyricIdx=activeIdx;
+      lyricText.textContent=activeIdx>=0?CREDITS_LYRICS[activeIdx][2]:'';
+    }
+    lyricsWrap.style.opacity=String(lyricOp);
+    lyricText.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;
   }
   if(t>=creditDuration){
     game.finished=true;game.segment='finished';delete game.replayYear;save();
@@ -1905,7 +2016,7 @@ function openingMessage(){
 }
 
 const SCORE_TIMES={album:{length:88.9166667,beat:60/72,loopStart:0,loopEnd:160/3,downbeat:0,creditsStart:160/3,climax:250/3}};
-const CUE_LENGTHS={"launch": 49.23076923076923, "lanes": 38.01980198019802, "table": 51.891891891891895, "still": 54.08450704225352, "mist": 46.829268292682926, "sea": 30.0, "empty": 32.0, "gale": 43.63636363636363, "march": 41.29032258064516, "bowl": 55.65217391304348, "album": 53.333333333333336, "tide2018": 21.0989010989011, "tide2021": 25.263157894736842, "tide2024": 23.703703703703702};
+const CUE_LENGTHS={"launch": 49.23076923076923, "lanes": 38.01980198019802, "table": 51.891891891891895, "still": 54.08450704225352, "mist": 46.829268292682926, "sea": 30.0, "empty": 32.0, "gale": 43.63636363636363, "march": 41.29032258064516, "bowl": 55.65217391304348, "album": 53.333333333333336, "credits": 102.0, "tide2018": 21.0989010989011, "tide2021": 25.263157894736842, "tide2024": 23.703703703703702};
 const SCORE_MEDIA={
   "launch": "./assets/audio/launch.mp3",
   "lanes": "./assets/audio/lanes.mp3",
@@ -1918,6 +2029,7 @@ const SCORE_MEDIA={
   "march": "./assets/audio/march.mp3",
   "bowl": "./assets/audio/bowl.mp3",
   "album": "./assets/audio/album.mp3",
+  "credits": "./assets/audio/starlight.mp3",
   "tide2018": "./assets/audio/tide-2018.mp3",
   "tide2021": "./assets/audio/tide-2021.mp3",
   "tide2024": "./assets/audio/tide-2024.mp3"

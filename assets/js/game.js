@@ -138,18 +138,13 @@ function setMix(){
 function startScoreBuffer(key,buffer,offset,when,loop){
   const src=audioCtx.createBufferSource(),level=audioCtx.createGain();
   src.buffer=buffer;src.loop=loop;
-  if(loop)src.loopEnd=Math.min(buffer.duration,CUE_LENGTHS[key]||buffer.duration);
   level.gain.setValueAtTime(0,when);src.connect(level);level.connect(buses.music);
   src.onended=()=>{src.disconnect();level.disconnect();};
-  src.start(when,Math.min(Math.max(0,offset),buffer.duration-.025));
+  src.start(when,Math.min(Math.max(0,offset),Math.max(0,buffer.duration-.025)));
   return {key,src,level,offset,began:when,duration:buffer.duration};
 }
 
 function cueCreditMusic(){
-  if(musicPlayback&&musicPlayback.key!=='credits'){
-    fadeScore(musicPlayback);
-    musicPlayback=null;
-  }
   return 0;
 }
 
@@ -1204,8 +1199,10 @@ const CREDIT_SECTIONS=[
     notices:[
       '本遊戲中的人物、對話與情節均為敘事需要所作之虛構演繹，不應與現實產生過度聯想或延伸。',
       'All characters, dialogues, and plotlines in this game are fictionalized interpretations created for narrative purposes and should not be over-associated with or extended to reality.',
-      '部分音效音樂內容由 AI 輔助生成。',
-      'Portions of the music and sound effects were generated with AI assistance.'
+      '部分音樂及音效使用 AI 輔助生成。',
+      '部分音樂版權由 Suno 所有。',
+      'Portions of the music and sound effects were generated with AI assistance.',
+      'Copyright for portions of the music belongs to Suno.'
     ]
   },
   {
@@ -2042,8 +2039,6 @@ function openingMessage(){
   requestAnimationFrame(tick);
 }
 
-const SCORE_TIMES={album:{length:88.9166667,beat:60/72,loopStart:0,loopEnd:160/3,downbeat:0,creditsStart:160/3,climax:250/3}};
-const CUE_LENGTHS={"launch": 49.23076923076923, "lanes": 38.01980198019802, "table": 51.891891891891895, "still": 54.08450704225352, "mist": 46.829268292682926, "sea": 30.0, "empty": 32.0, "gale": 43.63636363636363, "march": 41.29032258064516, "bowl": 55.65217391304348, "album": 53.333333333333336, "credits": 102.0, "tide2018": 21.0989010989011, "tide2021": 25.263157894736842, "tide2024": 23.703703703703702};
 const SCORE_MEDIA={
   "launch": "./assets/audio/launch.mp3",
   "lanes": "./assets/audio/lanes.mp3",
@@ -2057,9 +2052,7 @@ const SCORE_MEDIA={
   "bowl": "./assets/audio/bowl.mp3",
   "album": "./assets/audio/album.mp3",
   "credits": "./assets/audio/starlight.mp3",
-  "tide2018": "./assets/audio/tide-2018.mp3",
-  "tide2021": "./assets/audio/tide-2021.mp3",
-  "tide2024": "./assets/audio/tide-2024.mp3"
+  "tide": "./assets/audio/tide.mp3"
 };
 const FLIGHT_MP4='./assets/video/flight.mp4';
 const FLIGHT_WEBM='./assets/video/flight.webm';
@@ -3466,7 +3459,7 @@ async function bootGame(){
     await Promise.race([window.GameLoading?.first,new Promise(ok=>setTimeout(ok,2000))]);
     preloadOpening()
   }
-  prepareCue([2018,2021,2024].includes(directYear)?'tide'+directYear:({2021:'still',2024:'gale'})[testYear]||'launch',true);
+  prepareCue([2018,2021,2024].includes(directYear)?'tide':({2021:'still',2024:'gale'})[testYear]||'launch',true);
   setBootProgress(45,'準備環境與儲存設定…');
   if(document.readyState==='loading'){
     await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));

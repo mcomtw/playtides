@@ -6,8 +6,7 @@ const cueByScene={
  home21:'still',flow21:'mist',people21:'mist',sea21:'sea',back21:'still',
  street24:'gale',storm24:'gale',update24:'march',march24:'march',sea24:'sea',home24:'bowl'
 };
-const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'credits',credits:'bowl',
- tide2018:'tide2021',tide2021:'tide2024',tide2024:'tide2018'};
+const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'credits',credits:'bowl'};
 let cardYear=2018,nextPrepared='',retryScoreAt=0;
 function remember(map,key,value,cap){
  map.delete(key);map.set(key,value);
@@ -43,7 +42,7 @@ function planNext(key){
  setTimeout(()=>{if(musicKey===key&&settings.music)prepareCue(next)},620)
 }
 function trackForScene(){
- if(modal==='vessel'&&vesselRoom)return 'tide'+vesselRoom.year;
+ if(modal==='vessel'&&vesselRoom)return 'tide';
  if(mode==='title')return 'launch';
  if(mode==='chapter')return ({2018:'launch',2021:'still',2023:'empty',2024:'gale'})[cardYear]||'launch';
  if(mode==='memorial')return 'empty';
@@ -57,21 +56,21 @@ function trackForScene(){
  if(mode==='easter')return 'march';
  return 'launch'
 }
-function fadeScore(previous,delay=.33){
+function fadeScore(previous,delay=.48){
  if(!previous)return;
  const {src,level}=previous,t=audioCtx.currentTime;
  const gain=level.gain;
  if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(t);
  else {const value=gain.value;gain.cancelScheduledValues(t);gain.setValueAtTime(value,t)}
- gain.setTargetAtTime(0,t+.035,delay);
- try{src.stop(t+delay*5+.06)}catch{}
+ gain.setTargetAtTime(0,t+.02,delay);
+ try{src.stop(t+delay*5+.08)}catch{}
 }
 function syncScore(){
  if(!audioCtx||audioCtx.state!=='running')return;
  const key=settings.music?trackForScene():'';
  if(key!==musicKey){
    musicKey=key;musicSerial++;musicRequest=0;retryScoreAt=0;
-   if(!key){fadeScore(musicPlayback,.07);musicPlayback=null;musicDuck=-1;nextPrepared='';return}
+   if(!key){fadeScore(musicPlayback,.22);musicPlayback=null;musicDuck=-1;nextPrepared='';return}
  }
  if(key&&key!==musicPlayback?.key&&!musicRequest&&performance.now()>=retryScoreAt){
    const ticket=++musicSerial;musicRequest=ticket;
@@ -79,10 +78,10 @@ function syncScore(){
      if(ticket!==musicSerial||musicKey!==key)return;
      const credits=key==='credits'&&mode==='credits',old=musicPlayback;
      const offset=credits?Math.max(0,creditElapsed/1000):0;
-     const newTrack=startScoreBuffer(key,buffer,offset,audioCtx.currentTime+.012,!credits);
+     const newTrack=startScoreBuffer(key,buffer,offset,audioCtx.currentTime+.015,!credits);
      musicRequest=0;musicPlayback=newTrack;musicDuck=-1;
-     updateScoreLevel(old ? .27 : .068);
-     if(old)fadeScore(old);
+     updateScoreLevel(old ? .55 : .35);
+     if(old)fadeScore(old,.48);
      planNext(key)
    }).catch(()=>{if(ticket===musicSerial){musicRequest=0;retryScoreAt=performance.now()+4200}})
  }

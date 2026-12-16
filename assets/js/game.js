@@ -1106,20 +1106,45 @@ function startClosing(){
   });
 }
 const CREDITS_DURATION_MS=102000;
+const CREDITS_SRT='./assets/audio/starlight.srt';
 const CREDITS_LYRICS=[
   [14000,20400,'以為拍張照 能鎖住時光'],
   [20400,26940,'把你的笑容 留在了相框'],
-  [26940,33340,'你總叮嚀我 到了記得講'],
+  [26940,33340,'你總叮嚀 我到了記得講'],
   [33340,39120,'我卻把牽掛 當成了平常'],
-  [39120,45680,'我好想你 當夜色漸漸微涼'],
+  [39120,45680,'我好想你 當夜色漸漸微亮'],
   [45680,52320,'想起你總是 留著那盞燈光'],
   [52320,59400,'原來最痛的 不是你不在身旁'],
   [59400,65379,'是長大才懂 你的溫柔多燙'],
   [65379,72060,'抬頭看星空 你已化作星光'],
   [72060,78620,'依然像從前 默默守護在身旁'],
   [78620,86080,'手裡那相片 成為了過往'],
-  [86080,90660,'我會繼續向前 不讓你失望']
+  [86080,93660,'我會繼續向前 不讓你失望']
 ];
+let activeCreditsLyrics=CREDITS_LYRICS;
+function parseSrtTime(ts){
+  const m=/(\d+):(\d+):(\d+)[,.](\d+)/.exec(ts||'');
+  return m?(+m[1]*3600+ +m[2]*60+ +m[3])*1000+ +m[4].padEnd(3,'0').slice(0,3):0;
+}
+function parseSrt(raw){
+  const out=[];
+  for(const block of String(raw||'').replace(/\r/g,'').trim().split(/\n\s*\n/)){
+    const lines=block.split('\n').map(s=>s.trim()).filter(Boolean);
+    const ti=lines.findIndex(l=>l.includes('-->'));
+    if(ti<0)continue;
+    const [a,b]=lines[ti].split('-->');
+    const text=lines.slice(ti+1).join(' ').trim();
+    if(text)out.push([parseSrtTime(a),parseSrtTime(b),text]);
+  }
+  return out;
+}
+function loadCreditsLyrics(){
+  activeCreditsLyrics=CREDITS_LYRICS;
+  fetch(CREDITS_SRT,{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(txt=>{
+    const parsed=parseSrt(txt);
+    if(parsed.length)activeCreditsLyrics=parsed;
+  }).catch(()=>{});
+}
 const CREDIT_SECTIONS=[
   {
     title:'主創團隊',en:'CORE CREATIVE TEAM',
@@ -1236,6 +1261,7 @@ function showstartCredits(){
   mode='credits';game.segment='credits';save();clearSceneUi();resetInput();soundscape('none');
   creditElapsed=0;creditLast=null;creditLead=cueCreditMusic();
   creditDuration=CREDITS_DURATION_MS;
+  loadCreditsLyrics();
   syncScore();
   const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊');
   const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
@@ -1283,9 +1309,10 @@ function drawCredits(now){
       roll.style.opacity=String(Math.min(fade(logoEnd,logoEnd+420,t),closing));
     }
     let activeIdx=-1,lyricOp=0,lyricShift=0;
-    for(let k=0;k<CREDITS_LYRICS.length;k++){
-      const [s,e]=CREDITS_LYRICS[k];
-      if(t>=s&&(k===CREDITS_LYRICS.length-1?t<=e:t<e)){
+    const cues=activeCreditsLyrics;
+    for(let k=0;k<cues.length;k++){
+      const [s,e]=cues[k];
+      if(t>=s&&(k===cues.length-1?t<=e:t<e)){
         activeIdx=k;
         const fi=fade(s,s+680,t),fo=1-fade(e-680,e,t);
         lyricOp=Math.min(fi,fo)*closing;
@@ -1295,7 +1322,7 @@ function drawCredits(now){
     }
     if(activeIdx!==creditView.lyricIdx){
       creditView.lyricIdx=activeIdx;
-      lyricText.textContent=activeIdx>=0?CREDITS_LYRICS[activeIdx][2]:'';
+      lyricText.textContent=activeIdx>=0?cues[activeIdx][2]:'';
     }
     lyricsWrap.style.opacity=String(lyricOp);
     lyricText.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;

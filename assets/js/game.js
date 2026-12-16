@@ -2,13 +2,16 @@
 const STORAGE='donggang-yingan-v1';
 const PREFS='donggang-yingan-preferences-v1';
 const STARTS=Object.fromEntries(Object.keys(years).map(year=>[year,story.findIndex(scene=>scene.year===Number(year))]));
-const defaults={ambience:true,effects:true,music:true,ambienceVolume:100,effectsVolume:100,musicVolume:50,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,low:false,exhibit:!!(renderer?.isThree&&matchMedia('(min-width: 1000px) and (pointer: fine)').matches&&renderer.webgl.capabilities.maxTextureSize>=4096),touch:false};
+const defaults={ambience:true,effects:true,music:true,ambienceVolume:30,effectsVolume:100,musicVolume:70,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,low:false,exhibit:!!(renderer?.isThree&&matchMedia('(min-width: 1000px) and (pointer: fine)').matches&&renderer.webgl.capabilities.maxTextureSize>=4096),touch:false};
 let settings={...defaults};
 try{
   const stored=JSON.parse(localStorage.getItem(PREFS)||'{}')||{};
   for(const key of Object.keys(defaults)){
     if(typeof defaults[key]==='boolean'&&typeof stored[key]==='boolean')settings[key]=stored[key];
     if(typeof defaults[key]==='number'&&Number.isFinite(stored[key]))settings[key]=clamp(Math.round(stored[key]),0,100);
+  }
+  if(!stored.mixRevision&&stored.musicVolume===50&&stored.ambienceVolume===100&&stored.effectsVolume===100){
+    settings.musicVolume=defaults.musicVolume;settings.ambienceVolume=defaults.ambienceVolume;
   }
   if(settings.low)settings.exhibit=false;
   if(typeof stored.sound==='boolean'){
@@ -81,7 +84,7 @@ function applySettings(){
   setMix();persistPreferences();
 }
 function persistPreferences(){
-  try{localStorage.setItem(PREFS,JSON.stringify(settings));}catch{}
+  try{localStorage.setItem(PREFS,JSON.stringify({...settings,mixRevision:1}));}catch{}
 }
 function applyTouch(){
   isTouch=!!settings.touch||touchScreen.matches||mobileDevice||touchedScene;
@@ -590,7 +593,7 @@ function openArchiveLightbox(id){
   const closeBtn=btn('關閉 [V / Esc]',closeArchiveLightbox,'small quiet');
   top.append(tg,closeBtn);
   const stage=el('div',undefined,'lbStage');
-  const img=el('img');img.src=data.src;img.alt=data.title;img.draggable=false;
+  const img=el('img');img.src=localAsset(data.src);img.alt=data.title;img.draggable=false;
   const credit=el('span',data.credit,'lbCredit');
   stage.append(img,credit);
   stage.addEventListener('wheel',e=>{e.preventDefault();zoomArchive(e.deltaY<0?0.25:-0.25);},{passive:false});
@@ -846,7 +849,7 @@ function renderDialogue(){
     const card=el('aside',undefined,'archiveCard');
     const tw=el('div',undefined,'archiveThumbWrap');
     tw.setAttribute('role','button');tw.setAttribute('tabindex','0');tw.setAttribute('aria-label',`放大檢視實景照片：${arch.title}`);
-    const th=el('img');th.src=arch.src;th.alt=arch.title;
+    const th=el('img');th.src=localAsset(arch.src);th.alt=arch.title;
     tw.append(th,el('span',arch.credit,'archiveThumbCredit'));
     tw.onclick=()=>openArchiveLightbox(archKey);
     const ab=el('div',undefined,'archiveBody');
@@ -1219,8 +1222,8 @@ function showstartCredits(){
   syncScore();
   const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊');
   const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
-  const university=el('img');university.src=NTNU_LOGO;university.alt='國立臺灣師範大學';university.className='schoolMark';
-  const identity=el('span',undefined,'digiWindow'),dh=el('img');dh.src=DIGI_LOGO;dh.alt='DigiHumanity 數位人文計畫';identity.append(dh);
+  const university=el('img');university.src=localAsset(NTNU_LOGO);university.alt='國立臺灣師範大學';university.className='schoolMark';
+  const identity=el('span',undefined,'digiWindow'),dh=el('img');dh.src=localAsset(DIGI_LOGO);dh.alt='DigiHumanity 數位人文計畫';identity.append(dh);
   pair.append(university,identity);logos.append(pair);
   const stage=el('div',undefined,'creditStage'),roll=el('article',undefined,'creditRoll');
   const reduced=settings.reduced;
@@ -1466,7 +1469,6 @@ function toTitle(audio=false){
   closeCinema();clearSceneUi();resetInput();unlockPointer();
   current=null;mode='title';afterLoss=false;syncScore();transitioning=false;ritualTarget=null;titleClock=0;
   $('title').hidden=false;showTitleButtons();
-  if('requestIdleCallback' in window)requestIdleCallback(()=>warmVesselArchive(2024),{timeout:4500});
   if(renderer)setView({zone:'title',year:2024,style:'title',spawn:[-11.2,10.5,.336,.115,2.14]});
   if(audio&&audioCtx)soundscape('sea');else silence();
 }
@@ -1476,7 +1478,6 @@ function showRenderError(){
   p.append(btn('重新載入',()=>location.reload(),'primary'));
 }
 function startNew(){
-  reserveJourney();
   if(!renderer){showRenderError();return;}
   if(game.segment!=='intro'){
     const p=modalOpen('newgame');header(p,'旅程','從2018年重新開始？');
@@ -1634,52 +1635,111 @@ function showHudTour(){
 
 function filmButton(root,label,fn){const skip=btn(label,fn,'filmSkip small quiet');root.append(skip);}
 let fadeBusy=false,changingScene=false,followingScene=null;
-const preparedImages=new Map();
-function warmImage(url){
- if(!url)return Promise.resolve();
- if(preparedImages.has(url))return preparedImages.get(url);
- const task=new Promise(resolve=>{const image=new Image();image.onload=()=>{if(image.decode)image.decode().catch(()=>{}).then(resolve);else resolve()};image.onerror=()=>{preparedImages.delete(url);resolve()};image.src=url});
- preparedImages.set(url,task);return task
+// Only the three opening cards own a progress indicator. Ordinary fades never wait on the network.
+const mediaURLs=new Map(),loadedPictures=new Map(),yearsReady=new Map();
+function localAsset(url){return mediaURLs.get(url)||url}
+function movieChoices(){
+ return document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')?[FLIGHT_MP4,FLIGHT_WEBM]:[FLIGHT_WEBM,FLIGHT_MP4]
 }
-function waitForFilm(){
- const video=prepareFlight().video;
- if(video.readyState>=2||video.error)return Promise.resolve();
- return new Promise(resolve=>{let timer;const done=()=>{clearTimeout(timer);video.removeEventListener('loadeddata',done);video.removeEventListener('error',done);resolve()};video.addEventListener('loadeddata',done,{once:true});video.addEventListener('error',done,{once:true});timer=setTimeout(done,7500)})
+function fetchMedia(url,report){
+ if(mediaURLs.has(url))return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const req=new XMLHttpRequest();req.open('GET',url);req.responseType='blob';
+  let timer;
+  function keepAlive(){clearTimeout(timer);timer=setTimeout(()=>req.abort(),25000)}
+  function fail(){clearTimeout(timer);reject(Error('讀取失敗 '+url))}
+  req.onprogress=e=>{keepAlive();if(e.lengthComputable&&e.total)report(e.loaded/e.total*.94)};
+  req.onabort=req.onerror=fail;
+  req.onload=()=>{
+   clearTimeout(timer);
+   if(req.status<200||req.status>=300||!req.response?.size){fail();return}
+   mediaURLs.set(url,URL.createObjectURL(req.response));resolve()
+  };
+  keepAlive();req.send()
+ })
 }
-async function warmForScene(scene){
- const key=cueByScene[scene.id]||'launch';
- const ids=[...scene.entry||[],...scene.targets.flatMap(t=>t.lines||[])].map(line=>line.archiveId).filter(Boolean);
- const urls=[...new Set(ids.map(id=>ARCHIVE_PHOTOS[id]?.src).filter(Boolean))].slice(0,4);
- const tasks=urls.map(warmImage);
- if(settings.music){tasks.push(audioCtx?.state==='running'?readTrack(key).catch(()=>{}):bytesFor(key).catch(()=>{}))}
- await Promise.race([Promise.all(tasks),new Promise(resolve=>setTimeout(resolve,6500))]);
+async function cachePicture(url,report){
+ if(loadedPictures.has(url))return;
+ await fetchMedia(url,report);
+ const im=new Image();im.src=localAsset(url);
+ try{await im.decode();loadedPictures.set(url,im)}
+ catch(e){URL.revokeObjectURL(mediaURLs.get(url));mediaURLs.delete(url);throw e}
 }
-function sceneChange(swap,prepare){
- if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap,prepare);return;}
+function chapterList(year){
+ const pics=new Set([PUZZLE_ART]),music=new Set(),scenes=story.filter(s=>s.year===year);
+ const add=id=>{const src=ARCHIVE_PHOTOS[id]?.src;if(src)pics.add(src)};
+ for(const s of scenes){
+  music.add(cueByScene[s.id]||'launch');
+  for(const t of s.targets)add(t.id);
+  for(const line of [...s.entry||[],...s.targets.flatMap(t=>t.lines||[]),...s.end||[]])add(line.archiveId)
+ }
+ if(year===2018) {music.add('launch');pics.add(coverURL)}
+ if(year===2021)music.add('empty');
+ if(year===2024){music.add('album');pics.add(NTNU_LOGO);pics.add(DIGI_LOGO)}
+ return {pics,music}
+}
+async function fillYear(year,dock){
+ const {pics,music}=chapterList(year),tasks=[];
+ function add(weight,run){tasks.push({weight,run,part:0})}
+ if(year===2018){
+  const [preferred,other]=movieChoices();
+  add(32,report=>fetchMedia(preferred,report).catch(()=>fetchMedia(other,report)));
+  for(const url of [OPENING_RECORDING,LINBIAN_BROADCAST])add(1,async report=>{await fetchMedia(url,report);reserveVoice(url)})
+ }
+ for(const key of music)add(4,()=>bytesFor(key));
+ for(const pic of pics)add(1,report=>cachePicture(pic,report));
+ const total=tasks.reduce((s,t)=>s+t.weight,0);
+ await Promise.all(tasks.map(async t=>{
+   const report=p=>{
+    t.part=Math.max(t.part,p);
+    dock?.update(4+94*tasks.reduce((s,q)=>s+q.part*q.weight,0)/total)
+   };
+   try{await t.run(report)}
+   catch(e){
+    try{await t.run(report)}
+    catch(err){console.warn('部分素材將在播放時重試',err);t.failed=true}
+   }
+   report(1)
+ }));
+ if(year===2018){
+  const v=prepareFlight().video;
+  if(v.readyState<2&&!v.error)await new Promise(resolve=>{
+   const done=()=>{clearTimeout(timer);v.removeEventListener('loadeddata',done);v.removeEventListener('error',done);resolve()};
+   const timer=setTimeout(done,3000);
+   v.addEventListener('loadeddata',done);v.addEventListener('error',done)
+  })
+ }
+ return tasks.every(t=>!t.failed)
+}
+function loadYear(year,visible=false){
+ if(![2018,2021,2024].includes(year))return Promise.resolve();
+ const dock=visible?window.GameLoading?.begin():null;
+ if(!yearsReady.has(year)){
+   const ready=fillYear(year,dock).catch(e=>{console.warn('年份媒體預載',e);return false});
+   yearsReady.set(year,ready);
+   ready.then(ok=>{if(!ok)yearsReady.delete(year)})
+ }
+ return yearsReady.get(year).finally(()=>dock?.done())
+}
+function sceneChange(swap){
+ if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap);return}
  fadeBusy=true;resetInput();
- const soft=swap===taiwanMap||mode==='map'||mode==='approach'||mode==='rail'||swap===openingMessage;
- const veil=$('scene-fade'),out=settings.reduced?45:soft?220:350,inside=settings.reduced?65:soft?340:440;
- veil.classList.toggle('film-blend',soft);
+ const veil=$('scene-fade'),out=settings.reduced?45:310,inside=settings.reduced?65:415;
  veil.classList.add('busy');veil.style.transition='opacity '+out+'ms ease-in-out';veil.style.opacity='1';
- window.GameLoading?.transition(prepare?'正在準備下一幕':'場景正在接續');
  setTimeout(async()=>{
    changingScene=true;
    try{
-     window.GameLoading?.step(30,'預先準備畫面、照片和聲音');
-     if(prepare)await prepare();
-     window.GameLoading?.step(76,'繪製下一幕');
      await nextFrame();swap();
      if(mode!=='play'&&mode!=='chapter')unlockPointer();
      await nextFrame();await nextFrame();
    }catch(error){console.error('場景切換',error);showToast('場景暫時無法顯示，請重試。')}
    finally{
-     changingScene=false;window.GameLoading?.step(100,'畫面已準備好');
-     veil.style.transition='opacity '+inside+'ms ease-out';veil.style.opacity='0';
-     window.GameLoading?.endTransition();
+     changingScene=false;veil.style.transition='opacity '+inside+'ms ease-out';veil.style.opacity='0';
      setTimeout(()=>{fadeBusy=false;veil.classList.remove('busy');const follow=followingScene;followingScene=null;updateVisibility();if(follow)follow()},inside);
    }
- },out);
+ },out)
 }
+
 const chapterWords={
   2018:[
     '我叫林予安，20 歲，東港人。',
@@ -1704,7 +1764,8 @@ const chapterWords={
 function chapterFilm(year,after){
   cardYear=year;mode='chapter';afterLoss=year>=2023;syncScore();clearSceneUi();soundscape('none');$('title').hidden=true;
   const root=cinema('chapterFilm'),page=btn('',turn,'chapterPage');root.append(page);
-  let i=0,finished=false;
+  let i=0,finished=false,done=false;
+  const ready=loadYear(year,true).then(ok=>{done=true;if(ok===false&&page.isConnected)showToast("部分素材暫時無法載入，播放時會再試一次。")});
   function show(){
     const cp=el('p',named(chapterWords[year][i]));cp.style.whiteSpace='pre-line';page.replaceChildren(el('small',year+'　／　'+years[year]),cp,el('i',isTouch?'輕點繼續':'點擊或按空白鍵繼續'));
   }
@@ -1713,19 +1774,19 @@ function chapterFilm(year,after){
     if(++i<chapterWords[year].length){show();return;}
     finished=true;
     if(after!==openingMessage&&!isTouch){autoRelock=true;lockPointer(true,true);}
-    sceneChange(after);
+    if(!done)page.querySelector('i').textContent='正在準備這一年的旅程…';
+    ready.then(()=>{if(page.isConnected&&mode==='chapter')sceneChange(after)});
   }
   show();page.focus({preventScroll:true});
 }
-function intro(){reserveJourney();sceneChange(()=>chapterFilm(2018,openingMessage));}
+function intro(){sceneChange(()=>chapterFilm(2018,openingMessage));}
 function enterScene(index,announce){
   const scene=story[index],year=scene.year;
-  prepareCue(cueByScene[scene.id],true);
   const cards=scene.id==='home21'||scene.id==='street24'||(scene.id==='street18'&&game.replayYear===2018);
   sceneChange(()=>{
     if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce);});
-    else openScene(index,announce);
-  },()=>warmForScene(scene));
+    else {loadYear(year);openScene(index,announce)}
+  });
 }
 function turnToTV(target,ready){
   const view=sceneView,start={...camera},goal={...camera};
@@ -1842,7 +1903,7 @@ function openingMessage(){
     body.scrollTop=body.scrollHeight;
     dockLabel.textContent='已傳送「收到！」給阿公…';
     setTimeout(()=>{const rs=meta.querySelector('.readState');if(rs)rs.innerHTML='已讀<br>';},340);
-    setTimeout(()=>{if(mode==='intro')sceneChange(taiwanMap,waitForFilm);},1100);
+    setTimeout(()=>{if(mode==='intro')sceneChange(taiwanMap);},1100);
   });
 
   function tick(now){
@@ -1910,7 +1971,6 @@ function showstationFlyby(){
   cinematicFrame=setTimeout(()=>{if(mode==='approach')trainRide();},approachDuration);
 }
 
-function memorial(next){sceneChange(()=>showmemorial(next));}
 function showmemorial(next){
   mode='memorial';afterLoss=true;syncScore();clearSceneUi();soundscape('none');const r=cinema('film vigil');
   const altar=el('div',undefined,'altar');const portrait=el('div',undefined,'mourningPhoto');
@@ -1924,7 +1984,12 @@ function showmemorial(next){
     aimAt(-2.40,.95,6.37);drawScene();altar.hidden=true;r.classList.add('at-table');
     cap.querySelector('h2').textContent='飯桌上還留著阿公平常坐的那個空位。';cap.querySelector('p').textContent='姑姑端湯出來，照舊從那個位子旁邊繞過去。我伸手把鍋蓋接過來。';cinematicFrame=setTimeout(go,5500);},6500);
 }
-function albumFilm(next){sceneChange(()=>showalbumFilm(next),()=>Promise.all([2018,2021,2024].map(y=>warmImage(game.memories[y]?.image)).concat([warmImage(game.tablePhoto),warmImage(game.portrait)])));}
+function albumFilm(next){
+ for(const url of [2018,2021,2024].map(y=>game.memories[y]?.image).concat([game.tablePhoto,game.portrait])){
+   if(url){const im=new Image();im.src=url;im.decode?.().catch(()=>{})}
+ }
+ sceneChange(()=>showalbumFilm(next))
+}
 function showalbumFilm(next){
   mode='album';game.segment='album';syncScore();save();clearSceneUi();soundscape('none');
   const root=cinema('film albumFilm');root.setAttribute('aria-label','翻閱林予安的家庭相冊');
@@ -2152,7 +2217,7 @@ function advance(){
       delete game.replayYear;game.segment='finished';save();endingRail();return;
     }
     if(!next){albumFilm(beginEpilogue);return;}
-    if(next.year===2024&&current.year===2021){chapterFilm(2023,()=>memorial(()=>enterScene(game.index+1,true)));return;}
+    if(next.year===2024&&current.year===2021){sceneChange(()=>chapterFilm(2023,()=>showmemorial(()=>enterScene(game.index+1,true))));return;}
     enterScene(game.index+1,next.date!==current.date||next.zone!==current.zone);
   };
   if(current.end?.length&&!game.viewed.includes(`${current.id}:out`))beginDialogue(current.end,{archiveId:current.id+':out',then:()=>{endShot();game.viewed.push(`${current.id}:out`);move();}});
@@ -3231,36 +3296,26 @@ function loop(timestamp){
   wasMode=mode;wasModal=modal;lastPaintTime=timestamp;lastSurface=sizeKey;
   drawScene();
 }
-function setBootProgress(pct,label){
-  if(window.GameLoading){window.GameLoading.phase(pct,label);return}
-  const clamped=Math.max(0,Math.min(100,Math.round(pct)));
-  const bar=$('boot-bar'),txt=$('boot-status'),num=$('boot-pct');
-  const track=bar?.parentElement;
-  if(bar)bar.style.width=clamped+'%';
-  if(track)track.setAttribute('aria-valuenow',String(clamped));
-  if(txt&&label)txt.textContent=label;
-  if(num)num.textContent=clamped+'%';
-}
+function setBootProgress(pct,label){window.GameLoading?.phase(pct,label)}
 function nextFrame(){return new Promise(r=>requestAnimationFrame(()=>r()));}
 async function bootGame(){
   clientHint();
   const directYear=Number(new URL(location.href).searchParams.get('tour'));
   prepareCue([2018,2021,2024].includes(directYear)?'tide'+directYear:'launch',true);
-  if(!directYear&&settings.effects&&!navigator.connection?.saveData)reserveVoice(OPENING_RECORDING);
-  setBootProgress(10,'準備環境與儲存設定…');
+  setBootProgress(45,'準備環境與儲存設定…');
   if(document.readyState==='loading'){
     await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
   }
   await nextFrame();
   applySettings();
-  setBootProgress(28,'初始化 3D 繪圖引擎…');
+  setBootProgress(51,'初始化 3D 繪圖引擎…');
   await nextFrame();
   resize();
-  setBootProgress(52,'建構東港王船與首頁場景…');
+  setBootProgress(62,'建構東港王船與首頁場景…');
   await nextFrame();
   toTitle();
   soundInit();
-  setBootProgress(76,'載入字體與視覺素材…');
+  setBootProgress(81,'載入字體與視覺素材…');
   await nextFrame();
   const titleImgs=[...document.querySelectorAll('#title img')];
   const imgWaits=titleImgs.map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve());
@@ -3283,8 +3338,7 @@ async function bootGame(){
   requestAnimationFrame(loop);
   await nextFrame();
   await nextFrame();
-  setBootProgress(100,'載入完成');
-  window.GameLoading?.finish();
+  await window.GameLoading?.finish();
   await new Promise(r=>setTimeout(r,220));
   const loader=$('boot-loader');
   if(loader){loader.classList.add('ready');setTimeout(()=>loader.remove(),500);}
@@ -3420,7 +3474,7 @@ async function bootGame(){
       ]
     },
     {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
-    {date:'2026/12/16',items:['重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','新增人物介紹載入畫面、王船進度、場景預載與雙頁翻動的家庭相冊。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
+    {date:'2026/12/16',items:['重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
   ];
 
   const verBtn = $('version-btn');

@@ -1990,7 +1990,7 @@ function fragmentBoard(parent){
     head.append(el('span','東港手記　／　拾起的話'),el('b',game.fragments.length+' / '+n+' 片'));
     section.append(head);
     if(full){
-      const picture=el('img',undefined,'puzzle-art');picture.alt='天快亮了，家人和鄉親在東港海邊目送升起帆的王船。';picture.src=PUZZLE_ART;
+      const picture=el('img',undefined,'puzzle-art');picture.alt='天快亮了，家人和鄉親在東港海邊目送升起帆的王船。';picture.src=localAsset(PUZZLE_ART);
       const print=el('div',undefined,'puzzle-print');
       const seams=sElem('svg',{viewBox:'0 0 400 255',preserveAspectRatio:'none','aria-hidden':'true'});
       fragmentTrail.forEach((_,i)=>seams.append(sElem('path',{d:pieceShape(i),transform:'translate('+i%4*100+' '+Math.floor(i/4)*85+')'})));

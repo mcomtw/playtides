@@ -8,7 +8,7 @@
 <meta name="description" content="在瀏覽器走進2018、2021與2024年的東港迎王。跟著林予安走過三次回家，從街口一路看到海邊送王。">
 <title>到了，打給我｜東港迎王的三次回家</title>
 
-<link rel="preload" as="image" href="./assets/video/flight-cover.jpg" fetchpriority="low">
+<link rel="preload" as="script" href="./assets/js/loading.js">
 <link rel="icon" href="./assets/art/boat.svg" type="image/svg+xml">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./assets/art/boat-192.png">
@@ -23,6 +23,83 @@ window.addEventListener('error',function(e){
  }
 },true);
 </script>
+<style>
+html,body{margin:0;background:#0c1113}
+#boot-loader{position:fixed;isolation:isolate;overflow:hidden;inset:0;z-index:130;background:radial-gradient(ellipse at 35% 49%,#20302f 0%,#0b1214 68%,#0b1012);color:#fff2d3;transition:opacity .46s ease;--song:"Songti TC","Noto Serif TC","PMingLiU",serif;--hei:"PingFang TC","Noto Sans TC",sans-serif;font-family:var(--hei)}
+#boot-loader.ready{opacity:0;pointer-events:none}
+.reel,.portrait-slide{position:absolute;inset:0}
+.portrait-slide{opacity:0;transition:opacity .68s ease;pointer-events:none}
+.portrait-slide.visible{opacity:1}
+.location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#1a292c;overflow:hidden}
+.location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);animation:panShot 10s ease-out both}
+.location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b1317f5 0,rgba(9,18,19,.74) 17%,transparent 54%),linear-gradient(100deg,#0a19217a,transparent 49%,#0d191326 85%,#07111575);box-shadow:inset 0 0 8vw #191a1745}
+.portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);animation:portraitIn .9s ease-out both}
+@keyframes panShot{from{transform:scale(1.07) translateX(-1.8%)}to{transform:scale(1.01)}}
+@keyframes portraitIn{from{transform:translateX(-55%)}to{transform:translateX(-50%)}}
+.wordmark{position:absolute;right:5.2%;top:6.7%;display:flex;gap:.7em;align-items:center;transform:translateY(-50%);font:700 clamp(16px,2.85vmin,36px) var(--song);letter-spacing:.115em}
+.wordmark i{font:600 .57em var(--song);color:#ffd3b5;border:1px solid #cd8461;background:#923f30;padding:.18em .28em .18em .42em}
+.cast-line{position:absolute;left:49%;bottom:22.2%;right:5.8%;color:#fff5da;text-shadow:0 3px 10px #000;line-height:1.26;text-align:left}
+.cast-line strong{font:800 clamp(34px,7.4vmin,106px)/1.24 var(--song);letter-spacing:.075em}
+.cast-line small{display:inline-block;color:#ffe2a6;letter-spacing:.19em;font:500 clamp(13px,1.9vmin,31px) var(--hei);border-left:1px solid #f2cb83aa;margin-left:1.15em;padding-left:1.25em;vertical-align:super}
+#boot-loader .cast-line p{margin:.55em 0 0;font:500 clamp(14px,2.6vmin,40px)/1.55 var(--song);letter-spacing:.04em;text-wrap:balance;color:#fff6e3}
+#knowledge{position:absolute;left:49%;bottom:7.6%;transform:translateY(50%);right:19%;display:grid;gap:.35em;font:400 clamp(12px,1.8vmin,25px)/1.55 var(--hei);color:#d6d8c9;text-align:left;text-wrap:balance}
+#knowledge b{color:#dfb578;font-size:.9em;letter-spacing:.18em}
+#knowledge b:before{content:'◆';font-size:.65em;vertical-align:2px;margin-right:.78em}
+.boot-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#boot-loader:has(#reload-game) .boot-live{height:auto;width:auto;clip-path:none;bottom:5%;left:5%;background:#141a1c;padding:1em}
+#boot-loader #reload-game{position:absolute;bottom:14%;left:6%;z-index:3}
+#loading-dock{position:fixed;z-index:140;bottom:max(2.8dvh,env(safe-area-inset-bottom));right:max(4.3vw,env(safe-area-inset-right));width:clamp(89px,min(13vw,16vh),202px);pointer-events:none;opacity:1;color:#f2e2be;transition:opacity .36s ease;font:500 clamp(12px,1.72vmin,23px)/1.3 "PingFang TC",sans-serif;letter-spacing:.08em}
+#loading-dock.gone{opacity:0}
+#loading-dock[hidden]{display:none!important}
+#loading-dock svg{width:100%;display:block;overflow:visible;filter:drop-shadow(0 2px 3px #060a0c90)}
+#loading-dock .color-boat{clip-path:inset(var(--empty,100%) 0 0 0);transition:clip-path .15s linear}
+#loading-dock>div{display:flex;align-items:center;justify-content:space-between}
+#loading-dock b{font:500 1em system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;color:#f6cd8c}
+@media(max-aspect-ratio:11/10){
+ .location-shot{inset:12% 3% 19%}.portrait-slide>img{height:min(69vh,120vw);left:41%;bottom:29%;mask-image:linear-gradient(#000 71%,transparent 100%)}
+ .cast-line{left:9%;right:7%;bottom:23%;filter:drop-shadow(0 2px 5px #141819)}
+ #knowledge{left:7%;right:36%;bottom:10%;font-size:clamp(12px,2vw,20px)}
+ .wordmark{top:6%;right:7%}#loading-dock{bottom:6%;right:6%}
+}
+@media(min-aspect-ratio:11/10) and (max-height:550px){
+ #knowledge{left:46%;bottom:8%;font-size:11px;right:22%;gap:0}#knowledge b{letter-spacing:.12em}
+ #loading-dock{width:74px;font-size:10px}.cast-line{left:46%;bottom:21%}
+ #boot-loader .cast-line p{font-size:13px;margin:.2em 0}
+ .cast-line strong{font-size:30px}.cast-line small{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.portrait-slide>img,.location-shot img{animation:none}}
+</style>
+</head>
+<body>
+<section id="boot-loader" aria-label="東港迎王的三次回家">
+ <div class="reel"></div>
+ <div class="wordmark"><b>到了，打給我</b><i>東港</i></div>
+ <div id="knowledge"><b>東港小知識</b><span></span></div>
+ <div class="boot-live"><span id="boot-status" role="status">載入中</span></div>
+</section>
+<div id="loading-dock" role="progressbar" aria-label="載入中" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+ <svg viewBox="0 0 176 104" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+   <g id="mini-junk" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#dbaa5e" stroke-width="2.2"><path d="M49 71V28M89 73V5M130 65V21"/><path stroke-width=".88" d="M9 57 49 28 87 67M49 59 89 6 130 55M118 68 130 21 164 61" fill="none"/></g>
+    <g fill="#f9dd9b" stroke="#d99c55"><path d="M46 31Q28 39 23 59L46 57Z M85 11Q61 24 55 58L85 56Z M127 24Q105 35 102 59L127 56Z"/></g>
+    <path stroke="#ad6736" fill="none" stroke-width="1.3" d="M46 40 35 42M46 49 28 51M85 23 72 26M85 34 64 37M85 45 59 48M127 34 114 37M127 45 108 48"/>
+    <path fill="#f0513b" d="M50 27V18L67 21ZM90 4Q101 9 118 4Q105 14 90 12ZM131 21V13L148 15Z"/>
+    <path d="M112 59 119 49 151 48 158 56Z" fill="#338e81" stroke="#ffca6a" stroke-width="2"/><path d="M117 57H155V71H117Z" fill="#b3352b" stroke="#e4b555"/>
+    <path d="M121 64h29M130 57v12M141 57v12" stroke="#ffe6a2" stroke-width="2.5"/>
+    <path d="M8 55Q30 69 80 68L151 64 169 52 161 78Q119 93 45 87Z" stroke="#ffc76c" stroke-width="2" fill="#cf4430"/>
+    <path d="M21 65Q69 83 159 69L155 76Q96 90 40 80Z" fill="#147571" stroke="#ffda77" stroke-width="2"/>
+    <path d="M58 70v7m13-7v8m13-8v8m13-8v7m13-8v7" stroke="#f9e097" stroke-width="2"/>
+    <ellipse cx="34" cy="68.5" rx="5.5" ry="4.2" fill="#ffe19c"/><circle cx="33" cy="68" r="2.6" fill="#182729"/>
+    <path d="M20 91q11-4 24 0t24 0 24 0 24 0 24 0 22 0M47 98q10-3 20 0t20 0 20 0 20 0" stroke="#85d5c2" stroke-width="2" fill="none"/>
+   </g>
+  </defs>
+  <use href="#mini-junk" style="filter:grayscale(1);opacity:.55"/>
+  <use href="#mini-junk" class="color-boat"/>
+ </svg>
+ <div><span>載入中</span><b id="boot-pct">0%</b></div>
+</div>
+<script src="./assets/js/loading.js"></script>
 <link rel="stylesheet" href="./assets/css/game.css">
 <script defer src="./assets/vendor/three.r128.min.js"></script>
 <script defer src="./assets/js/crowd.js"></script>
@@ -37,15 +114,7 @@ window.addEventListener('error',function(e){
 <script defer src="./assets/js/score.js"></script>
 <script defer src="./assets/js/drizzle.js"></script>
 <script defer src="./assets/js/game.js"></script>
-</head>
-<body>
-<section id="boot-loader" aria-label="正在載入遊戲" role="status">
- <div class="bootPrint"><div class="bootTop">屏東・東港 <span>迎 王</span></div>
- <svg class="boatPrint" viewBox="0 0 650 270" fill="none" aria-hidden="true"><defs><pattern id="waves" width="54" height="14" patternUnits="userSpaceOnUse"><path d="M0 9 Q12 0 27 8 T54 8" stroke="#c79a59" stroke-width=".9"/></pattern><pattern id="hatch" width="6" height="9" patternUnits="userSpaceOnUse"><path d="M0 0v9" stroke="#ab854f"/></pattern></defs><circle cx="497" cy="78" r="49" fill="#913d32"/><path d="M35 209Q179 186 260 205T590 194V256H35Z" fill="url(#waves)"/><g stroke="#e3c28b" stroke-linejoin="round"><path d="M79 154Q147 197 455 179L558 140 523 189Q306 230 133 200Z" fill="#462c20" stroke-width="3"/><path d="M102 170Q273 217 530 171M152 189Q315 216 492 185"/><path d="M206 174V70M312 182V20M415 178V57" stroke-width="4"/><path d="M206 73l-42 77q31 12 75 8l-28-85Zm107-46-61 125q45 17 108 3l-42-128Zm101 34-39 91q25 10 70 2l-28-93Z" fill="url(#hatch)"/><path d="m206 72-98 91m204-141-147 156m250-119 104 100M312 21l34 8-34 8M206 69l23 6-23 6" opacity=".75"/><path d="M90 153l-15-21 20 8 19 26m380-12 38-21-7 17"/><circle cx="505" cy="165" r="4"/></g></svg>
- <h1>到了，打給我</h1><p>東港迎王的三次回家</p><div class="bootTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="boot-bar"></i></div>
- <div class="bootMeta"><small id="boot-status">正在初始化系統…</small><span id="boot-pct">0%</span></div><div class="bootTips"><span>三年一科，街上的人又聚在一起。</span><span>遷船時，把街中央留給隊伍。</span><span>送王，是迎王平安祭典的尾聲。</span></div></div>
-</section>
-<button type="button" id="stand-seat" class="small quiet" hidden>從椅子起身</button><div id="scene-fade" aria-hidden="true"></div><script src="./assets/js/loading.js"></script><div id="grain" aria-hidden="true"></div>
+<button type="button" id="stand-seat" class="small quiet" hidden>從椅子起身</button><div id="scene-fade" aria-hidden="true"></div><div id="grain" aria-hidden="true"></div>
 
 <noscript><style>#boot-loader{display:none}</style></noscript>
 <canvas id="world" aria-label="第一人稱遊戲場景"></canvas><canvas id="fx" aria-hidden="true"></canvas><div id="vignette"></div>

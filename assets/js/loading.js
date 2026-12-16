@@ -1,32 +1,94 @@
 'use strict';
-(function(){
- const root=document.getElementById('boot-loader'),track=root.querySelector('.bootTrack');
- const face=document.createElement('div');face.className='loading-character';
- face.innerHTML='<div class="character-art"><div class="character-hair"></div><div class="character-head"><i></i><i></i><b></b></div><div class="character-body"></div><div class="character-arm"></div></div><div class="character-copy"><small>街口會遇見誰</small><strong></strong><span></span></div>';
- root.querySelector('.bootPrint').insertBefore(face,root.querySelector('.bootTrack'));
- const people=[['林予安','從臺北回東港的你，帶著相機記錄三次迎王。','#57748c','#292321'],['阿公','在街口等你的人，總說飯湯會留一碗。','#dfe4d7','#e2e5d8'],['真姨','予安的姑姑。她會提醒你相機背好。','#c96c61','#4f352b'],['小禾','予安的表妹，長大後仍會把合照的位置留給你。','#e9b650','#362820'],['阿哲','一起走在遷船隊伍旁的東港朋友。','#cb6a43','#29241f'],['淑琴姐','帶你看王船與迎王習俗的人。','#45938b','#302720'],['榮和師','熟悉王船工藝的師傅。','#667d96','#929087']];
- let at=Math.floor(Math.random()*people.length);
- function showPerson(){const p=people[at++%people.length];face.style.setProperty('--shirt',p[2]);face.style.setProperty('--hair',p[3]);face.querySelector('strong').textContent=p[0];face.querySelector('span').textContent=p[1];face.classList.remove('greet');void face.offsetWidth;face.classList.add('greet')}
- showPerson();const peopleTimer=setInterval(showPerson,3600);
- const dock=document.createElement('div');dock.id='loading-dock';dock.innerHTML='<div class="load-boat"><div class="load-boat-gray"></div><div class="load-boat-color"></div></div><span>載入中</span><b>0%</b>';
- const source=root.querySelector('.boatPrint');for(const target of dock.querySelectorAll('.load-boat>div'))target.append(source.cloneNode(true));document.body.append(dock);
- const scenecard=document.createElement('div');scenecard.id='scene-ready';scenecard.innerHTML='<small>下一幕</small><strong>正在準備場景</strong><span>請稍候</span>';document.getElementById('scene-fade').append(scenecard);
- const facts=[...root.querySelectorAll('.bootTips span')].map(s=>s.textContent);let tip=Math.floor(Math.random()*facts.length);let text=root.querySelector('.bootTips');
- text.replaceChildren();const fact=document.createElement('span');fact.textContent=facts[tip];text.append(fact);setInterval(()=>{tip=(tip+1+Math.floor(Math.random()*(facts.length-1)))%facts.length;fact.classList.remove('fresh');fact.textContent=facts[tip];void fact.offsetWidth;fact.classList.add('fresh')},4700);
- let actual=0,target=5,boot=true,hold=false;const begun=performance.now();
- setInterval(()=>{if(boot&&!hold)target=Math.max(target,Math.min(24,5+(performance.now()-begun)/900))},280);
- function paint(){actual+=Math.min(2.3,Math.max(.055,(target-actual)*.09));actual=Math.min(target,actual);root.querySelector('#boot-bar').style.width=actual.toFixed(1)+'%';root.querySelector('#boot-pct').textContent=Math.floor(actual)+'%';track.setAttribute('aria-valuenow',String(Math.floor(actual)));dock.style.setProperty('--fill',actual.toFixed(1)+'%');dock.querySelector('b').textContent=Math.floor(actual)+'%';if(boot)requestAnimationFrame(paint)}
- requestAnimationFrame(paint);
- const expected=['game.css','three.r128.min.js','crowd.js','coast.js','display.js','sound.js','world.js','vessels.js','characters.js','places.js','story.js','score.js','drizzle.js','game.js'];
- const observer=typeof PerformanceObserver==='function'?new PerformanceObserver(()=>{if(!boot||hold)return;let seen=0;for(const p of performance.getEntriesByType('resource')){if(expected.some(n=>p.name.endsWith('/'+n)))seen++}target=Math.max(target,8+Math.floor(seen/expected.length*35))}):null;
- try{observer?.observe({type:'resource',buffered:true})}catch{}
- const api={
-  phase(n,label){hold=true;target=Math.max(target,n);if(label)root.querySelector('#boot-status').textContent=label},
-  finish(){target=100;actual=100;paint();boot=false;clearInterval(peopleTimer);observer?.disconnect();dock.classList.add('done')},
-  transition(label){dock.classList.remove('done');dock.classList.add('active');scenecard.classList.add('show');scenecard.querySelector('strong').textContent=label||'正在準備場景';scenecard.querySelector('span').textContent='檢查下一幕的畫面與聲音';dock.querySelector('span').textContent='載入中';dock.style.setProperty('--fill','12%');dock.querySelector('b').textContent='12%';},
-  step(n,label){dock.style.setProperty('--fill',n+'%');dock.querySelector('b').textContent=n+'%';if(label)scenecard.querySelector('span').textContent=label},
-  endTransition(){dock.style.setProperty('--fill','100%');dock.querySelector('b').textContent='100%';setTimeout(()=>{dock.classList.remove('active');scenecard.classList.remove('show')},450)},
-  cache(count,total){dock.classList.add('active');dock.querySelector('span').textContent='預載中';dock.style.setProperty('--fill',(100*count/total).toFixed(1)+'%');dock.querySelector('b').textContent=count+' / '+total},
-  cacheDone(){dock.classList.remove('active')}
- };window.GameLoading=api;
+window.GameLoading=(()=>{
+ const scene=document.querySelector('#boot-loader .reel'),status=document.querySelector('#boot-status');
+ const dock=document.querySelector('#loading-dock'),pct=dock.querySelector('b');
+ const people=[
+  ['grandpa','harbor','阿公','予安的阿公','「予安，這邊啦！阿公幫你留了位置。」'],
+  ['aunt','street','真姨','予安的姑姑','「相機背好，肚子餓了就回來吃飯湯。」'],
+  ['child','lanterns','小禾','予安的表妹','「這次換我拍！你也要在照片裡面。」'],
+  ['craft','temple','榮和師','造船師傅','「靠過來看，船身這條弧線是怎麼彎的？」'],
+  ['crew','street','阿哲','轎班人員','「王船要過來了，跟我站到騎樓下。」'],
+  ['guide','temple','淑琴姐','導覽志工','「看到船頭那雙眼睛了嗎？再靠近一點看。」'],
+  ['player','harbor','林予安','返鄉的學生','「今年，我想把阿公也拍進去。」']
+ ];
+ const facts=['東港迎王三年一科，三年後又是新造的王船。','遷船時，王船沿著街道前進，也叫「陸上行舟」。','船頭的彩繪叫前鏡，船尾的彩繪叫後鏡。','王船到海邊定位後，才會立起桅杆、掛上船帆。','送王是東港迎王平安祭典的尾聲。'];
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let who=Math.floor(Math.random()*people.length),fact=Math.floor(Math.random()*facts.length),rotator=0,closed=false;
+ async function portrait(){
+   const [actor,location,name,role,quote]=people[who];
+   const panel=document.createElement('div');panel.className='portrait-slide';
+   const shot=document.createElement('div');shot.className='location-shot';
+   const info=document.createElement('div');info.className='cast-line';
+   for(const [kind,value] of [['strong',name],['small',role],['p',quote]]){
+     const e=document.createElement(kind);e.textContent=value;info.append(e)
+   }
+   const landscape=new Image(),person=new Image();
+   for(const [im,file] of [[person,actor],[landscape,location]]){
+     im.alt='';im.fetchPriority='high';im.src='./assets/cast/'+file+'.webp';
+   }
+   shot.append(landscape);panel.append(shot,person,info);
+   const old=scene.firstElementChild;
+   if(!old){scene.append(panel);panel.classList.add('visible')}
+   await Promise.allSettled([person.decode(),landscape.decode()]);
+   if(closed)return;
+   if(!person.naturalWidth)person.hidden=true;
+   if(!landscape.naturalWidth)landscape.hidden=true;
+   if(reduced&&person.naturalWidth){
+    const still=document.createElement('canvas');still.width=person.naturalWidth;still.height=person.naturalHeight;
+    still.getContext('2d').drawImage(person,0,0);person.src=still.toDataURL()
+   }
+   if(old){
+     scene.append(panel);void panel.offsetWidth;panel.classList.add('visible');old.classList.remove('visible');
+     setTimeout(()=>old.remove(),700)
+   }
+   document.querySelector('#knowledge span').textContent=facts[fact];
+   who=(who+1)%people.length;fact=(fact+1+Math.floor(Math.random()*(facts.length-1)))%facts.length;
+   rotator=setTimeout(portrait,5400)
+ }
+ const born=performance.now(),first=portrait();
+ let serial=0,progress=0,target=3,tick=0,last=born,ending=false,cleanup;
+ function write(n){
+   const amount=Math.floor(n);
+   dock.style.setProperty('--empty',(100-n)+'%');pct.textContent=amount+'%';
+   dock.setAttribute('aria-valuenow',amount)
+ }
+ function frame(now){
+   const dt=Math.min(.16,(now-last)/1000);last=now;
+   if(!closed&&!ending)target=Math.max(target,35*(1-Math.exp(-(now-born)/4200)));
+   const next=progress+(target-progress)*(1-Math.exp(-dt*(ending?10:4)));
+   progress=target-next<.45?target:next;write(progress);
+   if(progress<target||!closed&&!ending)tick=requestAnimationFrame(frame);else tick=0
+ }
+ function phase(n,label){
+   if(label&&!closed)status.textContent=label;
+   target=Math.max(n,target);
+   if(!tick){last=performance.now();tick=requestAnimationFrame(frame)}
+ }
+ function hide(id){
+   if(id!==serial)return;
+   ending=true;phase(100);
+   cleanup=setTimeout(()=>{
+     if(id!==serial)return;cancelAnimationFrame(tick);tick=0;write(100);
+     dock.classList.add('gone');
+     cleanup=setTimeout(()=>{if(id===serial)dock.hidden=true},370)
+   },reduced?40:310)
+ }
+ function begin(){
+   clearTimeout(cleanup);const id=++serial;
+   cancelAnimationFrame(tick);tick=0;progress=target=0;ending=false;
+   write(0);dock.style.zIndex="111";dock.hidden=false;void dock.offsetWidth;dock.classList.remove('gone');phase(3);
+   return {update(n){if(id===serial)phase(n)},done(){hide(id)}}
+ }
+ const events=typeof PerformanceObserver==='function'?new PerformanceObserver(()=>{
+    const files=performance.getEntriesByType('resource').filter(e=>e.name.match(/\.(css|js|webp)(\?|$)/));
+    phase(Math.min(44,files.length*2.7))
+ }):null;
+ try{events?.observe({type:'resource',buffered:true})}catch{}
+ phase(5);
+ return {phase,begin,async finish(){
+   await Promise.race([first,new Promise(r=>setTimeout(r,1200))]);
+   const remaining=(reduced?0:2550)-(performance.now()-born);
+   if(remaining>0)await new Promise(r=>setTimeout(r,remaining));
+   closed=true;clearTimeout(rotator);events?.disconnect();hide(serial)
+ }};
 })();

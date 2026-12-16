@@ -1,5 +1,5 @@
 "use strict";
-// Keep only a small compressed look-ahead and the most recent decoded cues.
+// Keep only the compressed soundtrack and the most recent decoded cues.
 const cueData=new Map(),spokenClips=new Map(),clipRoutes=new WeakMap();
 const cueByScene={
  street18:'lanes',craft18:'lanes',walk18:'lanes',home18:'table',sea18:'sea',
@@ -15,13 +15,13 @@ function remember(map,key,value,cap){
  return value
 }
 function bytesFor(key){
- if(cueData.has(key))return remember(cueData,key,cueData.get(key),3);
+ if(cueData.has(key))return remember(cueData,key,cueData.get(key),14);
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),32000);
  const task=fetch(SCORE_MEDIA[key],{signal:ctl.signal}).then(r=>{
    if(!r.ok)throw Error('music '+r.status);return r.arrayBuffer()
  }).finally(()=>clearTimeout(timeout));
  task.catch(()=>{if(cueData.get(key)===task)cueData.delete(key)});
- return remember(cueData,key,task,3)
+ return remember(cueData,key,task,14)
 }
 function readTrack(key){
  const cap=mobileDevice?2:3;
@@ -102,7 +102,7 @@ function updateScoreLevel(timeConstant){
 function reserveVoice(url){
  let clip=spokenClips.get(url);
  if(!clip||clip.error){
-   clip=new Audio();clip.preload='auto';clip.src=url;clip.load();
+   clip=new Audio();clip.preload='auto';clip.src=localAsset(url);clip.load();
    spokenClips.set(url,clip)
  }
  return clip
@@ -127,16 +127,16 @@ function reserveJourney(){
 }
 let filmSlot;
 const coverURL='./assets/video/flight-cover.jpg';
-const coverPhoto=new Image();coverPhoto.src=coverURL;coverPhoto.alt='';coverPhoto.className='journey-cover';
+const coverPhoto=new Image();coverPhoto.alt='';coverPhoto.className='journey-cover';
 function prepareFlight(){
  if(filmSlot)return filmSlot;
  const video=document.createElement('video');
  video.muted=true;video.defaultMuted=true;video.playsInline=true;
  video.preload='auto';video.controls=false;video.disablePictureInPicture=true;video.disableRemotePlayback=true;
  video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
- video.className='journeyVideo';video.poster=coverURL;
+ video.className='journeyVideo';video.poster=coverPhoto.src=localAsset(coverURL);
  video.setAttribute('aria-label','從臺灣上空一路靠近屏東林邊車站');
- const files=video.canPlayType('video/mp4; codecs="avc1.42E01E"')?[FLIGHT_MP4,FLIGHT_WEBM]:[FLIGHT_WEBM,FLIGHT_MP4];
+ const files=movieChoices().sort((a,b)=>Number(mediaURLs.has(b))-Number(mediaURLs.has(a))).map(localAsset);
  const slot=filmSlot={video,files,i:0};
  video.onerror=()=>{if(slot.i===0){video.src=files[++slot.i];video.load()}};
  video.src=files[0];video.load();

@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261216-revision-572ad757e55e';
+const VERSION='20261216-arrival-84f0edf8de1d';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",
@@ -44,6 +44,17 @@ const FILES=[
   "assets/audio/tide-2018.mp3",
   "assets/audio/tide-2021.mp3",
   "assets/audio/tide-2024.mp3",
+  "assets/cast/aunt.webp",
+  "assets/cast/child.webp",
+  "assets/cast/craft.webp",
+  "assets/cast/crew.webp",
+  "assets/cast/grandpa.webp",
+  "assets/cast/guide.webp",
+  "assets/cast/harbor.webp",
+  "assets/cast/lanterns.webp",
+  "assets/cast/player.webp",
+  "assets/cast/street.webp",
+  "assets/cast/temple.webp",
   "assets/css/game.css",
   "assets/js/characters.js",
   "assets/js/coast.js",

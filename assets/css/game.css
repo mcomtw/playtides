@@ -2335,7 +2335,7 @@ h1,h2,h3,h4,.dialog-text,.dialog-label,.vessel-detail p,.vessel-speech-text,.voi
 @media(prefers-reduced-motion:reduce){.album-book{--flip:1ms}}
 
 
-#cinema.chapterFilm{background:#000;color:#fff}
+#cinema.chapterFilm:where(:not(.closingFilm)){background:#000;color:#fff}
 #cinema.chapterFilm .chapterPage:not(:focus-visible){outline:0}
 #cinema.chapterFilm .chapterPage{box-shadow:none;transform:none}
 #cinema.chapterFilm .chapterPage:focus-visible{outline:0}

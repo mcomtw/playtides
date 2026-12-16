@@ -2632,19 +2632,17 @@ function paintFx(view,cam) {
     if(!a.angryUntil||visualTime>=a.angryUntil||!a.angryText)continue;
     const q=project(a.x,1.58,a.z,cam);
     if(!q||q.depth>24)continue;
-    const fade=clamp((a.angryUntil-visualTime)/.55,0,1);
     ink.save();
-    ink.globalAlpha=fade;
-    ink.font='bold 14px system-ui,sans-serif';
+    const size=clamp(Math.round(drawWidth/innerWidth*14),14,28);
+    ink.font='600 '+size+'px '+portInk.serif;
     const tw=ink.measureText(a.angryText).width;
-    const bw=tw+22, bh=30, bx=q.x-bw/2, by=q.y-bh-10;
-    ink.fillStyle='rgba(255,248,236,0.95)';
-    ink.strokeStyle='#c94a38';
-    ink.lineWidth=2;
-    ink.beginPath();ink.roundRect(bx,by,bw,bh,12);ink.fill();ink.stroke();
-    ink.beginPath();ink.moveTo(q.x-6,by+bh);ink.lineTo(q.x,by+bh+8);ink.lineTo(q.x+6,by+bh);ink.fill();ink.stroke();
-    ink.fillStyle='#5c2018';ink.textAlign='center';ink.textBaseline='middle';
-    ink.fillText(a.angryText,q.x,by+bh/2);
+    const bw=Math.min(drawWidth-12,tw+size*2),bh=size*2.22;
+    const cx=clamp(q.x,bw/2+5,drawWidth-bw/2-5),bx=cx-bw/2,by=Math.max(5,q.y-bh-size*.85);
+    ink.fillStyle=portInk.navy;ink.strokeStyle=portInk.gold;ink.lineWidth=Math.max(1,size/14);
+    ink.fillRect(bx,by,bw,bh);ink.strokeRect(bx,by,bw,bh);
+    ink.beginPath();ink.moveTo(cx-5,by+bh-1);ink.lineTo(cx,by+bh+5);ink.lineTo(cx+5,by+bh-1);ink.fill();ink.stroke();
+    ink.fillStyle=portInk.cream;ink.textAlign='center';ink.textBaseline='middle';
+    ink.fillText(a.angryText,cx,by+bh/2,bw-size);
     ink.restore();
   }
   // Cute bouncing "!" marker above active mission NPCs so players can spot them easily in the crowd!
@@ -2661,15 +2659,15 @@ function paintFx(view,cam) {
       const r=15*sc;
       ink.save();
       ink.translate(q.x,q.y-r-4);
-      // Warm glowing ACNH-style circular quest badge
-      ink.fillStyle='#ffcf48';
-      ink.strokeStyle='#5c360c';
+      // Golden quest badge
+      ink.fillStyle=portInk.gold;
+      ink.strokeStyle=portInk.navy;
       ink.lineWidth=2.6*sc;
       ink.beginPath();ink.arc(0,0,r,0,PI*2);ink.fill();ink.stroke();
       // Little bottom pointer triangle
       ink.beginPath();ink.moveTo(-5*sc,r-2*sc);ink.lineTo(0,r+7*sc);ink.lineTo(5*sc,r-2*sc);ink.closePath();ink.fill();ink.stroke();
       // Crisp "!" glyph
-      ink.fillStyle='#4a2306';
+      ink.fillStyle=portInk.navy;
       ink.font=`900 ${Math.round(18*sc)}px system-ui,sans-serif`;
       ink.textAlign='center';ink.textBaseline='middle';
       ink.fillText('!',0,1);

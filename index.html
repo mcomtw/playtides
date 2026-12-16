@@ -24,13 +24,13 @@ window.addEventListener('error',function(e){
 },true);
 </script>
 <style>
-html,body{margin:0;background:#0c1113}
-#boot-loader{position:fixed;isolation:isolate;overflow:hidden;inset:0;z-index:130;background:radial-gradient(ellipse at 35% 49%,#20302f 0%,#0b1214 68%,#0b1012);color:#fff2d3;transition:opacity .46s ease;--song:"Songti TC","Noto Serif TC","PMingLiU",serif;--hei:"PingFang TC","Noto Sans TC",sans-serif;font-family:var(--hei)}
+html,body{margin:0;background:#0c1521}
+#boot-loader{position:fixed;isolation:isolate;overflow:hidden;inset:0;z-index:130;background:radial-gradient(ellipse at 35% 49%,#1c3049 0%,#0e1a2b 68%,#0c1521);color:#fff2d3;transition:opacity .46s ease;--song:"Songti TC","Noto Serif TC","PMingLiU",serif;--hei:"PingFang TC","Noto Sans TC",sans-serif;font-family:var(--hei)}
 #boot-loader.ready{opacity:0;pointer-events:none}
 .reel,.portrait-slide{position:absolute;inset:0}
 .portrait-slide{opacity:0;transition:opacity .68s ease;pointer-events:none}
 .portrait-slide.visible{opacity:1}
-.location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#1a292c;overflow:hidden}
+.location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#16263b;overflow:hidden}
 .location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);will-change:transform;animation:panShot 10s ease-out both}
 .location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0b1317f5 0,rgba(9,18,19,.74) 17%,transparent 54%),linear-gradient(100deg,#0a19217a,transparent 49%,#0d191326 85%,#07111575);box-shadow:inset 0 0 8vw #191a1745}
 .portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);will-change:transform;animation:portraitIn .9s ease-out both}
@@ -38,15 +38,15 @@ html,body{margin:0;background:#0c1113}
 @keyframes portraitIn{from{transform:translateX(-55%)}to{transform:translateX(-50%)}}
 .wordmark{position:absolute;right:5.2%;top:6.7%;display:flex;gap:.7em;align-items:center;transform:translateY(-50%);font:700 clamp(16px,2.85vmin,36px) var(--song);letter-spacing:.115em}
 .wordmark i{font:600 .57em var(--song);color:#ffd3b5;border:1px solid #cd8461;background:#923f30;padding:.18em .28em .18em .42em}
-.cast-line{position:absolute;left:49%;bottom:22.2%;right:5.8%;color:#fff5da;text-shadow:0 3px 10px #000;line-height:1.26;text-align:left}
-.cast-line strong{font:800 clamp(34px,7.4vmin,106px)/1.24 var(--song);letter-spacing:.075em}
+.cast-line{position:absolute;box-sizing:border-box;padding:clamp(12px,2.6vmin,38px) clamp(14px,2.4vw,45px);background:#101c2e;border:1px solid #cfa96caa;left:49%;bottom:22.2%;right:5.8%;color:#fff5da;text-shadow:0 3px 10px #000;line-height:1.26;text-align:left}
+.cast-line strong{font:800 clamp(28px,5.6vmin,76px)/1.24 var(--song);letter-spacing:.075em}
 .cast-line small{display:inline-block;color:#ffe2a6;letter-spacing:.19em;font:500 clamp(13px,1.9vmin,31px) var(--hei);border-left:1px solid #f2cb83aa;margin-left:1.15em;padding-left:1.25em;vertical-align:super}
 #boot-loader .cast-line p{margin:.55em 0 0;font:500 clamp(14px,2.6vmin,40px)/1.55 var(--song);letter-spacing:.04em;text-wrap:balance;color:#fff6e3}
-#knowledge{position:absolute;left:49%;bottom:7.6%;transform:translateY(50%);right:19%;display:grid;gap:.35em;font:400 clamp(12px,1.8vmin,25px)/1.55 var(--hei);color:#d6d8c9;text-align:left;text-wrap:balance}
+#knowledge{position:absolute;left:49%;bottom:7.6%;transform:translateY(50%);right:19%;display:grid;gap:.35em;font:400 clamp(12px,1.8vmin,25px)/1.55 var(--hei);color:#dfd7c7;text-align:left;text-wrap:balance}
 #knowledge b{color:#dfb578;font-size:.9em;letter-spacing:.18em}
 #knowledge b:before{content:'◆';font-size:.65em;vertical-align:2px;margin-right:.78em}
 .boot-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#boot-loader:has(#reload-game) .boot-live{height:auto;width:auto;clip-path:none;bottom:5%;left:5%;background:#141a1c;padding:1em}
+#boot-loader:has(#reload-game) .boot-live{height:auto;width:auto;clip-path:none;bottom:5%;left:5%;background:#101c2e;padding:1em}
 #boot-loader #reload-game{position:absolute;bottom:14%;left:6%;z-index:3}
 #loading-dock{position:fixed;z-index:140;bottom:max(2.8dvh,env(safe-area-inset-bottom));right:max(4.3vw,env(safe-area-inset-right));width:clamp(89px,min(13vw,16vh),202px);pointer-events:none;opacity:1;color:#f2e2be;transition:opacity .36s ease;font:500 clamp(12px,1.72vmin,23px)/1.3 "PingFang TC",sans-serif;letter-spacing:.08em}
 #loading-dock.gone{opacity:0}
@@ -62,10 +62,10 @@ html,body{margin:0;background:#0c1113}
  .wordmark{top:6%;right:7%}#loading-dock{bottom:6%;right:6%}
 }
 @media(min-aspect-ratio:11/10) and (max-height:550px){
- #knowledge{left:46%;bottom:8%;font-size:11px;right:22%;gap:0}#knowledge b{letter-spacing:.12em}
- #loading-dock{width:74px;font-size:10px}.cast-line{left:46%;bottom:21%}
+ #knowledge{left:46%;bottom:9%;font-size:11px;right:22%;gap:0}#knowledge b{letter-spacing:.12em}
+ #loading-dock{width:74px;font-size:10px}.cast-line{left:46%;bottom:22%;padding:10px 14px}
  #boot-loader .cast-line p{font-size:13px;margin:.2em 0}
- .cast-line strong{font-size:30px}.cast-line small{font-size:12px}
+ .cast-line strong{font-size:23px}.cast-line small{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.portrait-slide>img,.location-shot img{animation:none}}
 </style>
@@ -102,6 +102,7 @@ html,body{margin:0;background:#0c1113}
 <script src="./assets/js/loading.js"></script>
 <link rel="stylesheet" href="./assets/css/game.css">
 <link rel="stylesheet" href="./assets/css/harbor.css">
+<link rel="stylesheet" href="./assets/css/interface.css">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/vendor/three.r128.min.js">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/crowd.js">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/coast.js">
@@ -163,7 +164,7 @@ html,body{margin:0;background:#0c1113}
       </div>
       <div class="dg-head-actions">
         <button type="button" id="changelog-sort-btn" class="dg-sort-btn" title="切換日期排序">由新到舊</button>
-        <button type="button" id="changelog-close-btn" class="dg-close-btn" aria-label="關閉更新日誌">✕</button>
+        <button type="button" id="changelog-close-btn" class="dg-close-btn" aria-label="關閉更新日誌">關閉</button>
       </div>
     </header>
     <div id="changelog-body" class="dg-modal-body"></div>
@@ -181,7 +182,7 @@ html,body{margin:0;background:#0c1113}
         <span class="dg-ver-pill">2026/12/16</span>
       </div>
       <div class="dg-head-actions">
-        <button type="button" id="feedback-close-btn" class="dg-close-btn" aria-label="關閉問題反饋">✕</button>
+        <button type="button" id="feedback-close-btn" class="dg-close-btn" aria-label="關閉問題反饋">關閉</button>
       </div>
     </header>
     <div class="dg-modal-body">

@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#142c34",
-  "background_color": "#152027",
+  "theme_color": "#0c1521",
+  "background_color": "#101c2e",
   "icons": [
     {
       "src": "./assets/art/boat-192.png",

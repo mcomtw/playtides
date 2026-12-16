@@ -1,3 +1,4 @@
+@layer game {
 /* 火照歸港 — indigo paper, bronze ink and the sea at daybreak */
 :root {
  --navy:#101b23;
@@ -131,13 +132,7 @@ body #title:before{
 }
 
 
-/* Menu stock and short controls sheet. Retain dialogue and photo layouts. */
-body:not(.vessel-active) #overlay:is(.controls-mode,.preferences) #panel,body:not(.vessel-active) #overlay:not(.dialogue) #panel:has(.identity,.source-list,.settingsSources){
- background-image:var(--fiber),linear-gradient(135deg,#292421,#151a1f 85%);
- background-blend-mode:soft-light,normal;
- border-color:#c59f6866;box-shadow:0 24px 80px #0008,inset 0 0 42px #080b1440
-}
-#overlay.controls-mode{background:#040a12b8;backdrop-filter:blur(6px)}
+/* 操作說明 */
 body #overlay.controls-mode #panel{max-height:92dvh;overflow:auto;width:min(510px,92vw);
  padding:clamp(19px,4vmin,38px);scrollbar-width:thin;scrollbar-color:#907954 #202226;
  border-top:2px solid #c99d5a;border-radius:3px}
@@ -210,3 +205,5 @@ body #overlay.controls-mode #panel{max-height:92dvh;overflow:auto;width:min(510p
  #title .home-lockup:has(#replays:not([hidden])) .home-links{gap:0}
 }
 #title .home-links #resume:hover{color:#ffeaaf;border-color:#f1b971}
+
+}

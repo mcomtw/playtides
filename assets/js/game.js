@@ -355,7 +355,10 @@ function modalOpen(kind,keepPointerLock=false){
   modal=kind;resetInput();
   if(!keepPointerLock)unlockPointer();
   $('overlay').hidden=false;$('overlay').className=kind==='dialogue'?'dialogue':(kind==='controls'?'controls-mode':'');
-  $('panel').replaceChildren();$('panel').scrollTop=0;
+  const sheet=$('panel');
+  sheet.dataset.kind=kind;
+  sheet.setAttribute('aria-label',({dialogue:'劇情對話',controls:'操作說明',vessel:'王船展間',shutter:'拍照',handling:'物件互動'})[kind]||'遊戲選單');
+  sheet.replaceChildren();sheet.scrollTop=0;
   $('panel').focus({preventScroll:true});updateVisibility();
   return $('panel');
 }
@@ -382,7 +385,9 @@ function closeOverlay(relock=false){
 }
 function header(p,tag,title,close=true){
   const h=el('div',undefined,'header');const c=el('div');
-  c.append(el('span',tag,'kicker'),el('h2',title));h.append(c);
+  p.setAttribute('aria-label',title);
+  if(tag)c.append(el('span',tag,'kicker'));
+  c.append(el('h2',title));h.append(c);
   if(close){const b=btn('關閉',modalClose,'small quiet');b.setAttribute('aria-label','關閉視窗');h.append(b);}
   p.append(h);
 }
@@ -594,7 +599,7 @@ function openArchiveLightbox(id){
   const top=el('div',undefined,'lbTop');
   const tg=el('div',undefined,'lbTitleGroup');
   tg.append(el('span','歷史實景影像補充'),el('h3',data.title));
-  const closeBtn=btn('關閉 [V / Esc]',closeArchiveLightbox,'small quiet');
+  const closeBtn=btn(isTouch?'關閉':'關閉 [V / Esc]',closeArchiveLightbox,'small quiet');
   top.append(tg,closeBtn);
   const stage=el('div',undefined,'lbStage');
   const img=el('img');img.src=localAsset(data.src);img.alt=data.title;img.draggable=false;
@@ -700,8 +705,10 @@ function renderDialogue(){
   const label=el('div',undefined,'dialog-label');
   label.append(el('b',line ? (line.memory?'阿公留下的話':actors[line.speaker]||line.speaker) : actors.player),el('span',`${current?.year || 2018}  ·  ${current?.title || '前往東港'}`));
   p.append(label);
-  p.append(el('hr',undefined,'divider'));
-  if(line?.device&&line.device!=='tv')deviceLine(p,d,line);else p.append(el('p',line?displayLine(line.text):d.choice.question,line?.speaker==='action'?'dialog-text stage-direction':line?.speaker==='thought'?'dialog-text inner-voice':line?.speaker==='phone'?'dialog-text bubble':'dialog-text'));
+  // Keep the progression controls in reach when a photograph or a phone needs more room.
+  const body=el('div',undefined,'dialog-body');
+  p.append(body);
+  if(line?.device&&line.device!=='tv')deviceLine(body,d,line);else body.append(el('p',line?displayLine(line.text):d.choice.question,line?.speaker==='action'?'dialog-text stage-direction':line?.speaker==='thought'?'dialog-text inner-voice':'dialog-text'));
   currentArchiveId=null;
   const lineArchId=line?.archiveId&&ARCHIVE_PHOTOS[line.archiveId]?line.archiveId:null;
   const archKey=lineArchId||(line&&d.archiveId&&ARCHIVE_PHOTOS[d.archiveId]?d.archiveId:null);
@@ -715,32 +722,43 @@ function renderDialogue(){
     const th=el('img');th.src=localAsset(arch.src);th.alt=arch.title;
     tw.append(th,el('span',arch.credit,'archiveThumbCredit'));
     tw.onclick=()=>openArchiveLightbox(archKey);
+    tw.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)tw.click()}};
     const ab=el('div',undefined,'archiveBody');
     ab.append(el('span','實景影像補充','archiveTag'),el('h4',arch.title),el('p',arch.caption));
     const af=el('div',undefined,'archiveFoot');
     const openB=btn(isTouch?'放大檢視實景':'[V] 放大檢視與縮放',()=>openArchiveLightbox(archKey),'archiveOpenBtn');
     af.append(openB);ab.append(af);
-    card.append(tw,ab);p.append(card);
+    card.append(tw,ab);body.append(card);
   }
   const row=el('div',undefined,'row');row.id='dialog-actions';
   if(line){
-    const next=btn(d.index===d.lines.length-1 ? d.choice?'繼續選擇':'繼續' : '繼續 ↵',dialogNext,'primary');
+    const next=btn(d.index===d.lines.length-1&&d.choice?'繼續選擇':'繼續',dialogNext,'primary');
+    const count=el('span',`${d.index+1} / ${d.lines.length}`,'smallnote');
+    count.setAttribute('aria-label',`第 ${d.index+1} 句，共 ${d.lines.length} 句`);
+    row.append(count);
+    if(!isTouch)row.append(el('small',currentArchiveId?'空白鍵繼續　·　V 看實景照':'空白鍵或左鍵繼續','advanceKey'));
     row.append(next);
-    row.append(el('span',`${d.index+1} / ${d.lines.length}`,'smallnote'),el('small',currentArchiveId&&!isTouch?'[Space / 左鍵] 繼續　[V] 看實景照':'[Space / 左鍵] 繼續','advanceKey'));
     stopVoice();
   }else{
     stopVoice();
     row.classList.add('choiceRows');
     d.choice.options.forEach((answer,i)=>{
       const b=document.createElement('button');b.type='button';b.className='dialog-choice';
-      const num=el('span',String(i+1),'choice-num');
+      const num=el('span',String(i+1),'choice-num');num.setAttribute('aria-hidden','true');
       const txt=el('span',answer);
       b.append(num,txt);
       b.addEventListener('click',()=>{if(autoRelock&&!isTouch)lockPointer(true,true);finishDialogue(answer);});
       row.append(b);
     });
   }
-  p.append(row);
+  if(line)p.append(row);else body.append(row);
+  // Release the camera when a line offers another action or needs scrolling.
+  if(!isTouch&&line&&(currentArchiveId||body.scrollHeight>body.clientHeight+1))unlockPointer();
+  if(line?.device==='phone')requestAnimationFrame(()=>{
+    const thread=body.querySelector('.chatThread');
+    if(thread)thread.scrollTop=thread.scrollHeight;
+    body.scrollTop=body.scrollHeight;
+  });
 }
 
 function appendMixer(p,key,label){
@@ -773,24 +791,32 @@ function appendMixer(p,key,label){
   display();head.append(title,switchLabel);track.append(range,value);row.append(head,track);p.append(row);
 }
 function Settings(){
-  const p=modalOpen('settings');$('overlay').classList.add('preferences');header(p,'旅程','設定');
-  for(const [key,label] of [['music','背景音樂'],['effects','音效'],['ambience','環境音效']])appendMixer(p,key,label);
+  const p=modalOpen('settings');$('overlay').classList.add('preferences');header(p,'','設定');
+  const icon=document.querySelector('#title-settings svg').cloneNode(true);
+  p.querySelector('h2').prepend(icon);
+  const section=title=>{
+    const group=el('section',undefined,'pref-section');
+    group.append(el('h3',title));p.append(group);return group;
+  };
+  const sound=section('聲音');
+  for(const [key,label] of [['music','背景音樂'],['effects','音效'],['ambience','環境音效']])appendMixer(sound,key,label);
+  const display=section('畫面與操作');
   const quality=el('label','畫面品質','setting'),select=el('select');
   for(const [value,label] of [['lite','流暢'],['normal','標準'],['high','高畫質']]){
     const option=el('option',label);option.value=value;select.append(option)
   }
   select.value=settings.low?'lite':settings.exhibit?'high':'normal';
   select.onchange=()=>{settings.low=select.value==='lite';settings.exhibit=select.value==='high';applySettings()};
-  quality.append(select);p.append(quality);
-  p.append(el('p','高畫質可看清舷畫、反光與陰影。轉動視角時若有停頓，可改選標準或流暢。','smallnote'));
+  quality.append(select);display.append(quality);
+  display.append(el('p','高畫質可看清舷畫、反光與陰影。轉動視角時若有停頓，可改選標準或流暢。','smallnote'));
   for(const [key,label] of [['reduced','減少動畫'],['touch','顯示觸控搖桿']]){
     const holder=el('label',label,'setting');const check=el('input');check.type='checkbox';check.checked=settings[key];
     check.addEventListener('change',()=>{settings[key]=check.checked;applySettings();});
-    holder.append(check);p.append(holder);
+    holder.append(check);display.append(holder);
   }
-  screenSettings(p);
+  screenSettings(display);
   const sRow=el('div',undefined,'row settingsSources');sRow.append(btn('操作說明',()=>openControlsGuide({returnTo:'settings'})),btn('創作來源與參考資料',sources,'quiet'));p.append(sRow);
-  p.append(el('p','桌機可拖曳或使用方向鍵看向，雙擊場景可啟用滑鼠鎖定。', 'smallnote'));
+  p.append(el('p','拖曳滑鼠或用方向鍵轉動視角，點一下場景可鎖定滑鼠。','smallnote pointer-hint'));
 }
 
 function sources(){
@@ -866,6 +892,18 @@ function journal(tab='photo'){
 
 const svgNS='http://www.w3.org/2000/svg';
 function sElem(name,attrs={},text){const a=document.createElementNS(svgNS,name);for(const [k,v]of Object.entries(attrs))a.setAttribute(k,v);if(text)a.textContent=text;return a;}
+// Match the SVG map, HUD canvas, and passing dialogue to the same paper stock.
+const portInk=(()=>{
+  const theme=getComputedStyle(document.documentElement);
+  const read=(token,fallback)=>theme.getPropertyValue('--'+token).trim()||fallback;
+  return {
+    navy:read('paper-ink','#101c2e'),gold:read('paper-gold','#f1c887'),cream:read('paper-text','#fcf2dc'),
+    field:read('well','#0b1524'),serif:read('serif','serif')
+  };
+})();
+function mapGround(zone){
+  return zone==='house'?'#253044':zone==='sea'?'#173147':'#1d2b40';
+}
 function sceneMap(){
   const p=modalOpen('map');header(p,'步行示意',current?.title||'行程');
   if(!current||!sceneView){p.append(el('p','到達東港後就能查看步行地圖。'));return;}
@@ -875,11 +913,11 @@ function sceneMap(){
   const svg=sElem('svg',{viewBox:'0 0 160 124',class:'map-mini',role:'img','aria-label':'目前場景的步行示意圖'});
   for(let gx=16;gx<160;gx+=16)svg.append(sElem('line',{x1:gx,y1:0,x2:gx,y2:124,stroke:'rgba(211,172,120,0.08)','stroke-width':.25}));
   for(let gy=16;gy<124;gy+=16)svg.append(sElem('line',{x1:0,y1:gy,x2:160,y2:gy,stroke:'rgba(211,172,120,0.08)','stroke-width':.25}));
-  const zoneFill=current.zone==='house'?'#2c231c':current.zone==='sea'?'#29241e':'#25201b';
+  const zoneFill=mapGround(current.zone);
   svg.append(sElem('rect',{x:plotX(a),y:plotY(d),width:(b-a)*scale,height:(d-c)*scale,rx:2,fill:zoneFill,stroke:'#c7a26d','stroke-width':.45}));
   for(const [l,r,n,f]of sceneView.blocks){
     if(r-l<1||f-n<1)continue;
-    svg.append(sElem('rect',{x:plotX(l),y:plotY(f),width:(r-l)*scale,height:(f-n)*scale,fill:'#120f0de0',stroke:'#9a7d5888','stroke-width':.35}));
+    svg.append(sElem('rect',{x:plotX(l),y:plotY(f),width:(r-l)*scale,height:(f-n)*scale,fill:portInk.field,stroke:'#9a7d5888','stroke-width':.35}));
   }
   const set=targets();
   set.forEach((t,i)=>{
@@ -901,7 +939,7 @@ function sceneMap(){
 
 function pause(){
   const p=modalOpen('pause');header(p,current?.year ? `${current.year} ${years[current.year]}`:'旅程','暫停');
-  p.append(el('p','WASD移動，滑鼠拖曳或方向鍵看向。走到標記附近後按 E 或點選標記。','smallnote'));
+  p.append(el('p',isTouch?'用左側搖桿移動，滑動畫面轉動視角。靠近標記後，點「互動」。':'WASD 移動，滑鼠拖曳或方向鍵轉動視角。走到標記附近後按 E 或點選標記。','smallnote'));
   const row=el('div',undefined,'row');
   row.append(btn('繼續旅程',modalClose,'primary'),btn('操作說明',()=>openControlsGuide({returnTo:'pause'})),btn('設定',Settings),btn('回到首頁',()=>sceneChange(()=>toTitle(true))));
   p.append(row);
@@ -1464,7 +1502,7 @@ function chat(words,out=false){
     card?.remove();
     card=el('aside',undefined,'phonepop');card.setAttribute('role','status');
     card.append(el('small','家庭訊息　／　姑姑'));
-    document.body.append(card);
+    $('cinema').append(card);
   }
   card.append(el('div',words,'bubble'+(out?' sent':'')));
   if(out){
@@ -1999,12 +2037,12 @@ function playStationBroadcast(fallbackWords){
 function showtrainRide(){
   mode='rail';
   setView({zone:'rail',style:'train',year:2018,spawn:[.90,1.68,.85,-.06,1.48]});
-  const r=cinema('glass');const body=el('div',undefined,'cinema-bottom');
+  const r=cinema('glass rail-stop');const body=el('div',undefined,'cinema-bottom');
   const words='下一站，林邊火車站。下車旅客請提前準備。';
   const tp=el('p','聽到廣播，我將放在腳邊的背包抱在懷裡。\n窗外的風景緩緩掠過，離東港又近了一點。');tp.style.whiteSpace='pre-line';body.append(el('span','南下自強號　／　到站廣播','kicker'),el('h2',words),tp);
   const row=el('div',undefined,'row');
-  const ack=btn('傳訊息：即將到站',()=>{ack.disabled=true;ack.textContent='已回覆姑姑';chat('我快到了，看到站牌再跟妳說。',true);bag.disabled=false;},'primary');
-  const bag=btn('拿起背包',()=>{bag.disabled=true;r.hidden=true;runAction('bag',()=>{endShot();r.hidden=false;bag.textContent='已背好背包';drop.disabled=false;drop.focus();});});bag.disabled=true;
+  const ack=btn('傳訊息：即將到站',()=>{ack.disabled=true;ack.textContent='已回覆姑姑';chat('我快到了，看到站牌再跟妳說。',true);ack.classList.remove('primary');bag.classList.add('primary');bag.disabled=false;},'primary');
+  const bag=btn('拿起背包',()=>{bag.disabled=true;r.hidden=true;runAction('bag',()=>{endShot();r.hidden=false;bag.textContent='已背好背包';bag.classList.remove('primary');drop.classList.add('primary');drop.disabled=false;drop.focus();});});bag.disabled=true;
   const drop=btn('準備下車',station);drop.disabled=true;
   row.append(ack,bag,drop);
   body.append(row);r.append(body);
@@ -2313,7 +2351,7 @@ function beginRitual(target){if(current?.id==='sea24'&&sceneView?.people){sceneV
 }
 function showRitualControls(){
   const root=cinema('glass');const b=el('div',undefined,'cinema-bottom');
-  b.style.paddingBottom='2rem';
+  b.classList.add('shore-caption');
   b.append(el('span',`${current.year} · ${current.date} · 鎮海公園海邊`,'kicker'));
   const caption=el('p','（王船定位。職司人員準備立桅、掛帆。）');caption.id='ritual-line';b.append(caption);
   const row=el('div',undefined,'row');
@@ -3075,7 +3113,7 @@ addEventListener('keydown',event=>{
   }
   const advanceKey=event.code==='Space'||event.key===' '||key==='enter';
   if(archiveLightboxOpen){
-    if(advanceKey){event.preventDefault();event.stopPropagation();return;}
+    if(advanceKey){if(event.target.closest?.('#archive-lightbox button'))return;event.preventDefault();event.stopPropagation();return;}
     if(key==='v'||key==='escape'){event.preventDefault();if(!event.repeat)closeArchiveLightbox();return;}
     if(key==='+'||key==='='||key==='w'||key==='arrowup'){event.preventDefault();zoomArchive(0.25);return;}
     if(key==='-'||key==='_'||key==='s'||key==='arrowdown'){event.preventDefault();zoomArchive(-0.25);return;}
@@ -3098,6 +3136,7 @@ addEventListener('keydown',event=>{
       }
     }
     if(advanceKey){
+      if(event.target.closest?.('.archiveOpenBtn'))return;
       if(event.repeat){event.preventDefault();return;}
       if(conversation?.index>=conversation?.lines.length||event.target.closest?.('.choiceRows button'))return;
       event.preventDefault();dialogNext();return;
@@ -3443,7 +3482,7 @@ async function bootGame(){
       ]
     },
     {date:'2026/12/15',items:['依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。','展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。','調整中文分行、畫質選項與海邊、街道的聲音。','加入王船自動巡覽、三段配樂、全螢幕與離線下載。','調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。','音樂、實景照片與南下影片分開載入。']},
-    {date:'2026/12/16',items:['遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
+    {date:'2026/12/16',items:['對話、選項、設定與王船展間沿用主畫面的深靛紙紋與金線。對話框改用不透明底色。','遊戲更名為《火照歸港》。更新主選單與操作說明，加入雙語創作聲明。','重新編寫三次返鄉與王船展間的配樂。轉場會先備妥下一首，再讓兩段音樂交接。','提早載入南下影片和語音，等影片第一幀就緒才揭開封面。','2021 年街景恢復晴天。2024 年颱風前街口有細雨、雨傘與濕地倒影。','首次載入可看到遊戲裡的角色在東港街景和海邊揮手。','三次返鄉會在開場對白期間預載當年素材，同年轉場只保留黑幕淡入淡出。','預設音量為音樂 70%、環境 30%、音效 100%。家庭相冊可雙頁翻閱。','提升衣服布紋、街屋細節與路人碰撞的方向性。','設定的預載所有內容會存到瀏覽器，仍在原網址遊玩。']}
   ];
 
   const verBtn = $('version-btn');

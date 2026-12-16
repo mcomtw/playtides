@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261216-arrival-a7d2592e1d00';
+const VERSION='20261216-arrival-f2cd82b6e90a';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",

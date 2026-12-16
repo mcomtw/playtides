@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1c140e">
-<meta name="game-version" content="2026/12/16">
+<meta name="game-version" content="2026/12/17">
 <meta name="description" content="在瀏覽器走進2018、2021與2024年的東港迎王。跟著林予安走過三次回家，從街口一路看到海邊送王。">
 <title>火照歸港｜三年一科東港送王爺的牽掛與歸途</title>
 
@@ -143,7 +143,7 @@ html,body{margin:0;background:#1c140e}
       <div id="replays" hidden></div>
     </nav>
   </div>
-  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">2026/12/16</button>
+  <button type="button" id="version-btn" aria-haspopup="dialog" aria-controls="changelog-modal" title="查看更新日誌">2026/12/17</button>
 </main>
 <div id="tags" hidden></div>
 <div id="hud" hidden><div id="esc-hint" hidden role="status" aria-live="polite"></div><div id="chapter-info"><div id="chapter-date"></div><div id="place"></div><div id="task"></div><div id="task-progress" aria-live="polite"></div><ul id="task-list"></ul></div><nav id="tools" aria-label="遊戲選單"><button id="hud-book" title="J">相冊</button><button id="hud-map" title="M">地圖</button><button id="hud-pause" title="Esc">暫停</button></nav><aside id="wayfinding" aria-label="步行引導"><button id="minimap-button" aria-label="開啟步行地圖" title="點選查看地圖"><canvas id="minimap" width="240" height="220" aria-hidden="true"></canvas></button><div id="nav-goal"></div><div id="nav-distance"></div></aside><div id="crosshair" aria-hidden="true"></div><div id="compass-tip" hidden></div><button id="interaction" hidden></button><span id="retarget" hidden></span><div id="controls-hint"><kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　點擊畫面隱藏游標　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 暫停</div><div id="state-chip"></div></div>
@@ -152,7 +152,7 @@ html,body{margin:0;background:#1c140e}
   <div class="tour-box tour-tr"><b>右上角｜任務指引</b><p>看看下一步要做什麼。</p></div>
   <div class="tour-box tour-bl"><b>左下角｜小地圖</b><p>沿著金色路線前往下一站。</p></div>
   <div class="tour-box tour-br"><b>右下角｜操作提示</b><p>WASD 移動、按住 Shift 跑步、E 與物件人物互動、P 拍照。</p></div>
-  <div class="tour-center"><h3>介面導覽</h3><span>按任意鍵或輕點畫面繼續</span></div>
+  <div class="tour-center"><h3>介面導覽</h3><span>按鍵盤或滑鼠任意鍵繼續</span></div>
 </div>
 <div id="touch-controls" hidden><div id="stick" aria-label="移動搖桿"><i></i></div><div class="touch-actions"><button id="touch-photo">拍照</button><button id="touch-use">互動</button></div></div>
 <section id="cinema" hidden></section><div id="date-card" hidden><span></span><b></b><small class="date-sub"></small></div>
@@ -163,7 +163,7 @@ html,body{margin:0;background:#1c140e}
     <header class="dg-modal-head">
       <div class="dg-modal-title-wrap">
         <h2 id="changelog-title">更新日誌</h2>
-        <span class="dg-ver-pill">2026/12/16</span>
+        <span class="dg-ver-pill">2026/12/17</span>
       </div>
       <div class="dg-head-actions">
         <button type="button" id="changelog-sort-btn" class="dg-sort-btn" title="切換日期排序">由新到舊</button>
@@ -171,63 +171,6 @@ html,body{margin:0;background:#1c140e}
       </div>
     </header>
     <div id="changelog-body" class="dg-modal-body"></div>
-    <footer class="dg-modal-foot">
-      <span class="dg-foot-note">遊玩時遇到異常或建議，歡迎回報給製作團隊</span>
-      <button type="button" id="open-feedback-btn" class="dg-feedback-trigger">問題反饋</button>
-    </footer>
-  </section>
-</div>
-<div id="feedback-modal" class="dg-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="feedback-title">
-  <section class="dg-modal">
-    <header class="dg-modal-head">
-      <div class="dg-modal-title-wrap">
-        <h2 id="feedback-title">問題反饋</h2>
-        <span class="dg-ver-pill">2026/12/16</span>
-      </div>
-      <div class="dg-head-actions">
-        <button type="button" id="feedback-close-btn" class="dg-close-btn" aria-label="關閉問題反饋">關閉</button>
-      </div>
-    </header>
-    <div class="dg-modal-body">
-      <form id="feedback-form" class="dg-fb-form" novalidate>
-        <div class="dg-field">
-          <label>回報類型</label>
-          <div class="dg-cats" id="feedback-cats" role="group" aria-label="回報類型">
-            <button type="button" class="dg-cat-btn active" data-cat="畫面與場景">畫面與場景</button>
-            <button type="button" class="dg-cat-btn" data-cat="劇情與對話">劇情與對話</button>
-            <button type="button" class="dg-cat-btn" data-cat="操作與卡關">操作與卡關</button>
-            <button type="button" class="dg-cat-btn" data-cat="音效與配音">音效與配音</button>
-            <button type="button" class="dg-cat-btn" data-cat="其他建議">其他建議</button>
-          </div>
-        </div>
-        <div class="dg-field">
-          <label for="feedback-text">問題說明（必填）</label>
-          <textarea id="feedback-text" class="dg-fb-textarea" placeholder="請描述遇到的情況、發生的年份或場景（例如：2021 林邊車站對話後無法移動）…" required></textarea>
-        </div>
-        <div class="dg-field">
-          <label>附加截圖（選填，支援點擊上傳、拖曳或 Ctrl+V 貼上）</label>
-          <div id="feedback-dropzone" class="dg-dropzone" tabindex="0" role="button" aria-label="選擇或拖曳截圖檔案">
-            <strong>點擊選擇截圖，或將圖片拖曳到此處</strong>
-            <small>支援 PNG / JPG / WebP，亦可在視窗內按 Ctrl+V 直接貼上截圖</small>
-            <input type="file" id="feedback-file" accept="image/*" hidden>
-          </div>
-          <div id="feedback-preview" class="dg-shot-preview" hidden>
-            <img id="feedback-preview-img" alt="已附加的截圖預覽">
-            <div class="dg-shot-meta">
-              <span id="feedback-preview-info"></span>
-              <button type="button" id="feedback-remove-shot" class="dg-shot-remove">移除截圖</button>
-            </div>
-          </div>
-        </div>
-        <div id="feedback-status" class="dg-fb-status" hidden role="status" aria-live="polite"></div>
-      </form>
-    </div>
-    <footer class="dg-modal-foot">
-      <div class="dg-fb-actions">
-        <button type="button" id="feedback-back-btn" class="dg-btn-ghost">返回更新日誌</button>
-        <button type="submit" form="feedback-form" id="feedback-submit-btn" class="dg-feedback-trigger">送出反饋</button>
-      </div>
-    </footer>
   </section>
 </div>
 <div id="finder" aria-hidden="true" hidden><b>＋</b><small>AF-S　　1/125　　F 2.8</small></div><div id="toast" role="status" hidden></div><div id="flash"></div>

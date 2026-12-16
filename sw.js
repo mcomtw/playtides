@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261217-cinema-ui-brown-10';
+const VERSION='20261217-cinema-ui-brown-12';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "index.html",
@@ -30,6 +30,7 @@ const FILES=[
   "assets/art/mark-1.png",
   "assets/art/memory.webp",
   "assets/art/ntnu.png",
+  "assets/art/sticker-gotit.png",
   "assets/audio/album.mp3",
   "assets/audio/bowl.mp3",
   "assets/audio/empty.mp3",

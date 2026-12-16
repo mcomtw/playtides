@@ -1,4 +1,6 @@
 "use strict";
+const routeYear=Number(new URLSearchParams(location.search).get('year'));
+const testYear=[2018,2021,2024].includes(routeYear)?routeYear:0;
 const STORAGE='donggang-yingan-v1';
 const PREFS='donggang-yingan-preferences-v1';
 const STARTS=Object.fromEntries(Object.keys(years).map(year=>[year,story.findIndex(scene=>scene.year===Number(year))]));
@@ -27,7 +29,8 @@ function readSave(){
   }catch{}
   return null;
 }
-let game = recoverFragments(readSave() || emptyGame());
+let game = recoverFragments(testYear?emptyGame():(readSave() || emptyGame()));
+if(testYear)game.profile={name:'林予安'};
 if(game.notes.keepsake?.includes('藍線'))game.notes.keepsake='那張折了角的林邊車票';
 let mode='title';
 let modal=null;
@@ -71,6 +74,7 @@ function showFragmentBanner(title,count){
   fragBannerTimer=setTimeout(()=>{box.classList.remove('show');setTimeout(()=>box.remove(),380);},4200);
 }
 function save(){
+  if(testYear)return true;
   try{localStorage.setItem(STORAGE,JSON.stringify(game));return true;}
   catch{if(!muteSnapshot){muteSnapshot=true;showToast('此瀏覽器限制本機儲存，本次旅程仍可繼續。');}return false;}
 }
@@ -1711,15 +1715,36 @@ async function fillYear(year,dock){
  }
  return tasks.every(t=>!t.failed)
 }
+// A chapter can attach to an in-flight boot request without resending any files.
 function loadYear(year,visible=false){
  if(![2018,2021,2024].includes(year))return Promise.resolve();
- const dock=visible?window.GameLoading?.begin():null;
- if(!yearsReady.has(year)){
-   const ready=fillYear(year,dock).catch(e=>{console.warn('年份媒體預載',e);return false});
-   yearsReady.set(year,ready);
-   ready.then(ok=>{if(!ok)yearsReady.delete(year)})
+ let batch=yearsReady.get(year);
+ if(!batch){
+   batch={progress:3,watchers:new Set(),update(n){
+     this.progress=n;for(const watcher of this.watchers)watcher.update(n)
+   }};
+   yearsReady.set(year,batch);
+   batch.ready=fillYear(year,batch).catch(e=>{console.warn('年份媒體預載',e);return false});
+   batch.ready.then(ok=>{if(!ok)yearsReady.delete(year)})
  }
- return yearsReady.get(year).finally(()=>dock?.done())
+ const dock=visible?window.GameLoading?.begin():null;
+ if(!dock)return batch.ready;
+ batch.watchers.add(dock);dock.update(batch.progress);
+ return batch.ready.finally(()=>{batch.watchers.delete(dock);dock.done()})
+}
+function preloadOpening(){
+ const year=testYear||2018;
+ const pending=loadYear(year);
+ if(!testYear&&!navigator.connection?.saveData){
+   // Warm the larger later cues after the opening media, without blocking the menu.
+   pending.then(async ok=>{
+     if(!ok)return;
+     for(const key of ['still','mist','album','bowl','gale','march','empty']){
+       if(mode==='play'&&current?.year!==2018)break;
+       try{await bytesFor(key)}catch{break}
+     }
+   })
+ }
 }
 function sceneChange(swap){
  if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap);return}
@@ -3347,8 +3372,12 @@ function setBootProgress(pct,label){window.GameLoading?.phase(pct,label)}
 function nextFrame(){return new Promise(r=>requestAnimationFrame(()=>r()));}
 async function bootGame(){
   clientHint();
-  const directYear=Number(new URL(location.href).searchParams.get('tour'));
-  prepareCue([2018,2021,2024].includes(directYear)?'tide'+directYear:'launch',true);
+  const directYear=testYear?0:Number(new URL(location.href).searchParams.get('tour'));
+  if(![2018,2021,2024].includes(directYear)){
+    await Promise.race([window.GameLoading?.first,new Promise(ok=>setTimeout(ok,2000))]);
+    preloadOpening()
+  }
+  prepareCue([2018,2021,2024].includes(directYear)?'tide'+directYear:({2021:'still',2024:'gale'})[testYear]||'launch',true);
   setBootProgress(45,'準備環境與儲存設定…');
   if(document.readyState==='loading'){
     await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
@@ -3361,7 +3390,9 @@ async function bootGame(){
   setBootProgress(62,'建構東港王船與首頁場景…');
   await nextFrame();
   await nextFrame();
-  toTitle();
+  if(testYear&&renderer){
+    $('title').hidden=true;cardYear=testYear;mode='chapter'
+  }else toTitle();
   await nextFrame();
   soundInit();
   setBootProgress(81,'載入字體與視覺素材…');
@@ -3370,7 +3401,7 @@ async function bootGame(){
   const imgWaits=titleImgs.map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve());
   const fontWait=document.fonts?.ready?Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,500))]):Promise.resolve();
   await Promise.all([fontWait,...imgWaits]);
-  const showYear=Number(new URL(location.href).searchParams.get('tour'));
+  const showYear=directYear;
   if([2018,2021,2024].includes(showYear)&&renderer){
     setBootProgress(88,'準備王船展間…');
     await nextFrame();
@@ -3384,13 +3415,21 @@ async function bootGame(){
     }
   }
   setBootProgress(92,'繪製首幀畫面…');
-  drawScene();
+  if(!testYear||!renderer)drawScene();
   await nextFrame();
   await window.GameLoading?.finish();
   requestAnimationFrame(loop);
   await new Promise(r=>setTimeout(r,220));
   const loader=$('boot-loader');
   if(loader){loader.classList.add('ready');setTimeout(()=>loader.remove(),500);}
+  if(testYear&&renderer){
+    // No title, profile form or tutorial. Start with the selected year's actual prologue.
+    const index=STARTS[testYear];
+    game.index=index;
+    chapterFilm(testYear,testYear===2018?openingMessage:()=>{
+      game.viewed.push(story[index].id+':card');openScene(index,true)
+    })
+  }
 }
 
 /* === 版本號、更新日誌與問題反饋模組 === */

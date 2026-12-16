@@ -14,6 +14,7 @@ window.GameLoading=(()=>{
  const facts=['東港迎王三年一科，三年後又是新造的王船。','遷船時，王船沿著街道前進，也叫「陸上行舟」。','船頭的彩繪叫前鏡，船尾的彩繪叫後鏡。','王船到海邊定位後，才會立起桅杆、掛上船帆。','送王是東港迎王平安祭典的尾聲。'];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let who=Math.floor(Math.random()*people.length),fact=Math.floor(Math.random()*facts.length),rotator=0,closed=false;
+ let shownAt=0;
  async function portrait(){
    const [actor,location,name,role,quote]=people[who];
    const panel=document.createElement('div');panel.className='portrait-slide';
@@ -37,7 +38,11 @@ window.GameLoading=(()=>{
     const still=document.createElement('canvas');still.width=person.naturalWidth;still.height=person.naturalHeight;
     still.getContext('2d').drawImage(person,0,0);person.src=still.toDataURL()
    }
-   if(!old){scene.append(panel);panel.classList.add("visible")}
+   if(!old){
+     scene.append(panel);panel.classList.add("visible");
+     await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
+     shownAt=performance.now()
+   }
    if(old){
      scene.append(panel);void panel.offsetWidth;panel.classList.add('visible');old.classList.remove('visible');
      setTimeout(()=>old.remove(),700)
@@ -56,8 +61,11 @@ window.GameLoading=(()=>{
  function frame(now){
    const dt=Math.min(.16,(now-last)/1000);last=now;
    if(!closed&&!ending)target=Math.max(target,42*(1-Math.exp(-(now-born)/2300)));
-   const next=progress+(target-progress)*(1-Math.exp(-dt*(ending?10:4)));
-   progress=target-next<.45?target:next;write(progress);
+   // Smooth the visible progress through the minimum reading time.
+   const ceiling=closed||ending?100:shownAt?Math.min(99,24+75*(now-shownAt)/5000):20;
+   const goal=Math.min(target,ceiling);
+   const next=progress+(goal-progress)*(1-Math.exp(-dt*(ending?10:4)));
+   progress=goal-next<.45?goal:next;write(progress);
    if(progress<target||!closed&&!ending)tick=requestAnimationFrame(frame);else tick=0
  }
  function phase(n,label){
@@ -87,8 +95,9 @@ window.GameLoading=(()=>{
  try{events?.observe({type:'resource',buffered:true})}catch{}
  phase(5);
  return {phase,begin,first,async finish(){
-   await Promise.race([first,new Promise(r=>setTimeout(r,1200))]);
-   const remaining=(reduced?0:1850)-(performance.now()-born);
+   await Promise.race([first,new Promise(r=>setTimeout(r,8500))]);
+   clearTimeout(rotator);
+   const remaining=5000-(performance.now()-(shownAt||born));
    if(remaining>0)await new Promise(r=>setTimeout(r,remaining));
    closed=true;clearTimeout(rotator);events?.disconnect();hide(serial)
  }};

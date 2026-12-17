@@ -1,7 +1,8 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261217-starlight-1';
+const VERSION='20261217-homecoming-2';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
+  "assets/js/house-photos.js",
   "assets/audio/starlight.srt",
   "assets/js/starlight.js",
   "assets/video/starlight.mp4",

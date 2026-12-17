@@ -81,6 +81,57 @@ function clothTexture(color,variant=0){
 let extraVariantCursor = 0;
 let crewVariantCursor = 0;
 
+// One indexed mesh shared by all masked actors. Coordinates are head-local.
+// The upper edge rises over the bridge, then dips clear of the two eyes.
+let surgicalMaskGeometry;
+function fittedMask(){
+  if(surgicalMaskGeometry)return surgicalMaskGeometry;
+  const pos=[],colors=[],indices=[],palette=new Map();
+  function point(xyz,tint){
+    if(!palette.has(tint))palette.set(tint,new THREE.Color(tint).convertSRGBToLinear().toArray());
+    colors.push(...palette.get(tint));pos.push(...xyz);return pos.length/3-1;
+  }
+  const strip=(a,b)=>{
+    for(let i=1;i<a.length;i++)indices.push(a[i-1],b[i-1],a[i],a[i],b[i-1],b[i]);
+  };
+  function fabric(u,v,fold=0){
+    const a=Math.abs(u),s=Math.sin(1.04*u)/Math.sin(1.04);
+    const top=.195+.041*Math.exp(-u*u*22)-.011*a;
+    const bottom=.038+.055*s*s;
+    const x=.222*s*(1-v*.075),y=top+(bottom-top)*v;
+    const z=.249*Math.sqrt(Math.max(.024,1-(x/.272)**2-((y-.23)/.241)**2));
+    const nose=.034*Math.exp(-u*u*14-v*v*7);
+    return [x,y,z+.006+nose+fold*(1-a**4)];
+  }
+  const rows=[[0,0,0xe5f6f5],[.059,.001,0xe0f2f1],[.068,0,0x86babd],[.105,.001,0xa1d6da]];
+  for(const v of [.25,.49,.73]){
+    rows.push([v,.007,0xb9e4e7],[v+.035,.007,0xcdf0f0],[v+.049,-.001,0x538f9c],[v+.096,0,0x85c4d0]);
+  }
+  rows.push([.91,.001,0xa3dadd],[.92,.002,0xe7f7f5],[1,0,0xc4e6e8]);
+  let prev=null;
+  for(const [v,h,tint] of rows){
+    const r=[];
+    for(let j=0;j<=32;j++){
+      const u=(j-16)/16;
+      r.push(point(fabric(u,v,h),Math.abs(u)>=.9375?0xe4f4f0:tint));
+    }
+    if(prev)strip(prev,r);prev=r;
+  }
+  for(const s of [-1,1]){
+    const path=[fabric(s,.045),[s*.25,.205,.075],[s*.266,.23,.026],[s*.275,.233,-.005],[s*.278,.181,.004],[s*.253,.14,.054],fabric(s,.96)];
+    const curve=new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(...p)));
+    const tube=new THREE.TubeGeometry(curve,18,.0044,5,false),base=pos.length/3;
+    for(let j=0;j<tube.attributes.position.count;j++)point(new THREE.Vector3().fromBufferAttribute(tube.attributes.position,j).toArray(),0xf9f7ee);
+    for(const k of tube.index.array)indices.push(base+k);
+    tube.dispose();
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();g.userData.shared=true;
+  return surgicalMaskGeometry=g;
+}
+
 function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOverride = null, pose = 'rest', headTurn = 0, expr = 'neutral', variantIdx = 0) {
   const profiles = {
     player:  { scale: 1.00, skin: '#f0c09e', nose: '#de9a76', hair: '#2a2420', shirt: '#3e5e78', inner: '#f7efe0', pants: '#38434e', shoe: '#453e38' },
@@ -561,7 +612,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
     const bl = new THREE.Mesh(sharedShape('Circle',0.038, 12), blushMat);
     bl.position.set(s * 0.130, headY - 0.048, fz - 0.022);
     bl.rotation.y = s * 0.46;
-    headGroup.add(bl);
+    if(!masked)headGroup.add(bl);
   }
 
   // Big Glossy ACNH Eyes + Happy ^ ^ Smile Arcs + Expressive Eyebrows
@@ -648,11 +699,10 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
 
   // ---- 2021 MEDICAL MASK ----
   if (masked) {
-    const maskMesh = new THREE.Mesh(
-      sharedShape('Cylinder',headR * 1.03, headR * 0.95, 0.120, 18, 1, false, -PI * 0.34, PI * 0.68),
-      mat('#bfe6de', 0.72, 0.0, { side: THREE.DoubleSide })
-    );
-    maskMesh.position.set(0, headY - 0.068, 0.015);
+    nose.visible=false;mouthGroup.visible=false;
+    const maskMesh=new THREE.Mesh(fittedMask(),new THREE.MeshStandardMaterial({
+      vertexColors:true,roughness:.94,side:THREE.DoubleSide
+    }));
     headGroup.add(maskMesh);
   }
 
@@ -1084,11 +1134,14 @@ function humanMesh(person,masked,ageBand,seated=false,shirtOverride,pose='rest',
     if(person==='grandpa')rod(g,[side*.069,faceY+.110,-.140],[side*.093,faceY+.099,-.121],.0028,'#a07c60',5);
     else if(person==='aunt'){softSolid(g,side*.138,faceY+.059,-.013,.008,.010,.008,'#ba9356',7,4);}
   }
-  softSolid(g,0,faceY+.091,-.155,.024,.030,.023,skin,12,6);
+  if(!masked)softSolid(g,0,faceY+.091,-.155,.024,.030,.023,skin,12,6);
   if(masked) {
-    const left=[-.117,faceY+.103,-.12],right=[.117,faceY+.103,-.12],lo=[0,faceY+.014,-.183],top=[0,faceY+.119,-.193];
-    face(g,left,top,lo,'#bbded8',.12);face(g,top,right,lo,'#b0cfc9',.12);
-    for(const s of [-1,1])rod(g,[s*.125,faceY+.11,-.039],[s*.113,faceY+.091,-.128],.008,'#e7efda',4);
+    const cloth=(u,v)=>[u*.125,faceY+.104+.015*(1-Math.abs(u))-v*(.109-.042*u*u),-.196+.083*u*u+.029*v*v];
+    for(let i=0;i<10;i++){
+      const u=-1+i*.2,w=u+.2;
+      for(let j=0;j<7;j++)quad(g,cloth(u,j/7),cloth(w,j/7),cloth(w,(j+1)/7),cloth(u,(j+1)/7),j===0||j===6?'#e0f4ef':j%2?'#a7dada':'#86bcbc');
+    }
+    for(const s of [-1,1])for(const v of [0,1])rod(g,cloth(s,v),[s*.157,faceY+(v?.065:.109),-.008],.004,'#faf7ef',5);
   } else if(expr==='smile'){
     rod(g,[-.032,faceY+.049,-.152],[-.013,faceY+.039,-.156],.0075,'#7c4f43',5);
     rod(g,[-.013,faceY+.039,-.156],[.013,faceY+.039,-.156],.0075,'#7c4f43',5);

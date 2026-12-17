@@ -818,7 +818,7 @@ function photoStock(year){
     hwImg.src=GRANDPA_HANDWRITING_URI;
   }
   if(document.fonts?.ready){document.fonts.ready.then(()=>{paintBack();c.revision=(c.revision||0)+1;});}
-  const src=game.memories[year]?.image;
+  const src=storyPhoto(year);
   if(src){const img=new Image();img.onload=()=>{p.drawImage(img,0,0,img.naturalWidth,img.naturalHeight,19,24,474,398);c.revision=(c.revision||0)+1;};img.src=src;}
   return c;
 }

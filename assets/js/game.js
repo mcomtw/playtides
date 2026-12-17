@@ -305,7 +305,28 @@ function speak(text,slow=false){
   return true;
 }
 
-let autoRelock=true,silentLockAttempt=false,wasPointerLocked=false,escHintVisible=false;
+let autoRelock=true,wasPointerLocked=false,escHintVisible=false;
+let lockPending=false,unlockPending=false,restoreCamera=false,freeCursor=false;
+// Dialogues with selectable options, archive viewers and menus own the mouse.
+function mouseAvailable(){
+  return !isTouch&&!document.hidden&&!archiveLightboxOpen&&!freeCursor&&
+    (!modal||['handling','shutter','photo-preview'].includes(modal)||modal==='dialogue');
+}
+function returnToGame(){
+  if(mode!=='play'||isTouch||!autoRelock)return;
+  restoreCamera=true;
+  if(!modal)freeCursor=false;
+  if(!mouseAvailable())return;
+  // Request while the last click/key is still active, even if a hand motion follows.
+  if(!modal&&!hudTourActive)world.focus({preventScroll:true});
+  lockPointer(true,true);
+}
+function lockRejected(){
+  lockPending=false;
+  if(restoreCamera&&isPlaying()&&!isTouch){
+    escHintVisible=true;syncPointerUi();
+  }
+}
 function syncPointerUi(){
   const locked=document.pointerLockElement===world;
   document.body.classList.toggle('pointer-locked',locked);
@@ -319,20 +340,29 @@ function syncPointerUi(){
   if(escHint){
     const show=!isTouch&&!locked&&escHintVisible&&isPlaying();
     escHint.hidden=!show;
-    if(show)escHint.innerHTML='已顯示游標｜若要暫停請再按一次 <kbd>Esc</kbd>';
+    if(show)escHint.innerHTML=restoreCamera&&world.requestPointerLock
+      ?'按 <kbd>WASD</kbd> 或點一下場景，繼續控制視角'
+      :'已顯示游標｜若要暫停請再按一次 <kbd>Esc</kbd>';
   }
 }
-function unlockPointer(){if(document.pointerLockElement===world)document.exitPointerLock?.();}
+function unlockPointer(){
+  restoreCamera=false;freeCursor=true;
+  if(document.pointerLockElement===world&&!unlockPending){
+    unlockPending=true;document.exitPointerLock?.();
+  }
+}
 function resetInput(){keys.clear();drag=null;ritualSkipKeyDown=false;ritualSkipTouch=false;resetStick();}
 function resetStick(){touchStick=null;stickAxis.x=0;stickAxis.y=0;$('stick').firstElementChild.style.transform='none';}
 function lockPointer(silent=false,allowTransition=false){
-  if(isTouch||(!isPlaying()&&!allowTransition)||!world.requestPointerLock)return;
-  if(document.pointerLockElement===world)return;
-  silentLockAttempt=silent;
-  try{
-    const result=world.requestPointerLock();
-    result?.catch?.(()=>{if(!silent)showToast('可拖曳畫面或用方向鍵看向。');});
-  }catch{if(!silent)showToast('可拖曳畫面或用方向鍵看向。');}
+  if(isTouch||(!isPlaying()&&!allowTransition)||!world.requestPointerLock||document.hidden)return;
+  if(!modal)freeCursor=false;
+  if(!mouseAvailable())return;
+  restoreCamera=true;
+  if(unlockPending||lockPending)return;
+  if(document.pointerLockElement===world){restoreCamera=false;return}
+  lockPending=true;
+  try{world.requestPointerLock()?.catch?.(lockRejected)}
+  catch{lockRejected()}
 }
 function isPlaying(){return mode==='play'&&!modal&&!transitioning&&!fadeBusy&&sceneView;}
 function clearSceneUi(){
@@ -345,7 +375,7 @@ function modalOpen(kind,keepPointerLock=false){
   if(!modal)lostFocus=document.activeElement;
   escHintVisible=false;
   modal=kind;resetInput();
-  if(!keepPointerLock)unlockPointer();
+  if(!keepPointerLock)unlockPointer();else freeCursor=false;
   $('overlay').hidden=false;$('overlay').className=kind==='dialogue'?'dialogue':(kind==='controls'?'controls-mode':'');
   const sheet=$('panel');
   sheet.dataset.kind=kind;
@@ -358,6 +388,7 @@ function modalClose(relock=true){
   if(['dialogue','handling','shutter'].includes(modal))return;
   if(modal==='vessel'){closeVessel();return;}
   if(modal==='print-reader'){journal();return;}
+  if(modal==='photo-preview'&&seatedAtTable)standFromTable();
   if(modal==='sources'){Settings();return;}
   if(modal==='controls'){
     if(controlsReturnTo==='settings'){controlsReturnTo=null;Settings();return;}
@@ -386,10 +417,8 @@ function closeOverlay(relock=false){
   clearArchiveCue();
   const focus=lostFocus;modal=null;lostFocus=null;$('overlay').hidden=true;$('panel').replaceChildren();
   stopVoice();updateVisibility();
-  if(relock&&autoRelock&&!isTouch&&isPlaying()){
-    lockPointer(true);
-    return;
-  }
+  if(relock&&mode==='play'&&!isTouch){returnToGame();return}
+  if(mode==='play')return;
   if(focus?.isConnected&&focus!==document.body&&!focus.hidden)focus.focus({preventScroll:true});
 }
 function header(p,tag,title,close=true){
@@ -418,7 +447,7 @@ function finishDialogue(value){
   closeOverlay(false);
   then?.(value);
   if(!modal&&seatedAtTable)standFromTable();
-  if(!modal&&autoRelock&&!isTouch&&isPlaying())lockPointer(true);
+  if(!modal||modal==='handling'||modal==='shutter')returnToGame();
 }
 function dialogNext(){
   if(!conversation)return;
@@ -754,7 +783,7 @@ function renderDialogue(){
       const num=el('span',String(i+1),'choice-num');num.setAttribute('aria-hidden','true');
       const txt=el('span',answer);
       b.append(num,txt);
-      b.addEventListener('click',()=>{if(autoRelock&&!isTouch)lockPointer(true,true);finishDialogue(answer);});
+      b.addEventListener('click',()=>finishDialogue(answer));
       row.append(b);
     });
   }
@@ -863,7 +892,7 @@ function memoryGrid(p,photos=[2018,2021,2024].map(year=>game.memories[year]||{ye
     const readable=!!photo.image&&game.memories[photo.year]===photo&&modal==='journal';
     const card=readable?btn('',()=>photoReader(photo.year),'memory recorded'):el('div',undefined,'memory');
     if(readable)card.setAttribute('aria-label','拿起'+photo.year+'年的照片');
-    if(photo.image){const img=el('img');img.src=photo.image;img.alt=photo.caption;card.append(img);}
+    if(photo.image){const img=el('img');img.src=game.memories[photo.year]===photo?storyPhoto(photo.year):photo.image;img.alt=photo.caption;card.append(img);}
     else card.append(el('div','待拍攝','blank'));
     const label=el('p');label.append(el('b',`${photo.year} · `),document.createTextNode(photo.caption));card.append(label);grid.append(card);
   }
@@ -990,8 +1019,8 @@ function cameraGroup(target){
   }
   const inside=current.year===2021,g=members.find(a=>a.person==='grandpa'),x=g.x+.31,z=g.z-.06;
   const cam=shotCamera(x+.02,inside?1.06:1.12,z-(inside?1.58:1.73),x,inside?.90:.96,z);
-  const grandpa={...g,x:g.x,z:g.z,angle:0,mesh:humanMesh('grandpa',inside,inside?1:0,inside,null,inside?'thumb':'rest')};
-  const player={person:'player',x:inside?-1.93:g.x+.63,z:inside?6.57:g.z-.08,angle:0,seated:inside,mesh:humanMesh('player',inside,inside?1:0,inside,null,'selfie')};
+  const grandpa={...g,masked:false,x:g.x,z:g.z,angle:0,mesh:humanMesh('grandpa',false,inside?1:0,inside,null,inside?'thumb':'rest',0,'smile')};
+  const player={person:'player',x:inside?-1.93:g.x+.63,z:inside?6.57:g.z-.08,angle:0,seated:inside,masked:false,mesh:humanMesh('player',false,inside?1:0,inside,null,'selfie',0,'smile')};
   return {cam,grandpa,cast:members.filter(a=>a.person!=='grandpa').concat(grandpa,player)};
 }
 function stagePhoto(target,choice){
@@ -1015,11 +1044,15 @@ function stagePhoto(target,choice){
   }
   function snap(){
     try{
-      const image=capturePhoto(shot.cam);game.memories[current.year]={image,caption:current.year===2018?'我和阿公，背後是王船':current.year===2021?'那年，我們在飯桌邊自拍':target.caption,year:current.year,group:true};
-      if(current.year===2021){const g=shot.grandpa,prevMesh=g.mesh;g.mesh=humanMesh('grandpa',false,1,true,null,'rest',0,'smile');try{game.portrait=capturePhoto(shotCamera(g.x,1.00,g.z-.95,g.x,.92,g.z));}finally{g.mesh=prevMesh;}}
+      const image=capturePhoto(shot.cam);game.memories[current.year]={image,caption:current.year===2018?'我和阿公，背後是王船':current.year===2021?'那年，我們在飯桌邊自拍':target.caption,year:current.year,group:true,photoEdition:2};
+      if(current.year===2021){
+        const g=shot.grandpa;
+        v.people=[{...g,pose:'rest',mesh:humanMesh('grandpa',false,1,true,null,'rest',0,'smile')}];
+        game.portrait=capturePhoto(shotCamera(g.x,1.00,g.z-.95,g.x,.92,g.z));
+      }
     }finally{v.people=session.people;Object.assign(camera,session.original);exposure=null;closeOverlay(false);}
     flashPhoto();finishTarget(target,choice);
-    const p=modalOpen('photo-preview');header(p,'東港留影　／　'+String(current.year),title,false);
+    const p=modalOpen('photo-preview',!isTouch);header(p,'東港留影　／　'+String(current.year),title,false);
     const frame=el('figure',undefined,'photo-print-frame');
     const im=el('img');im.src=game.memories[current.year].image;im.alt=title;im.className='photo-preview';
     const cap=el('figcaption',undefined,'photo-print-meta');
@@ -1039,7 +1072,7 @@ async function downloadCard(){
     const x=52+i*332;const photo=game.memories[year];
     ctx.fillStyle='#32454a';ctx.fillRect(x,153,312,170);
     if(photo?.image){
-      const img=new Image();img.src=photo.image;
+      const img=new Image();img.src=storyPhoto(year);
       try{await img.decode();ctx.drawImage(img,x,153,312,170);}catch{}
     }
     ctx.fillStyle='#f7d395';ctx.font='bold 26px system-ui, sans-serif';ctx.fillText(String(year),x,360);
@@ -1706,7 +1739,7 @@ function showHudTour(){
   const dismiss=(e)=>{
     if(!hudTourActive)return;
     e?.preventDefault?.();e?.stopPropagation?.();
-    hudTourActive=false;tour.hidden=true;
+    hudTourActive=false;tour.hidden=true;returnToGame();
     removeEventListener('keydown',dismiss,true);
     removeEventListener('pointerdown',dismiss,true);
     removeEventListener('mousedown',dismiss,true);
@@ -2088,8 +2121,7 @@ function showstationFlyby(){
 function showmemorial(next){
   mode='memorial';afterLoss=true;syncScore();clearSceneUi();soundscape('none');const r=cinema('film vigil');
   const altar=el('div',undefined,'altar');const portrait=el('div',undefined,'mourningPhoto');
-  if(game.portrait||game.memories[2021]?.image){const img=el('img');img.src=game.portrait||game.memories[2021].image;img.alt='家人選的遺照，阿公在熟悉的木椅上';portrait.append(img);}
-  else portrait.append(el('span','阿公'));
+  const img=el('img');img.src=portraitPhoto();img.alt='家人選的遺照，阿公在熟悉的木椅上';portrait.append(img);
   const flowers=el('div',undefined,'flowers');for(let i=0;i<24;i++){const f=el('i');f.style.cssText='left:'+(i<12?i*2.6:69+(i-12)*2.6)+'%;bottom:'+(3+Math.sin(i*1.6)*6)+'%;transform:scale('+(0.7+i%3*.17)+')';flowers.append(f);}
   altar.append(portrait,flowers);r.append(altar);const cap=el('div',undefined,'filmCaption');cap.append(el('small','2023　／　家祭・家庭記憶'),el('h2','那天，姑姑從我們的合照裡，放大了阿公的笑臉。'),el('p','「他自己挑的啦。說坐你旁邊笑得最好看。」姑姑笑了一下，指腹把相框上的指印擦掉。'));r.append(cap);
   const go=()=>{clearTimeout(cinematicFrame);next();};filmButton(r,'收起相冊',go);
@@ -2106,8 +2138,8 @@ function showalbumFilm(next){
   const types=[
     [{image:game.memories[2018]?.image,day:'01　2018　街口',words:'我伸長手，想把整艘船拍進去。洗出來才發現，阿公一直看著我。'},
       {image:game.tablePhoto,day:'02　2018　飯桌',words:'拍完了沒？湯涼了喔。那時候我哪知道，連這一句也會想念。'}],
-    [{image:game.memories[2021]?.image,day:'03　2021　家裡',words:'他把手慢慢舉起來。我按下快門，忘了告訴他，這張我最喜歡。'},
-      {image:game.portrait,day:'04　留下來的笑',words:'姑姑從合照裡，放大了阿公坐在我旁邊的樣子。'}],
+    [{image:storyPhoto(2021),day:'03　2021　家裡',words:'他把手慢慢舉起來。我按下快門，忘了告訴他，這張我最喜歡。'},
+      {image:portraitPhoto(),day:'04　留下來的笑',words:'姑姑從合照裡，放大了阿公坐在我旁邊的樣子。'}],
     [{day:'05　寫在背頁',words:'「到了，打給我。」\n字是阿公用鉛筆留的。',note:true},
       {image:game.memories[2024]?.image,day:'06　2024　王船旁',words:'表妹挪了半步，我才站得進去。這次的位置，夠我們四個人了。'}]
   ];
@@ -2248,6 +2280,11 @@ function openScene(index,announce){
   if(!renderer){showRenderError();return;}
   if(modal){conversation=null;closeOverlay();}
   closeCinema();clearSceneUi();resetInput();clearTimeout(dateTimer);
+  // An older save may have completed the mask before the selfie. Leave the mask
+  // on the table in that case, so returning players also put it on after the photo.
+  if(story[index].id==='home21'&&game.done.home21?.includes('mask')&&!game.done.home21.includes('pose')){
+    game.done.home21=game.done.home21.filter(id=>id!=='mask');
+  }
   current={...story[index],targets:story[index].targets.map(t=>({...t}))};mode='play';transitioning=true;ritualTarget=null;
   navigation=null;navigationStamp=0;
   game.index=index;game.segment='play';$('title').hidden=true;
@@ -2719,6 +2756,10 @@ function runAction(name,complete){
       runner.timer=setTimeout(()=>{
         if(gesture!==runner||sceneView!==runner.view)return;
         gesture=null;closeOverlay(false);runner.complete();
+        if(!modal&&mode==='play'){
+          if(seatedAtTable)standFromTable();
+          returnToGame();
+        }
       },120);
     });
   };
@@ -3138,7 +3179,7 @@ function photoReader(year,back=false){
   const p=modalOpen('print-reader');header(p,String(year)+'　／　回程相冊',record.caption,false);
   const frame=el('div',undefined,'album-print'+(back?' is-back':''));
   if(back){const hw=el('img');hw.src=window.GRANDPA_HANDWRITING_URI||localAsset('./assets/art/grandpa-handwriting.png');hw.alt='坐我旁邊的，是特地回來找我的';hw.className='handwriting-note';frame.append(el('small','2021 年 10 月 30 日'),hw);}
-  else{const im=el('img');im.src=record.image;im.alt=record.caption;frame.append(im,el('small',year+'　東港'));}
+  else{const im=el('img');im.src=storyPhoto(year);im.alt=record.caption;frame.append(im,el('small',year+'　東港'));}
   const row=el('div',undefined,'row');if(year===2021&&game.done.home24?.includes('backpage'))row.append(btn(back?'翻回正面':'翻到背面',()=>photoReader(year,!back),'primary'));
   row.append(btn('回相冊',()=>journal()));p.append(frame,row);
 }
@@ -3335,7 +3376,11 @@ addEventListener('keydown',event=>{
     if(key==='arrowleft'||key==='arrowright'){event.preventDefault();turn(key==='arrowleft'?-.085:.085,0);}return;
   }
   if(!isPlaying())return;
-  if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(key)){if(key!=='shift')event.preventDefault();keys.add(key);}
+  if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(key)){
+    if(key!=='shift')event.preventDefault();
+    keys.add(key);
+    if(!event.repeat&&restoreCamera&&key!=='shift')returnToGame();
+  }
   if(event.repeat)return;
   if(key==='e'){event.preventDefault();use();}
   if(key==='j')journal();
@@ -3358,22 +3403,28 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 document.addEventListener('pointerlockchange',()=>{
+  lockPending=false;
   if(document.pointerLockElement===world){
-    if(modal&&!['dialogue','photo-preview','handling','shutter'].includes(modal)){unlockPointer();return;}
-    wasPointerLocked=true;escHintVisible=false;autoRelock=true;drag=null;
+    if(!mouseAvailable()){unlockPointer();return}
+    wasPointerLocked=true;restoreCamera=false;escHintVisible=false;drag=null;
   }else{
-    if(wasPointerLocked&&isPlaying()&&!isTouch)escHintVisible=true;
-    wasPointerLocked=false;resetInput();
+    const programmed=unlockPending;
+    unlockPending=false;
+    if(!programmed&&wasPointerLocked&&isPlaying()&&!isTouch){
+      // Escape is an intentional release. Don't re-lock on subsequent movement.
+      escHintVisible=true;restoreCamera=false;
+    }
+    wasPointerLocked=false;
+    if(!programmed)resetInput();
+    if(programmed&&restoreCamera&&mouseAvailable())returnToGame();
   }
   syncPointerUi();
 });
-document.addEventListener('pointerlockerror',()=>{
-  if(!silentLockAttempt)showToast('滑鼠鎖定暫不可用，仍可拖曳看向。');
-  silentLockAttempt=false;
-});
+document.addEventListener('pointerlockerror',lockRejected);
 document.addEventListener('mousedown',event=>{
   if(event.button!==0)return;
   if(document.pointerLockElement===world){
+    if(unlockPending||archiveLightboxOpen||freeCursor)return;
     if(modal==='handling'){event.preventDefault();return;}
     if(modal==='shutter'){event.preventDefault();$('panel').querySelector('.take-button')?.click();return;}
     if(mode==='chapter'||mode==='closing'){event.preventDefault();$('cinema').querySelector('.chapterPage')?.click();return;}
@@ -3389,7 +3440,11 @@ world.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&!isTouch&&isPlaying()&&document.pointerLockElement!==world&&world.requestPointerLock){
     autoRelock=true;lockPointer(true);
   }
-  drag={id:event.pointerId,x:event.clientX,y:event.clientY};world.setPointerCapture?.(event.pointerId);
+  // A captured pointer and Pointer Lock are mutually exclusive. Mouse fallback
+  // dragging already listens on document. Only capture touch/pen streams.
+  if(document.pointerLockElement===world)return;
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+  if(event.pointerType!=='mouse')world.setPointerCapture?.(event.pointerId);
 });
 document.addEventListener('pointermove',event=>{
   if(modal)return;
@@ -3675,6 +3730,8 @@ async function bootGame(){
     {
       date: '2026/12/17',
       items: [
+        '調整 2021 年自拍與戴口罩的順序，更新口罩、家祭照片和片尾回家鏡頭。',
+        '修正對話、選項、物件動作和拍照後的滑鼠視角控制。',
         '新增片尾曲《星光守護》動畫與同步歌詞。通關後可在主選單重看謝幕 MV。',
         '修正已知問題。',
         '優化裝置體驗。'

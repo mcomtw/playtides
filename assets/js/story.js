@@ -768,7 +768,7 @@ const story = [
     "zone": "house",
     "style": "house",
     "title": "今年，阿公在家",
-    "goal": "看完新聞、戴好口罩，在飯桌旁和阿公拍張照。",
+    "goal": "看完新聞，和阿公拍張照，再戴好口罩出門。",
     "spawn": [
       -3.35,
       0.55,
@@ -781,7 +781,7 @@ const story = [
         "x": -2.65,
         "z": 6.65,
         "seated": true,
-        "masked": true,
+        "masked": false,
         "angle": 0
       },
       {
@@ -820,29 +820,6 @@ const story = [
         ]
       },
       {
-        "id": "mask",
-        "label": "把口罩戴好",
-        "x": 0.47,
-        "z": 5.04,
-        "y": 1,
-        "range": 3.35,
-        "required": true,
-        "lesson": "pandemic",
-        "lines": [
-          {
-            "speaker": "aunt",
-            "text": "別急著走！桌上 2 個口罩，1 個戴著，另 1 個帶在身上。"
-          },
-          {
-            "speaker": "action",
-            "text": "（我戴好口罩，把備用的那個放進背包。）"
-          }
-        ],
-        "needs": [
-          "tv21"
-        ]
-      },
-      {
         "id": "pose",
         "label": "坐到阿公旁邊自拍",
         "x": -2.65,
@@ -852,7 +829,7 @@ const story = [
         "person": "grandpa",
         "required": true,
         "needs": [
-          "mask"
+          "tv21"
         ],
         "photo": true,
         "shot": [
@@ -892,6 +869,29 @@ const story = [
             "speaker": "player",
             "text": "有了！阿公，比個讚。"
           }
+        ]
+      },
+      {
+        "id": "mask",
+        "label": "出門前戴好口罩",
+        "x": 0.47,
+        "z": 5.04,
+        "y": 1,
+        "range": 3.35,
+        "required": true,
+        "lesson": "pandemic",
+        "lines": [
+          {
+            "speaker": "aunt",
+            "text": "拍好囉？要出門了齁。桌上兩個口罩，一個戴著，一個帶去備用。"
+          },
+          {
+            "speaker": "action",
+            "text": "（我戴好口罩，把備用的那個放進背包。）"
+          }
+        ],
+        "needs": [
+          "pose"
         ]
       }
     ],

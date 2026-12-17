@@ -1422,44 +1422,52 @@ body:not(.touch) #hud-tour .tour-tl {
   color: rgba(236, 212, 168, 0.8);
 }
 
-/* 右側直式復古黃色歌詞（星光守護） */
+/* 右側直式復古黃色歌詞（星光守護，依螢幕比例自適應） */
+#cinema.endCredits {
+  --lyric-gap: max(clamp(12px, 4.5vw, 68px), env(safe-area-inset-right));
+  --lyric-w: clamp(1.9rem, 4.8vmin, 3rem);
+}
 .creditLyrics {
   position: absolute;
-  right: clamp(16px, 5.2vw, 72px);
-  top: 50%;
-  transform: translateY(-50%);
+  right: var(--lyric-gap);
+  top: 0;
+  bottom: 0;
+  width: var(--lyric-w);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   z-index: 4;
   pointer-events: none;
   opacity: 0;
-  will-change: opacity;
-  padding: .8rem .5rem;
+  will-change: opacity, transform;
 }
 .creditLyrics .lyricText {
   margin: 0;
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: "BiauKai", "DFKai-SB", "Kaiti TC", "LXGW WenKai TC", "Songti TC", "Noto Serif TC", serif;
-  font-size: clamp(1.12rem, 2.55vmin, 1.72rem);
+  font-size: clamp(.95rem, min(2.55vmin, 3.6dvh), 1.72rem);
   font-weight: 500;
-  line-height: 1.85;
-  letter-spacing: .26em;
+  line-height: 1.4;
+  letter-spacing: .24em;
   color: #f3cf72;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9), 0 0 20px rgba(243, 207, 114, 0.28);
   white-space: nowrap;
-  will-change: transform;
 }
 @media (max-width: 720px) {
+  #cinema.endCredits {
+    --lyric-gap: max(clamp(10px, 3vw, 22px), env(safe-area-inset-right));
+    --lyric-w: clamp(1.75rem, 6.2vw, 2.4rem);
+  }
   #cinema.endCredits .creditRoll {
-    width: calc(100% - 68px);
-    left: 16px;
+    left: max(clamp(12px, 4vw, 24px), env(safe-area-inset-left));
+    right: calc(var(--lyric-gap) + var(--lyric-w) + clamp(10px, 3vw, 20px));
+    width: auto;
     margin-left: 0;
   }
-  .creditLyrics {
-    right: 10px;
-    padding: .4rem .2rem;
-  }
   .creditLyrics .lyricText {
-    font-size: clamp(.92rem, 3.6vw, 1.15rem);
-    letter-spacing: .2em;
+    font-size: clamp(.85rem, min(3.6vw, 3.4dvh), 1.18rem);
+    letter-spacing: .18em;
+    line-height: 1.35;
   }
 }

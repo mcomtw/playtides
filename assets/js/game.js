@@ -1184,10 +1184,10 @@ const CREDIT_SECTIONS=[
   {
     title:'開發與製作團隊',en:'DEVELOPMENT & PRODUCTION',
     groups:[
-      {role:'企劃',en:'Game Design & Planning',names:['楊詠淳  |  Yung-Chun Yang','王翊安  |  Yi-An Wang','陳冠丞  |  Kuan-Cheng Chen','林昕靚  |  Hsin-Ching Lin']},
+      {role:'企劃',en:'Game Design & Planning',names:['楊詠淳  |  Yung-Chun Yang','王翊安  |  Yi-An Wang','陳冠丞  |  Kuan-Chen Chen','林昕靚  |  Hsin-Ching Lin']},
       {role:'劇本設計',en:'Narrative & Script Design',names:['王翊安  |  Yi-An Wang','楊詠淳  |  Yung-Chun Yang']},
       {role:'台詞設計',en:'Dialogue Design',names:['王翊安  |  Yi-An Wang','林昕靚  |  Hsin-Ching Lin']},
-      {role:'文史資料考證',en:'Historical & Cultural Research',names:['楊詠淳  |  Yung-Chun Yang','陳冠丞  |  Kuan-Cheng Chen']},
+      {role:'文史資料考證',en:'Historical & Cultural Research',names:['楊詠淳  |  Yung-Chun Yang','陳冠丞  |  Kuan-Chen Chen']},
       {role:'主程式設計',en:'Lead Programmer',names:['王翊安  |  Yi-An Wang']},
       {role:'測試',en:'Quality Assurance',names:['全體製作團隊  |  All Production Team Members']}
     ]
@@ -1196,10 +1196,10 @@ const CREDIT_SECTIONS=[
     title:'聲音演員',en:'VOICE CAST',
     note:'依本名姓氏筆畫排序  |  Listed in Order of Surname Stroke Count',
     cast:[
-      ['丁翠鈺  |  Tsui-Yu Ding','飾 淑琴志工  as Volunteer Shu-Chin'],
+      ['丁翠鈺  |  Tsui-Yu Ting','飾 淑琴志工  as Volunteer Shu-Chin'],
       ['王翊安  |  Yi-An Wang','飾 主角  as Protagonist'],
       ['林昕靚  |  Hsin-Ching Lin','飾 新聞主播、旁白  as News Anchor & Narrator'],
-      ['來品希  |  Pin-Hsi Lai','飾 姑姑  as Aunt'],
+      ['來品希  |  Pin-Xi Lai','飾 姑姑  as Aunt'],
       ['高子鈞  |  Tzu-Chun Kao','飾 榮和師傅  as Master Rong-He'],
       ['楊詠淳  |  Yung-Chun Yang','飾 表妹  as Cousin'],
       ['蔣旭政  |  Hsu-Cheng Chiang','飾 阿公  as Grandpa'],
@@ -1218,7 +1218,7 @@ const CREDIT_SECTIONS=[
     title:'指導與特別感謝',en:'ADVISORY & SPECIAL THANKS',
     groups:[
       {role:'特別指導',en:'Special Advisor',names:['蔣旭政  |  Hsu-Cheng Chiang']},
-      {role:'台語指導',en:'Taiwanese Hokkien Consultant',names:['丁翠鈺  |  Tsui-Yu Ding']},
+      {role:'台語指導',en:'Taiwanese Hokkien Consultant',names:['丁翠鈺  |  Tsui-Yu Ting']},
       {role:'特別感謝',en:'Special Thanks',names:[
         '國立臺灣師範大學 數位人文跨域人才智慧領航計畫',
         'National Taiwan Normal University',

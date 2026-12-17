@@ -1322,7 +1322,7 @@ function drawCredits(now){
       lyricText.textContent=activeIdx>=0?cues[activeIdx][2]:'';
     }
     lyricsWrap.style.opacity=String(lyricOp);
-    lyricText.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;
+    lyricsWrap.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;
   }
   if(t>=creditDuration){
     game.finished=true;game.segment='finished';delete game.replayYear;save();

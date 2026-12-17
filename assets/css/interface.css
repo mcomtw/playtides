@@ -1422,52 +1422,72 @@ body:not(.touch) #hud-tour .tour-tl {
   color: rgba(236, 212, 168, 0.8);
 }
 
-/* 右側直式復古黃色歌詞（星光守護，依螢幕比例自適應） */
-#cinema.endCredits {
-  --lyric-gap: max(clamp(12px, 4.5vw, 68px), env(safe-area-inset-right));
-  --lyric-w: clamp(1.9rem, 4.8vmin, 3rem);
+/* 《星光守護》 */
+#cinema.endCredits .creditStage{
+  background:radial-gradient(ellipse at 28% 72%,#39231985,transparent 68%),linear-gradient(126deg,#110f10,#211915 51%,#111823);
+  --center:67.3%;
 }
-.creditLyrics {
-  position: absolute;
-  right: var(--lyric-gap);
-  top: 0;
-  bottom: 0;
-  width: var(--lyric-w);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 4;
-  pointer-events: none;
-  opacity: 0;
-  will-change: opacity, transform;
+.creditStage::before,.creditStage::after{content:"";position:absolute;inset:0;pointer-events:none}
+.creditStage::before{background:url("../art/harbor-tide.svg") left bottom / 52% auto no-repeat;opacity:.44}
+.creditStage::after{background:linear-gradient(0deg,#0e0909cf,transparent 28%,transparent 82%,#0c080838);z-index:1}
+.memoryFilm{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent 32.4%,#0002 36%,#000c 46%,#000 52%);-webkit-mask-image:linear-gradient(90deg,transparent 32.4%,#0002 36%,#000c 46%,#000 52%)}
+.memoryFrame{position:absolute;left:var(--center);top:50%;width:clamp(69vw,125dvh,78vw);aspect-ratio:5/4;transform:translate(-50%,-50%);overflow:hidden}
+.memoryFrame>*{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:fill}
+.memoryFrame svg{fill:#453128;font:italic 600 56px "BiauKai","DFKai-SB","Kaiti TC","LXGW WenKai TC","Noto Serif TC",serif;opacity:0}
+.memoryStill{background:#1e1712}
+.creditLane{position:absolute;top:0;bottom:0;left:max(3.4%,env(safe-area-inset-left));width:32%;z-index:2;overflow:hidden;mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 13%,#000 86%,transparent)}
+#cinema.endCredits .creditRoll{margin:0;width:100%;left:0;padding:.1px 0;overflow-wrap:anywhere;text-shadow:0 1px 8px #150c08}
+.creditRoll .creditGroup h3 span{white-space:normal}
+.creditRoll .creditTitle,.creditRoll .creditFinalTitle{font-size:clamp(18px,min(2.57vw,4.65dvh),64px);color:#ffdfa0;letter-spacing:.15em}
+.creditRoll .creditSectionHead h2{font-size:clamp(16px,min(2vw,3.5dvh),41px)}
+.creditRoll .creditSectionHead{border:0;padding:0 0 .18em}
+.creditRoll .creditSectionHead::after,.creditRoll .creditTitle::after,.creditRoll .creditFinalTitle::before{
+ display:block;content:'';width:68%;height:13px;margin:.62em auto;
+ background:linear-gradient(90deg,transparent,#dcb1718c 40%,transparent 40% 60%,#dcb1718c 60%,transparent) center/100% 1px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%23ecc584' d='M10 0Q11 9 19 10Q11 11 10 20Q9 11 1 10Q9 9 10 0'/%3E%3C/svg%3E") center/14px no-repeat;
 }
-.creditLyrics .lyricText {
-  margin: 0;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-family: "BiauKai", "DFKai-SB", "Kaiti TC", "LXGW WenKai TC", "Songti TC", "Noto Serif TC", serif;
-  font-size: clamp(.95rem, min(2.55vmin, 3.6dvh), 1.72rem);
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: .24em;
-  color: #f3cf72;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9), 0 0 20px rgba(243, 207, 114, 0.28);
-  white-space: nowrap;
+.creditRoll .creditGroup h3{font-size:clamp(12px,min(1.16vw,2.02dvh),25px);color:#e4b570}
+.creditRoll .creditStack li,.creditRoll .creditCastItem strong{font-size:clamp(13px,min(1.34vw,2.41dvh),30px);letter-spacing:.045em}
+.creditRoll .creditNotices p,.creditRoll .creditCastItem span,.creditRoll .creditSectionNote{font-size:clamp(11px,min(1.12vw,1.94dvh),24px);line-height:1.58}
+.creditRoll .creditSectionHead span,.creditRoll .creditFinalTitle span,.creditRoll .creditTitle span{font-size:clamp(10px,min(.96vw,1.8dvh),22px);letter-spacing:.14em}
+.creditRoll .creditSection{margin-bottom:10dvh}
+.creditRoll:not(.creditCards) .creditSection:has(+.creditFinal){margin-bottom:48dvh}
+.creditRoll .creditFinal{margin:0;padding:0}
+.creditRoll.creditCards .creditSection,.creditCards .creditTitle{margin-bottom:0}
+.creditCards .creditGroup{margin-bottom:1dvh}
+.creditStage .creditLyrics,.creditStage .memorySong{
+ position:absolute;z-index:3;width:59%;left:var(--center);bottom:max(8.4%,env(safe-area-inset-bottom));margin:0 0 0 -29.5%;text-align:center;
+ pointer-events:none;opacity:0;color:#fff0ca;text-shadow:0 2px 6px #120b08,0 0 18px #210e09e0
 }
-@media (max-width: 720px) {
-  #cinema.endCredits {
-    --lyric-gap: max(clamp(10px, 3vw, 22px), env(safe-area-inset-right));
-    --lyric-w: clamp(1.75rem, 6.2vw, 2.4rem);
-  }
-  #cinema.endCredits .creditRoll {
-    left: max(clamp(12px, 4vw, 24px), env(safe-area-inset-left));
-    right: calc(var(--lyric-gap) + var(--lyric-w) + clamp(10px, 3vw, 20px));
-    width: auto;
-    margin-left: 0;
-  }
-  .creditLyrics .lyricText {
-    font-size: clamp(.85rem, min(3.6vw, 3.4dvh), 1.18rem);
-    letter-spacing: .18em;
-    line-height: 1.35;
-  }
+.creditLyrics .lyricText{margin:0;font:500 clamp(15px,min(2.07vw,3.76dvh),52px)/1.56 "LXGW WenKai TC","Kaiti TC","Songti TC","Noto Serif TC",serif;letter-spacing:.115em;word-spacing:.52em;white-space:nowrap}
+.memorySong small{display:block;font:400 clamp(11px,1.58vmin,19px)/1.5 var(--serif);letter-spacing:.27em;margin-bottom:.32em}
+.memorySong strong{font:500 clamp(20px,4.35vmin,56px) var(--serif);letter-spacing:.29em;padding-left:.29em}
+.creditAudio{position:absolute;z-index:7;right:2vw;top:3vh}
+#title #replays{flex-wrap:wrap}
+@media(min-aspect-ratio:19/10){
+ .memoryFrame{top:49%;width:min(70vw,144dvh);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 94%,transparent)}
+}
+@media(max-aspect-ratio:8/5){
+ .memoryFrame{mask-image:linear-gradient(transparent,#000 11%,#000 89%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 11%,#000 89%,transparent)}
+ .creditStage .creditLyrics,.creditStage .memorySong{bottom:max(8%,calc(50% - 28vw))}
+}
+@media(max-height:490px),(max-width:850px){
+ .creditRoll .creditSectionHead{margin-bottom:2vh}
+ .creditRoll .creditGroup{margin-bottom:3.4vh}
+ .creditRoll .creditNotices,.creditRoll .creditCastList{gap:.5em}
+ .creditRoll .creditGroup h3 span{display:block;font-size:.83em}
+ .creditRoll .creditSectionHead span{letter-spacing:.08em}
+ .creditRoll .creditTitle,.creditRoll .creditFinalTitle{letter-spacing:.08em}
+ .creditRoll .creditSectionNote{margin-top:.1em}
+}
+@media(max-aspect-ratio:1/1){
+ #cinema.endCredits .creditStage{--center:50%}
+ .memoryFilm{height:58%;mask-image:linear-gradient(#000 76%,transparent);-webkit-mask-image:linear-gradient(#000 76%,transparent)}
+ .memoryFrame{width:clamp(100vw,72.5dvh,115vw);top:48%}
+ .creditLane{inset:54% 7% max(1%,env(safe-area-inset-bottom));width:auto}
+ .creditStage .creditLyrics,.creditStage .memorySong{width:100%;left:0;margin:0;bottom:50%}
+ .creditLyrics .lyricText{font-size:min(4.9vw,2.9dvh);letter-spacing:.065em;word-spacing:.28em}
+ .creditStage::after{background:linear-gradient(180deg,transparent 31%,#130b0a96 51%,transparent 67%)}
+ .creditRoll .creditStack li,.creditRoll .creditCastItem strong{font-size:clamp(14px,3.6vw,23px)}
+ .creditRoll .creditSectionHead h2{font-size:clamp(17px,4.3vw,26px)}
+ .creditStage::before{background-size:100% auto}
 }

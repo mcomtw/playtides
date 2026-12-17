@@ -36,7 +36,7 @@ window.GameLoading=(()=>{
    if(!landscape.naturalWidth)landscape.hidden=true;
    if(reduced&&person.naturalWidth){
     const still=document.createElement('canvas');still.width=person.naturalWidth;still.height=person.naturalHeight;
-    still.getContext('2d').drawImage(person,0,0);person.src=still.toDataURL()
+    still.getContext('2d').drawImage(person,0,0);person.replaceWith(still)
    }
    if(!old){
      scene.append(panel);panel.classList.add("visible");

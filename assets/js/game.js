@@ -144,9 +144,7 @@ function startScoreBuffer(key,buffer,offset,when,loop){
   return {key,src,level,offset,began:when,duration:buffer.duration};
 }
 
-function cueCreditMusic(){
-  return 0;
-}
+
 
 function stopBurn(){
   if(!burnBed)return;
@@ -1084,7 +1082,7 @@ function startClosing(){
   sceneChange(()=>{
     if(modal)closeOverlay();
     closeCinema();clearSceneUi();soundscape('none');
-    mode='closing';game.segment='closing';
+    mode='closing';game.segment='closing';prepareFilm();
     let index=Number.isInteger(game.closingPage)?clamp(game.closingPage,0,closingPages.length-1):0;
     const root=cinema('chapterFilm closingFilm');
     const page=btn('',next,'chapterPage');root.append(page);
@@ -1135,6 +1133,7 @@ function parseSrt(raw){
 }
 function loadCreditsLyrics(){
   activeCreditsLyrics=CREDITS_LYRICS;
+  if(location.protocol==='file:')return;
   fetch(CREDITS_SRT,{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(txt=>{
     const parsed=parseSrt(txt);
     if(parsed.length)activeCreditsLyrics=parsed;
@@ -1209,7 +1208,7 @@ const CREDIT_SECTIONS=[
     final:true,title:'感謝您的遊玩',en:'THANK YOU FOR PLAYING'
   }
 ];
-let creditElapsed=0,creditDuration=0,creditLead=0,creditView=null,creditLast=null;
+let creditElapsed=0,creditDuration=0,creditView=null,creditLast=null;
 function creditsHeader(){
   const title=el('h2','遊戲製作團隊','creditTitle');
   title.append(el('span','Game Credits'));return title;
@@ -1253,35 +1252,41 @@ function renderCreditSection(sec){
   return wrap;
 }
 function startCredits(){sceneChange(()=>showstartCredits());}
-function showstartCredits(){
+function showstartCredits(replay=false){
   closeCinema();if(modal)closeOverlay();
-  mode='credits';game.segment='credits';save();clearSceneUi();resetInput();soundscape('none');
-  creditElapsed=0;creditLast=null;creditLead=cueCreditMusic();
+  mode='credits';if(!replay){game.segment='credits';save();}clearSceneUi();resetInput();soundscape('none');
+  creditElapsed=0;creditLast=null;
   creditDuration=CREDITS_DURATION_MS;
   loadCreditsLyrics();
   syncScore();
-  const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊');
+  const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊與片尾曲《星光守護》');
   const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
   const university=el('img');university.src=localAsset(NTNU_LOGO);university.alt='國立臺灣師範大學';university.className='schoolMark';
   const identity=el('span',undefined,'digiWindow'),dh=el('img');dh.src=localAsset(DIGI_LOGO);dh.alt='DigiHumanity 數位人文計畫';identity.append(dh);
   pair.append(university,identity);logos.append(pair);
   const stage=el('div',undefined,'creditStage'),roll=el('article',undefined,'creditRoll');
-  const lyricsWrap=el('aside',undefined,'creditLyrics');lyricsWrap.setAttribute('aria-hidden','true');
+  const lyricsWrap=el('aside',undefined,'creditLyrics');lyricsWrap.setAttribute('aria-label','歌詞');
   const lyricText=el('p','','lyricText');lyricsWrap.append(lyricText);
   const reduced=settings.reduced;
   if(!reduced)roll.append(creditsHeader(),...CREDIT_SECTIONS.map(renderCreditSection));
   else roll.classList.add('creditCards');
-  stage.append(roll,lyricsWrap);root.append(logos,stage);
-  creditView={logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
+  const lane=el('div',undefined,'creditLane');
+  const film=createCreditFilm(stage,reduced);
+  lane.append(roll);stage.append(lane,lyricsWrap);root.append(logos,stage);
+  creditView={film,lane,replay,pages:reduced?creditPages():null,logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
   drawCredits(performance.now());
 }
 function drawCredits(now){
   if(mode!=='credits'||!creditView)return;
-  if(creditLast!==null)creditElapsed+=Math.max(0,now-creditLast);
+  const musicTime=musicPlayback?.key==='credits'&&audioCtx?.state==='running'
+    ? (audioCtx.currentTime-musicPlayback.began+musicPlayback.offset)*1000 : creditView.film.localTime();
+  if(musicTime!=null)creditElapsed=Math.max(creditElapsed,musicTime);
+  else if(creditLast!==null)creditElapsed+=Math.max(0,now-creditLast);
   creditLast=now;
   const {logos,pair,stage,roll,reduced,lyricsWrap,lyricText}=creditView,t=creditElapsed;
   const clamp01=x=>Math.min(1,Math.max(0,x));
   const fade=(a,b,x)=>clamp01((x-a)/(b-a));
+  creditView.film.paint(t);
   const logoEnd=3250;
   logos.style.opacity=String(Math.min(fade(0,480,t),1-fade(2710,logoEnd,t)));
   pair.style.opacity=String(Math.min(fade(240,810,t),1-fade(2360,2830,t)));
@@ -1290,20 +1295,26 @@ function drawCredits(now){
     const thanksAt=creditDuration-5800;
     const travel=clamp01((t-logoEnd)/(thanksAt-logoEnd));
     const closing=1-fade(creditDuration-1400,creditDuration,t);
+    stage.style.opacity=String(Math.min(fade(logoEnd,logoEnd+900,t),closing));
     if(reduced){
-      const total=CREDIT_SECTIONS.length+1;
+      const total=creditView.pages.length;
       const u=travel*(total-1),i=Math.min(total-1,Math.floor(u));
       if(creditView.card!==i){
         creditView.card=i;
-        roll.replaceChildren(i===0?creditsHeader():renderCreditSection(CREDIT_SECTIONS[i-1]));
+        roll.replaceChildren(creditView.pages[i]);
+      }
+      if(creditView.lastWidth!==innerWidth||creditView.lastHeight!==innerHeight||creditView.lastPage!==i){
+        creditView.lastWidth=innerWidth;creditView.lastHeight=innerHeight;creditView.lastPage=i;
+        const scale=Math.min(1,creditView.lane.clientHeight*.91/roll.offsetHeight);
+        roll.style.transform='translateY(-50%) scale('+scale+')';
       }
       const last=i===total-1,within=last?clamp01((t-thanksAt)/600):u-i;
       roll.style.opacity=String(last?Math.min(within,closing):Math.min(fade(0,.08,within),1-fade(.92,1,within)));
     }else{
-      const height=stage.clientHeight,last=roll.lastElementChild?.offsetHeight||0;
+      const height=creditView.lane.clientHeight,last=roll.lastElementChild?.offsetHeight||0;
       const start=height*.52,end=height*.5-roll.offsetHeight+last*.5;
       roll.style.transform='translate3d(0,'+((1-travel)*start+travel*end)+'px,0)';
-      roll.style.opacity=String(Math.min(fade(logoEnd,logoEnd+420,t),closing));
+      roll.style.opacity='1';
     }
     let activeIdx=-1,lyricOp=0,lyricShift=0;
     const cues=activeCreditsLyrics;
@@ -1312,8 +1323,8 @@ function drawCredits(now){
       if(t>=s&&(k===cues.length-1?t<=e:t<e)){
         activeIdx=k;
         const fi=fade(s,s+680,t),fo=1-fade(e-680,e,t);
-        lyricOp=Math.min(fi,fo)*closing;
-        lyricShift=(1-fi)*10-(1-fo)*8;
+        lyricOp=Math.min(fi,fo);
+        lyricShift=reduced?0:(1-fi)*6-(1-fo)*4;
         break;
       }
     }
@@ -1325,8 +1336,11 @@ function drawCredits(now){
     lyricsWrap.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;
   }
   if(t>=creditDuration){
+    const replay=creditView.replay;
+    creditView.film.dispose();creditView=null;creditLast=null;
+    if(replay){sceneChange(()=>toTitle(true));return}
     game.finished=true;game.segment='finished';delete game.replayYear;save();
-    creditView=null;creditLast=null;startSpaceEasterEgg();
+    startSpaceEasterEgg();
   }
 }
 
@@ -1516,12 +1530,15 @@ function showendingRail(){
 function cinema(type=''){
   const r=$('cinema');r.removeAttribute('aria-label');r.hidden=false;r.className=type;r.replaceChildren();return r;
 }
-function closeCinema(){document.querySelector('.phonepop')?.remove();clearTimeout(chatTimer);stopBurn();stopRocketThrust();easterState=null;clearTimeout(cinematicFrame);$('cinema').hidden=true;$('cinema').replaceChildren();stopVoice();}
+function closeCinema(){if(creditView){creditView.film.dispose();creditView=null;creditLast=null}document.querySelector('.phonepop')?.remove();clearTimeout(chatTimer);stopBurn();stopRocketThrust();easterState=null;clearTimeout(cinematicFrame);$('cinema').hidden=true;$('cinema').replaceChildren();stopVoice();}
 function showTitleButtons(){
   $('resume').hidden=game.segment==='intro';
   $('resume').textContent=game.segment==='finished'?'回到結局':'繼續上次旅程';
   const replay=$('replays');replay.hidden=!game.finished;replay.replaceChildren();
   if(game.finished)for(const year of [2018,2021,2024])replay.append(btn(`重玩 ${year}`,()=>{soundInit();startChapter(year);},'small quiet'));
+  if(game.finished||new URLSearchParams(location.search).get('mv')==='1'){
+    replay.hidden=false;replay.append(btn('謝幕 MV',replayCreditFilm,'small quiet'));
+  }
 }
 function toTitle(audio=false){
   if(modal){conversation=null;closeOverlay();}
@@ -3260,6 +3277,7 @@ addEventListener('keydown',event=>{
   const key=event.key.toLowerCase();
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   if(fadeBusy){event.preventDefault();return;}
+  if(mode==='credits'&&creditView?.replay&&key==='escape'){event.preventDefault();toTitle(true);return;}
   if(modal==='handling'){event.preventDefault();return;}
   if(modal==='shutter'){
     if([' ','enter','e'].includes(key)){event.preventDefault();if(!event.repeat)$('panel').querySelector('.take-button')?.click();}
@@ -3449,14 +3467,15 @@ function loop(timestamp){
 }
 function setBootProgress(pct,label){window.GameLoading?.phase(pct,label)}
 function nextFrame(){return new Promise(r=>requestAnimationFrame(()=>r()));}
+const previewFromDisk=location.protocol==='file:'&&new URLSearchParams(location.search).get('mv')==='1';
 async function bootGame(){
   clientHint();
   const directYear=testYear?0:Number(new URL(location.href).searchParams.get('tour'));
   if(![2018,2021,2024].includes(directYear)){
     await Promise.race([window.GameLoading?.first,new Promise(ok=>setTimeout(ok,2000))]);
-    preloadOpening()
+    if(!previewFromDisk)preloadOpening()
   }
-  prepareCue([2018,2021,2024].includes(directYear)?'tide':({2021:'still',2024:'gale'})[testYear]||'launch',true);
+  if(!previewFromDisk)prepareCue([2018,2021,2024].includes(directYear)?'tide':({2021:'still',2024:'gale'})[testYear]||'launch',true);
   setBootProgress(45,'準備環境與儲存設定…');
   if(document.readyState==='loading'){
     await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
@@ -3656,6 +3675,7 @@ async function bootGame(){
     {
       date: '2026/12/17',
       items: [
+        '新增片尾曲《星光守護》動畫與同步歌詞。通關後可在主選單重看謝幕 MV。',
         '修正已知問題。',
         '優化裝置體驗。'
       ]

@@ -1,7 +1,28 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261217-cinema-ui-brown-14';
+const VERSION='20261217-starlight-1';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
+  "assets/audio/starlight.srt",
+  "assets/js/starlight.js",
+  "assets/video/starlight.mp4",
+  "assets/video/memory-0.webp",
+  "assets/video/memory-1.webp",
+  "assets/video/memory-2.webp",
+  "assets/video/memory-3.webp",
+  "assets/video/memory-4.webp",
+  "assets/video/memory-5.webp",
+  "assets/video/memory-6.webp",
+  "assets/video/memory-7.webp",
+  "assets/video/memory-8.webp",
+  "assets/video/memory-9.webp",
+  "assets/video/memory-10.webp",
+  "assets/video/memory-11.webp",
+  "assets/video/memory-12.webp",
+  "assets/video/memory-13.webp",
+  "assets/video/memory-14.webp",
+  "assets/video/memory-15.webp",
+  "assets/video/memory-16.webp",
+
   "index.html",
   "manifest.webmanifest",
   "assets/archive/craft21.jpg",

@@ -36,7 +36,7 @@ html,body{margin:0;background:#1c140e}
 .location-shot{position:absolute;inset:14% 3.7% 16%;clip-path:polygon(1.1% 3%,99.1% 0,100% 96%,0 100%);background:#261b14;overflow:hidden}
 .location-shot img{width:100%;height:100%;object-fit:cover;object-position:58% 49%;filter:contrast(1.07) saturate(.84) sepia(.12);will-change:transform;animation:panShot 10s ease-out both}
 .location-shot:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.92) 0,rgba(0,0,0,.64) 17%,transparent 54%),linear-gradient(100deg,rgba(0,0,0,.46),transparent 49%,rgba(0,0,0,.16) 85%,rgba(0,0,0,.44));box-shadow:inset 0 0 8vw #191a1745}
-.portrait-slide>img{position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);will-change:transform;animation:portraitIn .9s ease-out both}
+.portrait-slide>:is(img,canvas){position:absolute;left:26.5%;bottom:-1px;height:min(98dvh,62vw);width:auto;transform:translateX(-50%);filter:drop-shadow(1vw 1.4vw 1.15vw #0006);will-change:transform;animation:portraitIn .9s ease-out both}
 @keyframes panShot{from{transform:scale(1.07) translateX(-1.8%)}to{transform:scale(1.01)}}
 @keyframes portraitIn{from{transform:translateX(-55%)}to{transform:translateX(-50%)}}
 .wordmark{position:absolute;right:5.2%;top:6.7%;display:flex;gap:.7em;align-items:center;transform:translateY(-50%);font:700 clamp(16px,2.85vmin,36px) var(--song);letter-spacing:.115em}
@@ -59,7 +59,7 @@ html,body{margin:0;background:#1c140e}
 #loading-dock>div{display:flex;align-items:center;justify-content:space-between}
 #loading-dock b{font:500 1em system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;color:#f6cd8c}
 @media(max-aspect-ratio:11/10){
- .location-shot{inset:12% 3% 19%}.portrait-slide>img{height:min(69vh,120vw);left:41%;bottom:29%;mask-image:linear-gradient(#000 71%,transparent 100%)}
+ .location-shot{inset:12% 3% 19%}.portrait-slide>:is(img,canvas){height:min(69vh,120vw);left:41%;bottom:29%;mask-image:linear-gradient(#000 71%,transparent 100%)}
  .cast-line{left:9%;right:7%;bottom:23%;filter:drop-shadow(0 2px 5px #141819)}
  #knowledge{left:7%;right:36%;bottom:10%;font-size:clamp(12px,2vw,20px)}
  .wordmark{top:6%;right:7%}#loading-dock{bottom:6%;right:6%}
@@ -70,7 +70,7 @@ html,body{margin:0;background:#1c140e}
  #boot-loader .cast-line p{font-size:13px;margin:.2em 0}
  .cast-line strong{font-size:23px}.cast-line small{font-size:12px}
 }
-@media(prefers-reduced-motion:reduce){.portrait-slide>img,.location-shot img{animation:none}}
+@media(prefers-reduced-motion:reduce){.portrait-slide>:is(img,canvas),.location-shot img{animation:none}}
 </style>
 </head>
 <body>
@@ -118,6 +118,7 @@ html,body{margin:0;background:#1c140e}
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/story.js">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/score.js">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/drizzle.js">
+<link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/starlight.js">
 <link rel="preload" as="script" fetchpriority="low" class="engine-part" href="./assets/js/game.js">
 <button type="button" id="stand-seat" class="small quiet" hidden>從椅子起身</button><div id="scene-fade" aria-hidden="true"></div><div id="grain" aria-hidden="true"></div>
 

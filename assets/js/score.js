@@ -43,11 +43,11 @@ function planNext(key){
 }
 function trackForScene(){
  if(modal==='vessel'&&vesselRoom)return 'tide';
- if(mode==='title')return 'launch';
+ if(mode==='title')return previewFromDisk?'':'launch';
  if(mode==='chapter')return ({2018:'launch',2021:'still',2023:'empty',2024:'gale'})[cardYear]||'launch';
  if(mode==='memorial')return 'empty';
  if(mode==='ending')return 'bowl';
- if(mode==='credits')return 'credits';
+ if(mode==='credits')return location.protocol==='file:'?'':'credits';
  if(['album','epilogue','closing'].includes(mode))return 'album';
  if(mode==='play'&&current){
    if(afterLoss&&current.year===2021)return 'empty';

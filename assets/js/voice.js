@@ -142,11 +142,14 @@ const VOICE_TRACKS={
   "S156":["march24",2.803,-12.61,-0.97],
   "S157":["march24",2.895,-9.72,-0.53],
   "S158":["march24",2.964,-12.15,-1.0],
+  "S159":["march24",7.704,-16.61,-0.89],
   "S160":["sea24",1.109,-9.24,-1.57],
   "S161":["sea24",4.716,-13.02,-0.94],
   "S164":["sea24",2.513,-12.71,-0.99],
+  "S165":["sea24",3.038,-16.87,-3.73],
   "S166":["sea24",4.462,-12.3,-1.52],
   "S167":["sea24",4.015,-13.37,-0.94],
+  "S168":["sea24",2.759,-14.5,-0.27],
   "S170":["sea24",3.454,-13.08,-0.97],
   "S171":["sea24",3.277,-13.06,-0.45],
   "S172":["home24",2.622,-10.23,-1.62],
@@ -208,7 +211,7 @@ const Voice=(()=>{
       };
       const timer=setTimeout(finish,10000);
       tag.onload=tag.onerror=finish;
-      tag.src='./assets/voice/'+key+'.js';
+      tag.src='./assets/voice/'+key+'.js'+(['march24','sea24'].includes(key)?'?v=20261219-2':'');
       document.head.append(tag);
     }).finally(()=>pending.delete(key));
     pending.set(key,task);return task;

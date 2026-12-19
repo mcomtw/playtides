@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261219-voice-1';
+const VERSION='20261219-voice-2';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "assets/audio/beiguan-qianqiusui.mp3",

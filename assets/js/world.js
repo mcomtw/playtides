@@ -37,6 +37,12 @@ function rgb(hex) {
 // Real-time PCFSoftShadowMap, ACESFilmicToneMapping, Night Lantern PointLights,
 // Soft Fog, & 3D Hardware Depth-Tested King Boat Fire/Smoke (Zero Layer Glitch!)
 // ============================================================================
+function ritualHeat(seconds){
+  if(seconds<7||seconds>=25.4)return 0;
+  const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+  const pulse=settings.reduced?1:1+.055*Math.sin(seconds*5.3)+.032*Math.sin(seconds*9.7);
+  return (.12+.88*ease((seconds-7)/4.25))*(1-ease((seconds-17.65)/7.75))*pulse;
+}
 function createRenderer() {
   if (typeof THREE === 'undefined') return null;
   let webgl;
@@ -224,7 +230,195 @@ function createRenderer() {
     return { time, xOff, yOff, zOff, big: i % 6 === 5 || i >= 27 };
   });
 
+  // All ritual effects use the boat's own coordinates. No screen-space overlay.
+  function buildBurn(){
+    const root=new THREE.Group();
+    scene.add(root);
+    root.visible=false;
+    let seed=712398;
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    const bytes=new Uint8Array(128*128*4);
+    for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(rnd()*256);
+    const noise=new THREE.DataTexture(bytes,128,128,THREE.RGBAFormat);
+    noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
+    noise.minFilter=noise.magFilter=THREE.LinearFilter;
+    noise.needsUpdate=true;
+    const age={value:-7},wind={value:0},field={value:noise},reduced={value:0};
+    const uniforms={burnAge:age,flowTime:wind,fieldTex:field,calm:reduced};
+    const coords=[],uvs=[],spec=[],triangles=[];
+    function sheet(x,y,z,w,h,delay,type){
+      const n=coords.length/3;
+      for(let k=0;k<4;k++){
+        coords.push(x,y,z);uvs.push(k===0||k===3?0:1,k<2?0:1);
+        spec.push(w,h,delay,type);
+      }
+      triangles.push(n,n+1,n+2,n,n+2,n+3);
+    }
+    // From the paper offerings on the sand to the gunwales and raised deck.
+    for(let layer=0;layer<3;layer++){
+      const count=[10,15,21][layer];
+      for(let i=0;i<count;i++){
+        const x=13.45*((i+.5)/count-.5)+.19*(rnd()-.5),u=Math.abs(x/6.82);
+        const hull=2.16-.72*u*u*u,delay=.24*Math.abs(x+2.4)+.3*rnd();
+        if(layer===0)sheet(x,2.5+.88*u**3,-.82,4.5,5.4+rnd()*4.5,delay+1.36,1);
+        if(layer===1)sheet(x,2.21+1.16*u**3,.65,2.66,3.6+4.7*rnd(),delay+.84,1);
+        if(layer===2)sheet(x,.12+.58*rnd()+.29*u**3,hull+.12*rnd(),1.8+.64*rnd(),2.5+3.55*rnd(),delay,0);
+      }
+    }
+    for(const [x,h,delay] of [[-5.57,8.82,3.65],[-1.2,11.30,2.48],[4.67,9.15,4.17]]){
+      for(let i=0;i<5;i++){
+        const f=i/5;
+        sheet(x+(rnd()-.45)*.75,3.15+(h-3.45)*f+.53*rnd(),.62+.4*rnd(),2.08+1.16*rnd(),3.1+1.88*rnd(),delay+(h-3.45)*f*.66,2);
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+    geo.setAttribute('plume',new THREE.Float32BufferAttribute(spec,4));
+    // Drop the rear plume layer on low settings while keeping the hull and masts.
+    const fullIndex=new THREE.Uint16BufferAttribute(triangles,1);
+    const compactIndex=new THREE.Uint16BufferAttribute(triangles.filter((v,i)=>{
+      const k=Math.floor(i/6);
+      return k>=25||k>=10&&k%3!==0;
+    }),1);
+    geo.setIndex(fullIndex);
+    const mat=new THREE.ShaderMaterial({
+      uniforms,transparent:true,depthTest:true,depthWrite:false,toneMapped:false,
+      vertexShader:`
+        uniform float burnAge,flowTime,calm;
+        attribute vec4 plume;
+        varying vec2 st;
+        varying vec3 phase;
+        void main(){
+          st=uv;
+          float deck=step(.5,plume.w),sail=step(1.5,plume.w);
+          float time=burnAge-plume.z;
+          float ignite=smoothstep(0.,1.5,time);
+          float fall=1.-smoothstep(10.4,18.35-deck*2.-sail*2.3,burnAge);
+          float power=ignite*fall;
+          float seed=position.x*5.123+position.y*4.3;
+          float wave=sin(flowTime*3.4+seed)+.55*sin(flowTime*6.2+seed*3.);
+          float high=plume.y*(.35+.65*power)*(.98+(.11-.075*calm)*wave);
+          float height=high*uv.y;
+          vec3 p=position;
+          p.y+=height;
+          p.x+=(uv.x-.5)*plume.x+height*(.095+.048*sin(flowTime*1.6+position.x*.62));
+          phase=vec3(seed,power,plume.w);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`
+        uniform sampler2D fieldTex;
+        uniform float flowTime,calm;
+        varying vec2 st;
+        varying vec3 phase;
+        void main(){
+          if(phase.y<.005)discard;
+          float y=st.y,t=flowTime,s=phase.x;
+          float mast=step(1.5,phase.z);
+          vec2 q=vec2(st.x*3.6+s,y*4.8-t*(2.8+.34*sin(s)));
+          vec2 sw=texture2D(fieldTex,q*vec2(.54,.42)/128.).rg-.5;
+          float x=st.x*2.-1.+sw.r*(.40+.9*y)+.12*y*sin(9.*y-t*3.+s);
+          vec2 v=q+sw*1.58;
+          float a=texture2D(fieldTex,v/128.).b;
+          float b=texture2D(fieldTex,(v*2.43+vec2(.4,t*.8))/128.).a;
+          float c=texture2D(fieldTex,(v*5.7+sw*3.)/128.).g;
+          float turbulence=(a-.5)*.69+(b-.5)*.36+(c-.5)*.18;
+          float heat=1.02-y*1.12-abs(x)*(.74+.22*y)+turbulence*(.6+.75*y);
+          float base=smoothstep(-.02,.21+.26*mast,y+.13*turbulence-.06*abs(x));
+          float edge=smoothstep(0.,.20,st.x)*smoothstep(0.,.20,1.-st.x)
+                     *base*smoothstep(0.,.05,y)*smoothstep(0.,.15,1.-y);
+          heat-=mast*.34*(1.-smoothstep(.0,.47,y));
+          float alpha=smoothstep(-.16,.23,heat)*edge*phase.y;
+          vec3 col=mix(vec3(.86,.095,.008),vec3(1.,.455,.012),smoothstep(-.1,.34,heat));
+          col=mix(col,vec3(1.,.84,.21),smoothstep(.27,.68,heat));
+          col=mix(col,vec3(1.,.995,.84),smoothstep(.63,.94,heat));
+          gl_FragColor=vec4(col,alpha*(.88-.13*mast));
+        }`
+    });
+    const fire=new THREE.Mesh(geo,mat);
+    fire.frustumCulled=false;fire.renderOrder=3;root.add(fire);
+
+    // Wind carries small incandescent splinters above the moving flame front.
+    const flying=new THREE.BufferGeometry(),sparks=[];
+    for(let i=0;i<320;i++)sparks.push(rnd(),rnd(),rnd());
+    flying.setAttribute('position',new THREE.Float32BufferAttribute(sparks,3));
+    const grains=new THREE.Points(flying,new THREE.ShaderMaterial({
+      uniforms:{...uniforms,pixels:{value:1}},transparent:true,depthWrite:false,
+      blending:THREE.AdditiveBlending,toneMapped:false,
+      vertexShader:`
+        uniform float pixels,flowTime,burnAge,calm;
+        varying float light;
+        void main(){
+          float i=position.x,p=fract(position.y+flowTime*(.23+.32*position.z));
+          float x=(i-.5)*12.6;
+          float life=smoothstep(.23,2.,burnAge-abs(x+2.4)*.24)*(1.-smoothstep(11.,18.3,burnAge));
+          float height=p*(3.+11.*position.z)*(.3+.7*life);
+          vec3 pos=vec3(x+.65*sin(7.*p+21.*i+flowTime)+height*p*.32,1.05+height,2.28+sin(i*55.+p*3.));
+          vec4 eye=modelViewMatrix*vec4(pos,1.);
+          gl_Position=projectionMatrix*eye;
+          gl_PointSize=clamp(pixels*(.103+.167*position.z)/max(1.,-eye.z),1.5,9.);
+          light=life*1.42*(1.-p*p)*smoothstep(.0,.09,p)*(.68+.32*sin(100.*i+flowTime*6.));
+        }`,
+      fragmentShader:`
+        varying float light;
+        void main(){
+          vec2 p=gl_PointCoord-.5;p.x+=p.y*.26;
+          float k=1.-smoothstep(.03,.5,length(p*vec2(1.6,1.)));
+          gl_FragColor=vec4(1.,.31+.55*k,.06+.35*k,light*k);
+        }`
+    }));
+    grains.frustumCulled=false;grains.renderOrder=5;root.add(grains);
+
+    // Scorch the actual painted boat and perforate only the linen, not the spars.
+    const prepared=new WeakSet();
+    function scorch(model,cloth){
+      if(!model?.group||prepared.has(model))return;
+      prepared.add(model);
+      for(const obj of model.group.children){
+        const m=obj.material;
+        const fabric=cloth&&!!m.map;
+        m.customProgramCacheKey=()=>fabric?'linen5':cloth?'rigging5':'planks5';
+        m.onBeforeCompile=shader=>{
+          Object.assign(shader.uniforms,uniforms);
+          shader.vertexShader='varying vec3 boatP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nboatP=position;');
+          shader.fragmentShader='uniform float burnAge,flowTime; uniform sampler2D fieldTex; varying vec3 boatP;\n'+shader.fragmentShader.replace('#include <encodings_fragment>',`
+            #include <encodings_fragment>
+            if(burnAge>0.){
+              vec2 pos=vec2(boatP.x+.58*boatP.z,boatP.y-.22*boatP.z);
+              float grain=texture2D(fieldTex,pos*3.6/128.).r*.66+texture2D(fieldTex,pos*13./128.).g*.34;
+              float front=burnAge-(abs(boatP.x+2.4)*.24+boatP.y*.72+.45)+(grain-.5)*2.45;
+              float black=smoothstep(.08,2.45,front);
+              vec3 charColor=vec3(.102,.062,.048)*(.48+grain);
+              gl_FragColor.rgb=mix(gl_FragColor.rgb,charColor,black*.96);
+              float rim=1.-smoothstep(.04,.64,abs(front-1.1));
+              float coal=smoothstep(.64,.91,grain)*black*(1.-smoothstep(11.,15.,burnAge));
+              gl_FragColor.rgb+=vec3(1.,.30,.026)*(rim*.85+coal*(.79+.18*sin(boatP.x*3.+flowTime*4.)));
+              ${fabric?'if(front>1.3)discard;':''}
+            }`);
+        };
+        m.needsUpdate=true;
+      }
+    }
+    return view=>{
+      const sec=view.ritual?.elapsed??0,beach=view.name==='sea';
+      age.value=beach?sec-7:-7;
+      root.visible=beach&&sec>=7&&sec<25.4;
+      if(!beach)return;
+      if(sec<22){scorch(view.ship?.body,false);scorch(view.ship?.sails,true)}
+      if(!root.visible)return;
+      geo.setIndex(useLowQuality?compactIndex:fullIndex);
+      root.position.set(view.shipX,0,-view.shipZ);root.rotation.y=view.shipAngle||0;
+      reduced.value=settings.reduced?1:0;
+      wind.value=age.value*(settings.reduced?.32:1);
+      grains.material.uniforms.pixels.value=world.height;
+      flying.setDrawRange(0,settings.reduced?32:useLowQuality?90:320);
+    };
+  }
+  const animateBurn=buildBurn();
+  const ashTint=new THREE.Color(0xe6ded4),lowTint=new THREE.Color(0xff9750),midTint=new THREE.Color(0x967871),highTint=new THREE.Color(0x69646b);
+
   function updateThreeBoatFire(view) {
+    animateBurn(view);
     const ritual = view.ritual?.elapsed ?? 0;
     const isTitle = view.name === 'title';
     const isSeaBurn = view.name === 'sea' && ritual >= 4.45 && ritual < 25.4;
@@ -301,13 +495,36 @@ function createRenderer() {
       }
     }
 
-    const strength = isTitle
-      ? 0.58
-      : ritual < 10
-        ? clamp((ritual - 7) / 3, 0.12, 1)
-        : ritual > 19
-          ? clamp((25.4 - ritual) / 6.4, 0.02, 1)
-          : 1;
+    if(isSeaBurn){
+      // Preserve the title treatment. At the beach keep the foreground depth-tested.
+      for(const sp of flameSprites)sp.visible=false;
+      for(const sp of emberSprites)sp.visible=false;
+      const u=ritual-7,heat=ritualHeat(ritual),clock=settings.reduced?t*.45:t;
+      glowSprite.visible=true;
+      glowSprite.position.set(sx-2.4*(1-clamp(u/3,0,1)),1.3+1.75*heat,-sz+2.5);
+      glowSprite.scale.set(5+heat*14,3+heat*8,1);
+      glowSprite.material.opacity=(.14+.30*heat)*Math.min(1,(25.4-ritual)*.85);
+      const smokeRise=clamp(u/3.8,0,1);
+      const fade=clamp((25.4-ritual)/4,0,1);
+      for(let i=0;i<SMOKE_COUNT;i++){
+        const sp=smokeSprites[i];
+        sp.visible=true;
+        const p=(clock*(.135+.007*(i%4))+i*.618034)%1;
+        const lift=p*(4.5+smokeRise*10.5);
+        const base=Math.sin(i*28.11)*(4.5-p*1.9);
+        const x=base+lift*p*.43+(.35+p*.83)*Math.sin(i*3.1+clock*.91+p*5.);
+        const radius=(2.2+3.8*smokeRise)*(1+p*1.15);
+        sp.position.set(sx+x,1.22+lift,-sz-.8+Math.cos(i)*.7);
+        sp.scale.set(radius,radius*.93,1);
+        sp.material.rotation=i+Math.sin(p*3.+i)*.77;
+        sp.material.opacity=fade*Math.sin(PI*p)*(.19+.51*smokeRise)*(useLowQuality?1.3:1);
+        const grey=Math.max(1-clamp(u/2,0,1),clamp((u-11)/5,0,1));
+        sp.material.color.copy(lowTint).lerp(midTint,clamp((p-.12)/.28,0,1))
+          .lerp(highTint,clamp((p-.4)/.3,0,1)).lerp(ashTint,grey);
+      }
+      return;
+    }
+    const strength = 0.58;
 
     // Main warm aura glow centered right on the King Boat hull
     glowSprite.visible = true;
@@ -347,6 +564,7 @@ function createRenderer() {
       const szScale = 2.4 + p * 6.8;
       sp.position.set(px, 1.5 + lift, -pz);
       sp.scale.set(szScale, szScale * 0.85, 1);
+      sp.material.rotation=0;
       sp.material.opacity = smokeDensity * Math.sin(p * Math.PI) * 0.38;
       sp.material.color.setHex(p < 0.24 ? 0xb59578 : dying > 0.6 ? 0x9e9d99 : 0x6b6b6e);
     }
@@ -627,20 +845,17 @@ function createRenderer() {
     const elapsed = view.ritual?.elapsed ?? 0;
     const heat = view.name === 'title'
       ? 0.65
-      : (view.ritual && elapsed >= 7)
-        ? (elapsed >= 19 ? Math.max(0, (25.4 - elapsed) / 6.4) * 0.45 : 0.95 + 0.15 * Math.sin(visualTime * 6.5) + 0.06 * Math.cos(visualTime * 11.3))
-        : 0;
+      : view.name==='sea'?ritualHeat(elapsed):0;
 
-    if (heat > 0.01) {
-      const fx = view.shipX || 0;
-      const fz = -(view.shipZ || 0);
-      fireLight.intensity = heat * 5.2;
-      fireLight.position.set(fx, 2.9 + Math.sin(visualTime * 7.1) * 0.25, fz);
-      fireLight2.intensity = heat * 2.6;
-      fireLight2.position.set(fx + Math.cos(visualTime * 5.2) * 1.8, 1.9, fz + Math.sin(visualTime * 4.8) * 1.2);
+    if (heat > 0.001) {
+      const fx=view.shipX||0, fz=-(view.shipZ||0),shore=view.name==='sea';
+      const spread=clamp((elapsed-7)/3.3,0,1);
+      fireLight.intensity = heat * (shore?6.55:5.2);
+      fireLight.position.set(fx-(shore?2.45:0),shore?2.7+heat*.97:2.9+Math.sin(visualTime*7.1)*.25,fz+(shore?3.34:0));
+      fireLight2.intensity = heat * (shore?4.9:2.6);
+      fireLight2.position.set(fx+(shore?-2.2+spread*6.3:Math.cos(visualTime*5.2)*1.8),1.9,fz+(shore?3.05:Math.sin(visualTime*4.8)*1.2));
     } else {
-      fireLight.intensity = 0;
-      fireLight2.intensity = 0;
+      fireLight.intensity = fireLight2.intensity = 0;
     }
 
     webgl.toneMappingExposure = view.name==='gallery'?.82:view.name==='title'?1.07:view.lightsOff ? .89 : isNight ? 1.14 : view.name === 'house' ? 1.12 : 1.08;
@@ -686,14 +901,13 @@ function createRenderer() {
     if (view.ship) {
       const moving = view.shipRolling ? clamp((performance.now() - view.shipRolling) / 1000, 0, 3.0) * 0.72 : 0;
       const lowering = view.ritual ? clamp((elapsed - 20.2) / 1.8, 0, 1) : 0;
-      const wasBurning = view.ritual && elapsed >= 7;
       const rolledZ = view.shipZ - moving;
       const shipY = (view.name === 'sea' || view.name === 'title' || view.name === 'easter_beach') ? 0.68 : 0;
       draw(elapsed >= 22 ? view.ship.charred : view.ship.body, view.shipX, shipY, rolledZ, view.shipAngle);
       if (!view.street && (view.name === 'title' || view.name === 'gallery' || (view.ritual && elapsed >= 1.5))) {
         const rise = !view.ritual ? 1 : clamp((elapsed - 1.5) / 2.5, 0, 1);
         if (elapsed < 22) {
-          draw(wasBurning ? view.ship.darkSails : view.ship.sails, view.shipX, shipY, rolledZ, view.shipAngle, 0, Math.max(0.03, rise * (1 - lowering)));
+          draw(view.ship.sails, view.shipX, shipY, rolledZ, view.shipAngle, 0, Math.max(0.03, rise * (1 - lowering)));
         }
       }
     }
@@ -910,7 +1124,7 @@ function createCanvasRenderer() {
       ctx.fillRect(px-spread,py-spread,spread*2,spread*2);
     }
     const elapsed=view.ritual?.elapsed??0;
-    const heat=view.name==='title'?.49:elapsed>=7?(elapsed>=19?Math.max(0,(25.4-elapsed)/6.4)*.32:.77):0;
+    const heat=view.name==='title'?.49:ritualHeat(elapsed)*.88;
     const floors=[],shapes=[];
     const far=view.name==='house'?30:200;
     const light=view.lightsOff?.48:prof[3];
@@ -958,7 +1172,7 @@ function createCanvasRenderer() {
       if(!view.street&&(view.name==='title'||view.name==='gallery'||(view.ritual&&elapsed>=1.5))&&elapsed<22){
         const rise=!view.ritual?1:clamp((elapsed-1.5)/2.5,0,1);
         const lowering=view.ritual?clamp((elapsed-20.2)/1.8,0,1):0;
-        append(elapsed>=7?view.ship.darkSails:view.ship.sails,view.shipX,0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
+        append(elapsed>=12?view.ship.darkSails:view.ship.sails,view.shipX,0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
       }
     }
     for(const actor of view.people){

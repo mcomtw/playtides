@@ -442,6 +442,7 @@ function dialogNext(){
   const c=conversation;
   if(c.index<c.lines.length){stopVoice();c.index++;renderDialogue();}
 }
+const chatAppName=HarborText.lang==='zh-Hans'?'微信':'LINE';
 function deviceLine(p,d,line){
   const call=line.device==='call';
   const card=el('div',undefined,call?'storyPhone isCall':'storyPhone isChat');
@@ -464,7 +465,7 @@ function deviceLine(p,d,line){
       bezel.append(head,face,cap,controls);
     }else{
       const nav=el('div',undefined,'chatNav');
-      nav.append(el('span','‹','chatBack'),el('b',line.contact||'姑姑'),el('small','LINE'));
+      nav.append(el('span','‹','chatBack'),el('b',line.contact||'姑姑'),el('small',chatAppName));
       const thread=el('div',undefined,'chatThread');
       const msgs=d.lines.slice(Math.max(0,d.index-2),d.index+1).filter(m=>m.device==='phone');
       for(const m of msgs){
@@ -732,13 +733,18 @@ function frameSpeaker(d,line){
   if(self){
     if(gestureCues[d.archiveId]?.[d.index]||['supper','bowl','tools','tell','backpage','envelope','stitch','pose','photo24'].includes(d.archiveId))return;
     const replies=[...d.lines.slice(d.index+1),...d.lines.slice(0,d.index).reverse()];
-    who=({S164:'kid',S167:'kid',S158:'mother',S060:'grandpa',S071:'grandpa',S133:'aunt'})[line.voice]||replies.find(x=>!x.device&&find(x.speaker))?.speaker;
+    who=({S124:'child',S127:'child',S164:'kid',S167:'kid',S158:'mother',S060:'grandpa',S071:'grandpa',S133:'aunt'})[line.voice]||replies.find(x=>!x.device&&find(x.speaker))?.speaker;
   }
   const a=find(who);if(!a)return;
   const id=d.archiveId,eye=a.seated?.96:who==='kid'?.81:who==='child'&&current.year===2018?.87:1.12;
   if(!activeShot&&id)activeShot={view:sceneView,origin:{...camera},changed:true};
   if(activeShot)activeShot.changed=true;
-  if(id==='tv21'||id==='notice'){
+  if(current.id==='street24'&&(id==='meet'||id==='plan')){
+    // S123–124 share an eyeline. Cut to Auntie only when she speaks in S125.
+    const girl=who==='child';
+    const dx=girl?-.52:.49, dz=girl?-1.29:-1.36;
+    Object.assign(camera,shotCamera(a.x+dx,1.17,a.z+dz,a.x,girl?1.05:1.09,a.z));
+  }else if(id==='tv21'||id==='notice'){
     const gp=who==='grandpa';
     Object.assign(camera,shotCamera(gp?-.58:1.42,1.18,gp?5.43:6.1,a.x,eye,a.z));
   }else if(id==='send24'){
@@ -751,7 +757,7 @@ function frameSpeaker(d,line){
     if(['bowl','supper','tell','backpage','stitch','envelope','tools','print','gather','book'].includes(id)&&gestureCues[id]?.[d.index])return;
     aimAt(a.x,eye,a.z);
   }
-  if(!a.seated&&activeShot&&['notice','send24','meet','mask','planhome'].includes(id)){
+  if(!a.seated&&activeShot&&(['notice','send24','meet','mask','planhome'].includes(id)||(current.id==='street24'&&id==='plan'))){
     const faces=activeShot.faces||=new Map();
     for(const person of id==='send24'?cast.filter(p=>['kid','child'].includes(p.person)):[a]){
       if(!faces.has(person))faces.set(person,person.angle);
@@ -763,25 +769,60 @@ function restoreFaces(){
   activeShot?.faces?.forEach((angle,person)=>{person.angle=angle});
   activeShot?.faces?.clear();
 }
+// Lay out the full caption once. The last animation frame only reveals ink.
+const captionSegments=typeof Intl.Segmenter==='function'
+  ?new Intl.Segmenter(HarborText.lang,{granularity:'grapheme'}):null;
+const captionRuns=new WeakMap();
+function endReveal(node){
+  captionRuns.get(node)?.finish();
+}
 function revealText(node){
-  if(!node||!node.textContent||settings.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const str=HarborText.text(node.textContent);
-  if(!str)return;
-  const chars=Array.from(str),span=document.createElement('span'),tail=document.createElement('span');
-  span.className='revealed';tail.style.visibility='hidden';tail.setAttribute('aria-hidden','true');
-  node.setAttribute('aria-label',str);node.dataset.typing='1';node.replaceChildren(span,tail);
-  const start=performance.now(),duration=Math.min(1300,Math.max(180,chars.length*(HarborText.lang==='en'?10:22)));
-  let last=-1;
-  function tick(now){
-    if(!node.isConnected||!span.isConnected)return;
-    const count=Math.min(chars.length,1+Math.floor(chars.length*Math.max(0,now-start)/duration));
-    if(count!==last){
-      last=count;span.textContent=chars.slice(0,count).join('');tail.textContent=chars.slice(count).join('');
+  if(!node)return;
+  endReveal(node);
+  const text=node.textContent;
+  if(!text)return;
+  // The caller has already localized the sentence, including the player's name.
+  node.dataset.verbatim='1';
+  node.setAttribute('aria-label',text);
+  // Inline telephone captions wrap naturally next to the speaker's name.
+  if(node.tagName==='P')window.balanceStudy?.(node);
+  if(settings.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const rows=node.firstElementChild?.classList.contains('readLine')?[...node.children]:[node];
+  const glyphs=[];
+  for(const row of rows){
+    const value=row.textContent;
+    const parts=captionSegments?Array.from(captionSegments.segment(value),v=>v.segment):Array.from(value);
+    const frag=document.createDocumentFragment();
+    for(const char of parts){
+      const ink=document.createElement('dg-char');
+      ink.textContent=char;
+      ink.style.visibility='hidden';
+      frag.append(ink);
+      glyphs.push(ink);
     }
-    if(count<chars.length)requestAnimationFrame(tick);
-    else{delete node.dataset.typing;node.textContent=str;}
+    row.replaceChildren(frag);
   }
-  tail.textContent=str;requestAnimationFrame(tick);
+  if(!glyphs.length)return;
+  const start=performance.now(),duration=Math.min(1300,Math.max(180,glyphs.length*(HarborText.lang==='en'?10:22)));
+  let next=0,frame=0;
+  function show(until){
+    while(next<until)glyphs[next++].style.visibility='';
+  }
+  function finish(){
+    if(frame)cancelAnimationFrame(frame);
+    show(glyphs.length);
+    captionRuns.delete(node);
+  }
+  function tick(now){
+    frame=0;
+    if(!node.isConnected||!node.contains(glyphs[0])){finish();return}
+    const elapsed=Math.max(0,now-start);
+    show(Math.min(glyphs.length,1+Math.floor(glyphs.length*elapsed/duration)));
+    if(next===glyphs.length)finish();
+    else frame=requestAnimationFrame(tick);
+  }
+  captionRuns.set(node,{finish});
+  tick(start);
 }
 
 function renderDialogue(){
@@ -822,7 +863,6 @@ function renderDialogue(){
     row.append(count);
     if(!isTouch)row.append(el('small',currentArchiveId?'空白鍵繼續　·　V 看實景照':'空白鍵或左鍵繼續','advanceKey'));
     row.append(next);
-    revealText(body.querySelector('.dialog-text,.callCaption span,.chatRow.fresh p'));
     Voice.play(dialogueVoice(line));
     Voice.warm(...d.lines.slice(d.index+1,d.index+3).map(dialogueVoice));
   }else{
@@ -837,7 +877,10 @@ function renderDialogue(){
       row.append(b);
     });
   }
-  if(line)p.append(row);else body.append(row);
+  if(line){
+    p.append(row);
+    revealText(body.querySelector('.dialog-text,.callCaption span,.chatRow.fresh p'));
+  }else body.append(row);
   // Release the camera when a line offers another action or needs scrolling.
   if(!isTouch&&line&&(currentArchiveId||body.scrollHeight>body.clientHeight+1))unlockPointer();
   if(line?.device==='phone')requestAnimationFrame(()=>{
@@ -2093,7 +2136,7 @@ function openingMessage(){
   const st=el('div',undefined,'lineStatus');st.append(el('span','21:14'),el('span','中華電信 4G　86% ▰'));
   const top=el('div',undefined,'lineTopBar');
   const tt=el('div',undefined,'lineTopTitle');tt.append(el('b','阿公'),el('small','東港家裡'));
-  top.append(el('span','‹','lineTopBack'),tt,el('span','LINE','lineAppTag'));
+  top.append(el('span','‹','lineTopBack'),tt,el('span',chatAppName,'lineAppTag'));
 
   const body=el('div',undefined,'lineChatBody');
   body.append(el('span','2018年11月2日（五）','lineDatePill'));
@@ -3056,7 +3099,7 @@ function openVessel(year=2024,returnTo='title'){
   guideStage.append(speechBubble,charWrap);
 
   let miniRenderer=null, miniScene=null, miniCam=null, miniChar=null, miniPerson=null;
-  let miniRaf=0, typeTimer=0, isSpeaking=false, fullSpeech='', speakStart=0;
+  let miniRaf=0, isSpeaking=false, fullSpeech='', speakStart=0;
 
   function ensureMiniThree(){
     if(miniRenderer||typeof THREE==='undefined')return !!miniRenderer;
@@ -3118,17 +3161,11 @@ function openVessel(year=2024,returnTo='title'){
     miniRaf=settings.reduced?0:requestAnimationFrame(animateMiniChar);
   }
 
-  speechBubble.onclick=()=>{
-    if(isSpeaking&&fullSpeech){
-      clearInterval(typeTimer);typeTimer=0;
-      speechText.textContent=fullSpeech;revealText(speechText);
-      isSpeaking=false;
-    }
-  };
+  speechBubble.onclick=()=>endReveal(speechText);
 
   function syncVesselBubble(){
     stopVoice();
-    clearInterval(typeTimer);typeTimer=0;
+    endReveal(speechText);
     const info=v.hide?null:vesselGuides[v.focus];
     if(!info){
       guideStage.hidden=true;
@@ -3156,7 +3193,7 @@ function openVessel(year=2024,returnTo='title'){
   }
 
   v.cleanupGuide=()=>{
-    clearInterval(typeTimer);typeTimer=0;
+    endReveal(speechText);
     if(miniRaf){cancelAnimationFrame(miniRaf);miniRaf=0;}
     if(miniRenderer){try{miniRenderer.dispose();miniRenderer.forceContextLoss?.();}catch{}miniRenderer=null;}
     miniScene=null;miniCam=null;miniChar=null;miniPerson=null;
@@ -3292,6 +3329,9 @@ function turn(dx,dy){
   camera.yaw+=dx;
   camera.pitch=clamp(camera.pitch+dy,-1.09,1.04);
 }
+// Canvas bubbles bypass the DOM translator. Resolve once when this language loads.
+const ANGRY_LINES=['欸！不要一直擠啦！','借過講一下喔，別一直推！','人這麼多，不要一直撞過來啦！','喂！差點踩到我鞋子了啦！','旁邊還有路，不要一直擠我！'].map(line=>HarborText.text(line));
+const FALL_LINES=['哎呀！跌倒了啦！','喂！你撞倒我了！','痛痛痛！走路看前面啦！','哇啊！別推那麼大力啦！'].map(line=>HarborText.text(line));
 function movePlayer(dt){
   let x=+keys.has('d')-+keys.has('a')+stickAxis.x;
   let z=+keys.has('w')-+keys.has('s')-stickAxis.y;
@@ -3317,8 +3357,6 @@ function movePlayer(dt){
     // Physical crowd pushing: walking into crowd NPCs actually nudges/shoves them aside, with chance to make them angry OR fall over!
     let pushingCrowd=false;
     if(sceneView?.people){
-      const ANGRY_LINES=['欸！不要一直擠啦！','借過講一下喔，別一直推！','人這麼多，不要一直撞過來啦！','喂！差點踩到我鞋子了啦！','旁邊還有路，不要一直擠我！'];
-      const FALL_LINES=['哎呀！跌倒了啦！','喂！你撞倒我了！','痛痛痛！走路看前面啦！','哇啊！別推那麼大力啦！'];
       const stepLen=Math.hypot(dx,dz)||1;
       const moveDirX=dx/stepLen, moveDirZ=dz/stepLen;
       const wantX=ox+dx, wantZ=oz+dz;
@@ -3965,7 +4003,7 @@ function setupReading(){
     return out
   }
   function fit(e){
-    if(!e.isConnected||!e.clientWidth||e.dataset.typing||HarborText.lang==='en'||e.closest('[hidden]'))return;
+    if(!e.isConnected||!e.clientWidth||HarborText.lang==='en'||e.closest('[hidden]'))return;
     if(e.children.length&&!e.firstElementChild?.classList.contains('readLine'))return;
     const old=seen.get(e),style=getComputedStyle(e),width=e.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
     if(width<90)return;
@@ -3973,6 +4011,7 @@ function setupReading(){
     if(!src||src.length>420)return;
     const signature=[width,style.fontSize,style.letterSpacing,src].join('|');
     if(old?.signature===signature&&e.firstElementChild?.classList.contains('readLine'))return;
+    endReveal(e);
     const chunks=src.split('\n').flatMap(t=>lines(t,width,style));
     if(chunks.length===1&&!e.children.length)return;
     seen.set(e,{src,signature});

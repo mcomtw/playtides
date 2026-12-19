@@ -2390,7 +2390,7 @@ function smokeTile(tint,variant){
 function drawBoatSmoke(view,cam,seconds){
   const count=useLowQuality?18:38;
   const heat=clamp((seconds-7)/2.8,0,1),dying=clamp((seconds-19)/7,0,1);
-  const density=heat*(1-dying*.90);if(density<.01)return;
+  const density=heat*(1-dying*.90)*clamp((25.4-seconds)/2.5,0,1);if(density<.01)return;
   const time=visualTime;
   ink.save();
   for(let i=count-1;i>=0;i--){
@@ -2408,22 +2408,29 @@ function drawBoatSmoke(view,cam,seconds){
   ink.restore();
 }
 function drawFlames(view,cam,strength){
-  const count=useLowQuality?12:21,t=visualTime;
-  for(let i=0;i<count;i++){
-    const phase=t*(2.5+i%4*.39)+i*1.7;
-    const x=view.shipX-5.2+10.4*(i+.5)/count;
-    const z=view.shipZ-1.73+Math.cos(i*2.95)*.46;
-    const base=project(x,.54,z,cam);
-    const high=(1.4+1.08*(1+Math.sin(phase))+.65*Math.sin(i*1.83))*strength;
-    const tip=project(x+.42*strength+.28*Math.sin(phase*.66),.54+high,z,cam);
-    if(!base||!tip||high<.12)continue;
-    const width=drawHeight/base.depth*(.16+.18*strength),length=base.y-tip.y;
-    const g=ink.createLinearGradient(0,base.y+width*.2,0,tip.y);
-    g.addColorStop(0,'rgba(255,230,146,.86)');g.addColorStop(.36,'rgba(255,165,58,.75)');g.addColorStop(.75,'rgba(242,102,43,.48)');g.addColorStop(1,'rgba(234,104,58,0)');
-    ink.fillStyle=g;ink.beginPath();ink.moveTo(base.x-width,base.y);
-    ink.bezierCurveTo(base.x-width*1.5,base.y-length*.28,tip.x+width*.50,tip.y+length*.35,tip.x,tip.y);
-    ink.bezierCurveTo(tip.x+width*.65,tip.y+length*.37,base.x+width*1.55,base.y-length*.24,base.x+width,base.y);
-    ink.quadraticCurveTo(base.x,base.y+width*.60,base.x-width,base.y);ink.fill();
+  const n=useLowQuality?17:30,t=settings.reduced?visualTime*.36:visualTime;
+  const age=view.ritual.elapsed-7;
+  // Software renderer: a bed of fire along the gunwales and high plumes on the masts.
+  for(let i=0;i<n+9;i++){
+    const mast=i>=n,idx=(i-n)%3,level=Math.floor((i-n)/3);
+    const x=mast?[-5.57,-1.2,4.67][idx]:-6.65+13.3*(i+.5)/n;
+    const light=clamp((age-.24*Math.abs(x+2.4)-(mast?2+level*1.3:0))/.98,0,1);
+    const power=light*(mast?clamp((14.3-age)/3.6,0,1):1)*strength;
+    if(power<.02)continue;
+    const phase=t*(3+i%4*.34)+i*1.74;
+    const y=mast?2.65+level*(idx===1?2.32:1.86):.4+.4*Math.pow(Math.abs(x)/6.7,3);
+    const high=(mast?4.6:3.9+1.5*Math.sin(i*1.73))*(1+.26*Math.sin(phase))*power;
+    const z=view.shipZ+(mast?-.33:-1.9)+x*Math.sin(view.shipAngle||0);
+    const base=project(x,y,z,cam),tip=project(x+.13*high+.26*Math.sin(phase*.66),y+high,z,cam);
+    if(!base||!tip)continue;
+    const w=drawHeight/base.depth*(mast?.75:.54)*(.57+power*.5),len=base.y-tip.y;
+    const g=ink.createLinearGradient(0,base.y,0,tip.y);
+    g.addColorStop(0,'rgba(255,217,82,0)');g.addColorStop(.16,'rgba(255,248,185,.98)');g.addColorStop(.39,'rgba(255,176,26,.88)');g.addColorStop(.7,'rgba(247,68,10,.74)');g.addColorStop(1,'rgba(224,35,0,0)');
+    ink.fillStyle=g;ink.beginPath();ink.moveTo(base.x-w,base.y);
+    const drift=Math.sin(phase*1.25)*w;
+    ink.bezierCurveTo(base.x-w*1.55,base.y-len*.36,tip.x+drift-w*.32,tip.y+len*.39,tip.x,tip.y);
+    ink.bezierCurveTo(tip.x+drift+w*.5,tip.y+len*.43,base.x+w*1.55,base.y-len*.30,base.x+w,base.y);
+    ink.closePath();ink.fill();
   }
 }
 
@@ -2697,15 +2704,23 @@ function paintFx(view,cam) {
     ink.save();
     const size=clamp(Math.round(drawWidth/innerWidth*14),14,28);
     ink.font='600 '+size+'px '+portInk.serif;
-    const tw=ink.measureText(a.angryText).width;
-    const bw=Math.min(drawWidth-12,tw+size*2),bh=size*2.22;
+    let rows=[a.angryText],tw=ink.measureText(a.angryText).width;
+    if(tw+size*2>drawWidth-12&&a.angryText.includes(' ')){
+      const words=a.angryText.split(' ');
+      for(let j=1;j<words.length;j++){
+        const pair=[words.slice(0,j).join(' '),words.slice(j).join(' ')];
+        const width=Math.max(...pair.map(t=>ink.measureText(t).width));
+        if(width<tw){tw=width;rows=pair}
+      }
+    }
+    const bw=Math.min(drawWidth-12,tw+size*2),bh=size*(2.22+1.24*(rows.length-1));
     const cx=clamp(q.x,bw/2+5,drawWidth-bw/2-5),bx=cx-bw/2,by=Math.max(5,q.y-bh-size*.85);
     ink.fillStyle='rgba(6,12,20,.55)';ink.strokeStyle='rgba(241,200,135,.58)';ink.lineWidth=Math.max(1,size/14);
     ink.fillRect(bx,by,bw,bh);ink.strokeRect(bx,by,bw,bh);
     ink.beginPath();ink.moveTo(cx-5,by+bh-1);ink.lineTo(cx,by+bh+5);ink.lineTo(cx+5,by+bh-1);ink.fill();ink.stroke();
     ink.fillStyle=portInk.cream;ink.textAlign='center';ink.textBaseline='middle';
     ink.shadowColor='#000';ink.shadowBlur=4;
-    ink.fillText(a.angryText,cx,by+bh/2,bw-size);
+    rows.forEach((text,i)=>ink.fillText(text,cx,by+bh/2+(i-(rows.length-1)/2)*size*1.24,bw-size));
     ink.restore();
   }
   // Cute bouncing "!" marker above active mission NPCs so players can spot them easily in the crowd!
@@ -2748,7 +2763,7 @@ function fireLayer(view,cam){
   }
   if(!isTitle&&ritual>=7)drawBoatSmoke(view,cam,ritual);
   if(!isTitle && (ritual < 7||ritual>=25.4))return;
-  const strength=isTitle ? .57 : ritual<10 ? clamp((ritual-7)/3,.09,1) : ritual>19 ? clamp((25.4-ritual)/6.4,.02,1) : 1;
+  const strength=isTitle ? .57 : ritualHeat(ritual);
   const center=project(view.shipX,1.7,view.shipZ-.6,cam);
   if (!center || center.x<-300||center.x>drawWidth+300) return;
   const radius=clamp((drawHeight/center.depth)*.95,7,160)*strength;
@@ -2756,12 +2771,12 @@ function fireLayer(view,cam){
   glow.addColorStop(0,'#ffad54a0');glow.addColorStop(.25,'#f28f493c');glow.addColorStop(1,'#f7802f00');
   ink.fillStyle=glow;ink.fillRect(center.x-radius*3,center.y-radius*3,radius*6,radius*6);
   if(!isTitle)drawFlames(view,cam,strength);
-  const num=useLowQuality?48:87;
+  const num=isTitle?(useLowQuality?48:87):settings.reduced?30:useLowQuality?60:138;
   for(let i=0;i<num;i++){
     const p=(visualTime*(.44+(i%5)*.083)+i*.173)%1;
     const seed=Math.sin((i+2)*31.77);
     const px=view.shipX+seed*(isTitle?5.8:6.55)+Math.sin(visualTime*1.4+i)*.4+p*p*2.2;
-    const py=.58+p*(i%4===0?7.6:5.6)*strength;
+    const py=.58+p*(isTitle?(i%4===0?7.6:5.6):(i%4===0?13.3:8.8))*strength;
     const q=project(px,py,view.shipZ-1.45+Math.cos(i*1.7)*.9,cam);
     if(!q)continue;
     const r=clamp((drawHeight/q.depth)*(.055+.32*(1-p)),1,25)*strength;

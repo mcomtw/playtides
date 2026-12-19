@@ -999,6 +999,10 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
           armPivots[1].rotation.x *= 0.85;
         }
       }
+      if(actor?.person==='grandpa'||actor?.person==='aunt'){
+        const attention=actor.phoneFocus||0;
+        headGroup.rotation.x=-(P.hunched||0)*.8+attention*(.165+(settings.reduced?0:.012*Math.sin(t*2)));
+      }
       if(this.rainHandle){
         const lift=settings.reduced?0:Math.sin(phaseSeed+t*1.6)*.018;
         armPivots[1].rotation.set(-1.344,0,0);

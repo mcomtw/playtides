@@ -315,22 +315,29 @@ function lockRejected(){
     escHintVisible=true;syncPointerUi();
   }
 }
+function hintCopy(tw,cn,en){
+  return HarborText.lang==='en'?en:HarborText.lang==='zh-Hans'?cn:tw;
+}
 function syncPointerUi(){
   const locked=document.pointerLockElement===world;
   document.body.classList.toggle('pointer-locked',locked);
   const hint=$('controls-hint');
   if(hint&&!isTouch){
-    hint.innerHTML=locked
-      ?'<kbd>WASD</kbd> 行走　滑鼠轉動視角　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 顯示游標（再按一次暫停）'
-      :'<kbd>WASD</kbd> 行走　<kbd>Shift</kbd> 跑步　<span class="lock-cue">點擊畫面隱藏游標</span>　<kbd>E</kbd> 互動　<kbd>P</kbd> 拍照　<kbd>J</kbd> 相冊　<kbd>M</kbd> 地圖　<kbd>Esc</kbd> 暫停';
+    hint.dataset.verbatim='1';
+    const move=hintCopy('行走','行走','Move');
+    const look=locked?hintCopy('滑鼠轉動視角','鼠标转动视角','Mouse to look')
+      :'<kbd>Shift</kbd> '+hintCopy('跑步','跑步','Run')+'　<span class="lock-cue">'+hintCopy('點擊畫面隱藏游標','点击画面隐藏光标','Click to hide cursor')+'</span>';
+    const exit=locked?hintCopy('顯示游標（再按一次暫停）','显示光标（再按一次暂停）','Show cursor (press again to pause)'):hintCopy('暫停','暂停','Pause');
+    hint.innerHTML=`<kbd>WASD</kbd> ${move}　${look}　<kbd>E</kbd> ${hintCopy('互動','互动','Interact')}　<kbd>P</kbd> ${hintCopy('拍照','拍照','Photo')}　<kbd>J</kbd> ${hintCopy('相冊','相册','Album')}　<kbd>M</kbd> ${hintCopy('地圖','地图','Map')}　<kbd>Esc</kbd> ${exit}`;
   }
   const escHint=$('esc-hint');
   if(escHint){
     const show=!isTouch&&!locked&&escHintVisible&&isPlaying();
     escHint.hidden=!show;
+    escHint.dataset.verbatim='1';
     if(show)escHint.innerHTML=restoreCamera&&world.requestPointerLock
-      ?'按 <kbd>WASD</kbd> 或點一下場景，繼續控制視角'
-      :'已顯示游標｜若要暫停請再按一次 <kbd>Esc</kbd>';
+      ?hintCopy('按 <kbd>WASD</kbd> 或點一下場景，繼續控制視角','按 <kbd>WASD</kbd> 或点击场景，继续控制视角','Press <kbd>WASD</kbd> or click the scene to resume looking around.')
+      :hintCopy('已顯示游標｜若要暫停請再按一次 <kbd>Esc</kbd>','已显示光标，按第二次 <kbd>Esc</kbd> 暂停','Cursor visible. Press <kbd>Esc</kbd> again to pause.');
   }
 }
 function unlockPointer(){
@@ -391,11 +398,12 @@ function showArchiveCue(archKey,arch){
   if(!archKey||!arch)return;
   const cue=document.createElement('button');
   cue.type='button';cue.id='archive-cue';cue.className='archive-float-cue';
-  cue.setAttribute('aria-label',`實景照片補充：${arch.title}，點擊查看`);
+  cue.setAttribute('aria-label',hintCopy('點擊查看實景照片','点击查看实景照片','View a real photo')+' · '+HarborText.text(arch.title));
   const th=el('img');th.src=localAsset(arch.src);th.alt=arch.title;
   const copy=el('span',undefined,'cue-copy');
   const keyHint=el('span',undefined,'cue-key');
-  keyHint.innerHTML=isTouch?'輕點即可查看':'按 <kbd>V</kbd> 即可查看';
+  keyHint.dataset.verbatim='1';
+  keyHint.innerHTML=isTouch?hintCopy('輕點即可查看','轻触查看','Tap to view'):hintCopy('按 <kbd>V</kbd> 即可查看','按 <kbd>V</kbd> 查看','Press <kbd>V</kbd> to view');
   copy.append(el('span','實景照片補充！','cue-tag'),el('span',arch.title,'cue-title'),keyHint);
   cue.append(th,copy);
   cue.onclick=e=>{e.stopPropagation();openArchiveLightbox(archKey);};
@@ -726,6 +734,13 @@ let dialogueLineAt=0;
 // The interaction marker is not necessarily the person speaking.
 function frameSpeaker(d,line){
   if(line.device||!sceneView.people||!current||!['player','grandpa','aunt','mother','crew','craft','guide','kid','child'].includes(line.speaker))return;
+  if(current.id==='back21'){
+    if(line.voice==='S108'||line.voice==='S111')return;
+    if(line.voice==='S109'||line.voice==='S112'){
+      const gp=sceneView.people.find(a=>a.person==='grandpa');
+      if(gp){Object.assign(camera,shotCamera(gp.x+.83,1.165,gp.z-1.16,gp.x,.964,gp.z));return}
+    }
+  }
   const self=line.speaker==='player';
   const cast=sceneView.people;
   const find=k=>cast.find(p=>!p.hidden&&p.person===k)||(['mother','aunt'].includes(k)?cast.find(p=>!p.hidden&&['mother','aunt'].includes(p.person)):null);
@@ -1563,7 +1578,7 @@ function startEasterLine(st){
   const index=++st.index,take=EASTER_TAKES[index];
   st.hold=null;
   if(index===2&&typeof buildEarthMesh==='function'){
-    const build=()=>{if(st===easterState&&st.index<5&&!st.earth)st.earth=buildEarthMesh()};
+    const build=()=>{if(st===easterState&&st.index<5&&!st.earth)st.earth=buildEarthMesh(true)};
     if(window.requestIdleCallback)window.requestIdleCallback(build,{timeout:3500});else setTimeout(build,1100);
   }
   st.clip=Voice.play(take.id,()=>{
@@ -2539,7 +2554,7 @@ function useTarget(target){
     if(choice&&target.choice?.effect)game.notes[target.choice.effect]=choice;
     if(target.photo){stagePhoto(target,choice);return;}
     const end=()=>finishTarget(target,choice);
-    const after={supper:'lowerBowl',stitch:'keepsake',update:'pocket',tell:'retractPhone',backpage:'serve'}[target.id];
+    const after={supper:'lowerBowl',stitch:'keepsake',update:'pocket',tell:'retractPhone',print:'putAuntPhone',backpage:'serve'}[target.id];
     if(after)runAction(after,end);else end();
   }});
   activeShot={view:sceneView,origin:{...camera},changed:target.lines?.[0]?.device==='tv'};
@@ -2878,8 +2893,8 @@ function stageView(type){
     case 'drawing':return shotCamera(-4.85,1.22,32.55,-6.65,.78,36.2);
     case 'bag':return shotCamera(.78,.93,1.38,.56,.41,2.03);
     case 'blackboard':return shotCamera(-.83,1.04,4.43,.36,.84,5.81);
-    case 'grandpaPhone':return shotCamera(-1.25,1.16,5.42,-2.67,.94,6.42);
-    case 'auntPhone':return shotCamera(1.42,1.16,4.55,2.75,.94,5.25);
+    case 'grandpaPhone':return shotCamera(-1.42,1.22,5.12,-1.35,.696,6.07);
+    case 'auntPhone':return shotCamera(1.82,1.19,4.00,1.81,.56,4.63);
     default:return null;
   }
 }
@@ -2913,6 +2928,78 @@ function runAction(name,complete){
   const goal=stageView(entry.shot);if(goal)cameraMove(goal,startAuto,320);else startAuto();
 }
 function stepAction(){}
+// Work relative to the seated viewer. The real screen turns toward the viewer,
+// then a shoulder shot looks at that same screen from just beside their head.
+function familyPhonePose(who){
+  const person=sceneView.people.find(a=>a.person===who);
+  const side=who==='grandpa'?-1:1;
+  const x=person.x-side*.54,z=person.z-.26;
+  const held={x,y:.935,z,angle:side*1.46,pitch:-1.225,tilt:0};
+  const over=shotCamera(person.x-side*.105,1.135,person.z-.392,x,.892,z);
+  return {person,side,held,over};
+}
+function familyPhoneHands(p,item,reach=1){
+  // The thumb pads touch the short edges, keeping faces in the photo clear.
+  const yaw=item.angle+PI,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const flat=clamp(1+item.pitch/.88,0,1);
+  for(const side of [-1,1]){
+    const hand=side<0?p.leftHand:p.rightHand;
+    const w=side*(.255+.08*(1-reach));
+    const away=.002+.23*(1-reach);
+    hand.hidden=reach<=0;
+    Object.assign(hand,{x:item.x+w*cs-away*sn,z:item.z+w*sn+away*cs,
+      y:item.y-.059+.114*flat+.039*(1-reach),angle:yaw+side*.07,
+      tilt:side*.055,pitch:flat*.66-.105});
+  }
+}
+function presentFamilyPhoto(p,who,end){
+  const d=p.portraitPhone,{person,side,held,over}=familyPhonePose(who);
+  const gp=who==='grandpa';
+  if(!gp)place(d,{x:1.81,y:.56,z:4.63,angle:1.21,pitch:-.36,tilt:0});
+  const from={...d},startCam={...camera};
+  d.hidden=false;
+  d.mesh.art?.present(who,0);
+  const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
+  frameMotion(gp?1140:920,(k,t)=>{
+    const reach=smooth(t/.21),lift=smooth((t-.12)/.47),give=smooth((t-.22)/.78);
+    const sway=Math.sin(PI*give);
+    d.x=lerp(from.x,held.x,give);d.z=lerp(from.z,held.z,give)-.056*sway;
+    d.y=lerp(from.y,held.y,lift)+.046*sway;
+    d.angle=lerp(from.angle,held.angle,give)-side*.19*sway;
+    d.pitch=lerp(from.pitch,held.pitch,smooth((t-.26)/.65));
+    d.tilt=side*.04*sway;
+    familyPhoneHands(p,d,reach);
+    person.phoneFocus=give;
+    // Pan from the pick-up to the face without moving through a chair or a head.
+    const track=smooth((t-.13)/.83);
+    const target=shotCamera(startCam.x,startCam.y,startCam.z,lerp(from.x,person.x,track),lerp(from.y,1.00,track),lerp(from.z,person.z,track));
+    camera.pitch=target.pitch;camera.yaw=target.yaw;
+  },()=>{
+    Object.assign(camera,over);
+    if(!gp){end();return}
+    frameMotion(485,k=>{
+      d.mesh.art?.present(who,k);
+      const small=Math.sin(k*PI);
+      d.tilt=.025*small;d.x=held.x+.012*small;
+      familyPhoneHands(p,d);
+    },end);
+  });
+}
+function putFamilyPhoneAway(p,who,end){
+  const d=p.portraitPhone,{person,side}=familyPhonePose(who);
+  const from={...d};
+  frameMotion(540,(k,t)=>{
+    const mid=Math.sin(k*PI);
+    d.x=from.x-side*.23*k;d.z=from.z-.66*k;
+    d.y=from.y-.53*k+.06*mid;d.angle=from.angle-side*.43*k;
+    d.pitch=from.pitch-.22*mid;d.tilt=side*.095*mid;
+    person.phoneFocus=1-k;
+    familyPhoneHands(p,d);
+  },()=>{
+    d.hidden=true;letGo();delete person.phoneFocus;
+    end();
+  });
+}
 function actionSequence(name,p){
   const go=(id,to,opts)=>end=>handleItem(id,to,opts,end);
   const instant=fn=>end=>{fn();end();};
@@ -2973,16 +3060,20 @@ function actionSequence(name,p){
     case 'messages':return {title:'茶几上的手機',shot:'tea',steps:[['伸手拿起手機',go('phone',()=>held(0,.025,.36),{half:.071,both:false})]]};
     case 'pocket':return {title:'收好手機',steps:[['把手機放回口袋',go('phone',stow,{half:.073,both:false,release:true,after:hide})]]};
     case 'call':{Object.assign(p.phone,stow(),{hidden:false});return {title:'打給阿公',steps:[['從口袋拿出手機',go('phone',()=>held(.03,.05,.39),{half:.072,both:false})],['把手機貼到耳邊',go('phone',()=>eyePoint(.085,.02,.28),{half:.073,both:false,after:hide})]]};}
-    case 'showPhoneGrandpa':return {title:'拿手機給阿公看照片',shot:'grandpaPhone',steps:[
-      ['拿起手機遞到阿公面前',go('portraitPhone',()=>({x:-2.15,y:.96,z:6.18,angle:.9,pitch:-.28,tilt:0}),{half:.072,both:false,ms:620})]]};
-    case 'retractPhone':return {title:'把手機收回來',steps:[
-      ['阿公看完，把手機拿回來',go('portraitPhone',stow,{half:.072,both:false,release:true,ms:520,after:d=>{place(d,{x:.51,y:.706,z:5.18,angle:0,pitch:0,tilt:0,hidden:true});}})]]};
-    case 'print':{
-      if(p.portraitPhone)place(p.portraitPhone,{...stow(),hidden:false});
-      return {title:'拿手機給姑姑挑照片',shot:'auntPhone',steps:[
-        ['拿起手機給姑姑看自拍',go('portraitPhone',()=>({x:2.22,y:.96,z:5.08,angle:-1.1,pitch:-.28,tilt:0}),{half:.072,both:false,ms:620})],
-        ['把這一張傳給姑姑後收好',go('portraitPhone',stow,{half:.072,both:false,release:true,after:hide})]]};
-    }
+    case 'showPhoneGrandpa':return {title:'拿手機給阿公看照片',shot:'grandpaPhone',
+      steps:[['拿起手機遞到阿公面前',end=>presentFamilyPhoto(p,'grandpa',end)]]};
+    case 'retractPhone':return {title:'把手機收回來',
+      steps:[['阿公看完，把手機拿回來',end=>putFamilyPhoneAway(p,'grandpa',end)]]};
+    case 'print':return {title:'拿手機給姑姑挑照片',shot:'auntPhone',
+      steps:[['拿起手機給姑姑看自拍',end=>presentFamilyPhoto(p,'aunt',end)]]};
+    case 'confirmPhoto':return {title:'傳送照片',steps:[['傳送照片',end=>{
+      Object.assign(camera,familyPhonePose('aunt').over);
+      frameMotion(420,k=>p.portraitPhone.mesh.art?.present('aunt',0,k),end);
+    }]]};
+    case 'putAuntPhone':return {title:'把手機收回來',steps:[['收好手機',end=>{
+      Object.assign(camera,shotCamera(1.79,1.165,4.05,2.75,.97,5.25));
+      putFamilyPhoneAway(p,'aunt',end);
+    }]]};
     case 'window':return {title:'窗扇與窗扣',shot:'window',steps:[
       ['把窗扇拉攏',end=>{const l=p.winL,r=p.winR;frameMotion(750,k=>{l.x=lerp(-.92,-.24,k);r.x=lerp(1.72,1.04,k);grip(p,{x:l.x+.50,y:1.70,z:l.z-.12},.06,false);},end);}],
       ['扣緊窗扣',instant(()=>{p.latch.hidden=false;sceneView.windowClosed=true;sceneView.windowAnim=1;letGo();soundscape('none');})]]};
@@ -3038,7 +3129,7 @@ function actionSequence(name,p){
 // Cues are indexed by story line, so a gesture happens where the speaker refers to it.
 const gestureCues={
   book:{2:'presentBook',3:'receiveBook'},supper:{0:'soup'},stitch:{0:'openAlbum'},tools:{0:'ruler'},
-  mask:{1:'mask'},pose:{3:'sitSelfie'},tell:{2:'showPhoneGrandpa'},print:{1:'print'},window:{0:'window'},paper:{0:'dry'},
+  mask:{1:'mask'},pose:{3:'sitSelfie'},tell:{2:'showPhoneGrandpa'},print:{1:'print',3:'confirmPhoto'},window:{0:'window'},paper:{0:'dry'},
   envelope:{1:'envelope'},update:{0:'messages'},gather:{2:'drawing'},bowl:{0:'soup',3:'unseal'},
   backpage:{0:'turnPrint',4:'filePrint'},'sea21:out':{0:'call',4:'pocket'}
 };

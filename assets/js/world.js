@@ -1189,7 +1189,11 @@ function createCanvasRenderer() {
         append(actor.mesh,actor.x,.024*Math.abs(step),actor.z-t*.72,actor.angle,step*.025);continue;}
       append(actor.mesh,...actorOffset(actor,view),actor.angle);
     }
-    if(view.customDraws){for(const d of view.customDraws)if(d.mesh&&!d.hidden)append(d.mesh,d.x||0,d.y||0,d.z||0,d.angle||0,d.tilt||0,d.unfold??1,d.pitch||0,d.scale??1);}
+    if(view.customDraws)for(const d of view.customDraws){
+      if(!d.mesh||d.hidden)continue;
+      if(d.id==='earth'){paintSoftwareEarth(ctx,d,cam,W,H);continue}
+      append(d.mesh,d.x||0,d.y||0,d.z||0,d.angle||0,d.tilt||0,d.unfold??1,d.pitch||0,d.scale??1);
+    }
     if(view.roadside)drawRoadside(view,append);
     if(view.travel)for(let i=0;i<12;i++)append(view.travel,6,0,62-((visualTime*11+i*13)%156));
     floors.sort((a,b)=>a.level-b.level||b.z-a.z);shapes.sort((a,b)=>b.z-a.z);

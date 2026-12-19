@@ -587,9 +587,8 @@ function buildSkyDome(style){
   return renderer.mesh(g);
 }
 
-function buildEarthMesh(){
-  const g=geom();
-  const R=12.6, latSteps=renderer.isThree?44:22, lonSteps=renderer.isThree?84:42;
+function buildEarthMesh(prewarm=false){
+  const R=12.6;
   const pt=(lat,lon,rad=R)=>{
     const la=lat*PI/180, lo=lon*PI/180;
     const c=Math.cos(la);
@@ -632,35 +631,30 @@ function buildEarthMesh(){
         else glw=0.38;
       }
       // East & Southeast Asia mainland with sculpted coastline
-      else if(lat>=11+n*4 && lat<=67+n*5 && lon>=-94+n*6 && lon<=-14.5+Math.sin((lat-25)*.11)*5.5+n*3.8){
+      else if(lat>=12+n*5+5*Math.sin(lon*.15)+4*Math.cos(lon*.27) && lat<=67+n*5 && lon>=-94+n*6 && lon<=-14.5+Math.sin((lat-25)*.11)*5.5+n*3.8){
         isLand=true;
-        if(lat>27 && lat<40 && lon>-58 && lon<-34){ // Tibetan Plateau & Himalayas
-          base=n>0.1?[0.74,0.72,0.68]:[0.56,0.52,0.44];
-        } else if(lat>36 && lat<48 && lon>-55 && lon<-25){ // Gobi & Loess steppe
-          base=[0.66,0.58,0.40];
-        } else if(lat>52){ // Siberian taiga
-          base=[0.30,0.45,0.31];
-        } else {
-          base=n>0.05?[0.24,0.50,0.29]:[0.32,0.58,0.34];
-        }
+        const plateau=clamp(1.45-((lat-33+(lon+46)*.14)/7)**2-((lon+46)/15)**2+n*.48,0,1);
+        const desert=clamp(1.03-((lat-42)/8)**2-((lon+39)/18)**2+n*.21,0,1);
+        const woods=clamp((lat-40)/20,0,1);
+        base=[.26+n*.091+plateau*.34+desert*.29,.48+n*.09+plateau*.10+desert*.056-woods*.08,.28+n*.092+plateau*.23+desert*.07];
         glw=0.20;
       }
       // Korean Peninsula & Japan archipelago
-      else if((lat>=34&&lat<=42&&lon>=-14&&lon<=-9.5)||(lat>=30+n*2&&lat<=44.5&&lon>=-3.5+Math.sin((lat-30)*.25)*3&&lon<=9.5+n*2.8 && Math.abs((lon-2.5)-(lat-36)*.65)<3.2)){
+      else if((((lat-38)/4.4)**2+((lon+11.4)/2)**2<1+n*.55)||(lat>=30+n*2&&lat<=44.5&&lon>=-3.5+Math.sin((lat-30)*.25)*3&&lon<=9.5+n*2.8 && Math.abs((lon-2.5)-(lat-36)*.65)<3.2)){
         isLand=true; base=[0.29,0.54,0.33]; glw=0.24;
       }
       // Philippines archipelago
-      else if(lat>=6&&lat<=18.5&&lon>=-8.5&&lon<=2.5&&n>-0.22){
+      else if(((lat-12)/6.5)**2+((lon+6+.17*(lat-12))/3.6)**2<.74+n*.85){
         isLand=true; base=[0.26,0.55,0.32]; glw=0.24;
       }
       // Indochina, Borneo & Indonesian archipelago
-      else if((lat>=-9&&lat<=9&&lon>=-36&&lon<=14&&n>-0.18)){
+      else if((((lat+1+4*Math.sin(.15*lon))/7)**2+((lon+13)/27)**2<.68+n*.96)){
         isLand=true; base=[0.23,0.52,0.28]; glw=0.22;
       }
       // Australia (red Outback interior + lush green coastal rim)
-      else if(lat>=-38.5+n*3&&lat<=-12.5+n*2.5&&lon>=-14+n*4&&lon<=32+n*3.5){
+      else if(((lat+25+3*Math.sin(.2*lon))/12.6)**2+((lon-6)/20.6)**2<1+n*.36){
         isLand=true;
-        const inner=(lat>-32&&lat<-18&&lon>-6&&lon<24);
+        const inner=((lat+25)/9)**2+((lon-6)/17)**2<.86+n*.44;
         base=inner?[0.72,0.44,0.27]:[0.44,0.56,0.33];
         glw=0.22;
       }
@@ -672,11 +666,9 @@ function buildEarthMesh(){
       }
       // Ocean bathymetry (deep abyssal blue + turquoise continental shelves + subtle sun glint)
       else {
-        const shelf = (lat>-12 && lat<44 && lon>-28 && lon<22 && n>0.12);
-        const depthT = clamp(0.5 + n*0.5, 0, 1);
-        base = shelf
-          ? [lerp(0.11,0.19,depthT), lerp(0.46,0.62,depthT), lerp(0.72,0.82,depthT)]
-          : [lerp(0.04,0.11,depthT), lerp(0.20,0.39,depthT), lerp(0.44,0.70,depthT)];
+        const shelf=clamp(1.-((lat-16)/33)**2-((lon+7)/30)**2,0,1);
+        const depthT=clamp(.52+n*.23+shelf*.22,0,1);
+        base=[.016+depthT*.05,.105+depthT*.27+shelf*.095,.28+depthT*.42];
         const spec=Math.pow(Math.max(0,ndl),12)*0.22;
         base=[base[0]+spec, base[1]+spec*.95, base[2]+spec*.85];
         glw=0.24;
@@ -693,44 +685,113 @@ function buildEarthMesh(){
     return [r,gr,bl,glw];
   }
 
-  for(let i=0;i<latSteps;i++){
-    const lat1=-90+i*(180/latSteps), lat2=-90+(i+1)*(180/latSteps);
-    const midLat=(lat1+lat2)/2;
-    for(let j=0;j<lonSteps;j++){
-      const lon1=-180+j*(360/lonSteps), lon2=-180+(j+1)*(360/lonSteps);
-      const midLon=(lon1+lon2)/2;
-      const [r,gr,bl,glw]=earthShading(midLat,midLon);
-      pushRgbQuad(g, pt(lat1,lon1), pt(lat1,lon2), pt(lat2,lon2), pt(lat2,lon1), r, gr, bl, glw);
-    }
+  // Bake colour and clouds into one continuous, opaque surface. Each row meets
+  // the next at identical spherical coordinates, including the antimeridian.
+  const width=512,height=256,pixels=new Uint8Array(width*height*4);
+  const rng=randomer(1988),noise=Float32Array.from({length:65536},()=>rng());
+  function value(x,y){
+    const a=Math.floor(x),b=Math.floor(y),s=x-a,t=y-b,u=s*s*(3-2*s),v=t*t*(3-2*t);
+    const i=(b&255)<<8,j=((b+1)&255)<<8,l=a&255,r=(a+1)&255;
+    return lerp(lerp(noise[i+l],noise[i+r],u),lerp(noise[j+l],noise[j+r],u),v);
   }
-
-  // Curved spherical-conforming wispy cloud bands & Western Pacific weather spirals
-  const cloudBands=[
-    [32,-44,7,32,.35],[12,-24,6,28,-.22],[46,-18,8,36,.28],[-16,14,7,30,-.30],
-    [18,26,8,34,.24],[-28,-36,7,28,.18],[4,4,6,26,-.15],[38,38,7,30,.22],
-    [-8,-58,6,26,.20],[54,-52,7,32,-.18],[-34,42,7,28,.25],[22,-70,6,24,.30]
-  ];
-  for(const [clat,clon,ch,cw,curve] of cloudBands){
-    const segU=8, segV=3;
-    for(let u=0;u<segU;u++){
-      const u1=u/segU, u2=(u+1)/segU;
-      const env=Math.sin(((u1+u2)*.5)*PI);
-      if(env<0.25) continue;
-      for(let v=0;v<segV;v++){
-        const v1=v/segV-.5, v2=(v+1)/segV-.5;
-        const lo1=clon+(u1-.5)*cw, lo2=clon+(u2-.5)*cw;
-        const la1a=clat+Math.sin(u1*PI)*curve*ch+v1*ch*env;
-        const la1b=clat+Math.sin(u1*PI)*curve*ch+v2*ch*env;
-        const la2a=clat+Math.sin(u2*PI)*curve*ch+v1*ch*env;
-        const la2b=clat+Math.sin(u2*PI)*curve*ch+v2*ch*env;
-        const pMid=pt((la1a+la2b)/2,(lo1+lo2)/2,1);
-        const litC=clamp((pMid[0]*sun[0]+pMid[1]*sun[1]+pMid[2]*sun[2])*1.1+0.35, 0.28, 1.0);
-        const r=0.92*litC, gr=0.96*litC, bl=1.0*litC;
-        pushRgbQuad(g, pt(la1a,lo1,R+.23), pt(la2a,lo2,R+.23), pt(la2b,lo2,R+.23), pt(la1b,lo1,R+.23), r, gr, bl, 0.56);
+  let row=0;
+  function rows(end){
+    for(;row<end;row++){
+      const lat=180*(row+.5)/height-90;
+      for(let i=0;i<width;i++){
+        const lon=360*(i+.5)/width-180;
+        const [x,y,z]=pt(lat,lon,1);
+        const u=x*12+z*8,v=y*20+z*4,warp=value(40+u*.66,v*.38)*3.2;
+        const clouds=.56*value(u+warp,v+warp)+.28*value(u*2.6,v*2.6+warp*2)+.16*value(u*7,v*7);
+        const tint=clamp((clouds-.53)*3.56,0,.89);
+        const pole=clamp((Math.abs(lat)-82)*.15,0,1);
+        const day=clamp((x*.83+y*.48-z*.53)+.26,.06,1.05);
+        const [red,green,blue]=earthShading(lat,lon);
+        const ix=4*(row*width+i);
+        const c=tint*(1-pole),lit=.24+.76*day;
+        pixels[ix]=255*clamp(lerp(red*.77,.94*lit,c),0,1);
+        pixels[ix+1]=255*clamp(lerp(green*.91,.98*lit,c),0,1);
+        pixels[ix+2]=255*clamp(lerp(blue*1.07+.032,lit,c),0,1);
+        pixels[ix+3]=255;
       }
     }
   }
-  return renderer.mesh(g);
+  const result={radius:R,pixels,width,height};
+  let ready=false,job;
+  function finish(){
+    if(ready)return;
+    clearTimeout(job);
+    rows(height);
+    ready=true;
+    if(!renderer.isThree)return;
+    const tex=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat);
+    tex.wrapS=THREE.RepeatWrapping;
+    tex.wrapT=THREE.ClampToEdgeWrapping;
+    tex.minFilter=THREE.LinearMipMapLinearFilter;
+    tex.magFilter=THREE.LinearFilter;
+    tex.generateMipmaps=true;
+    tex.encoding=THREE.sRGBEncoding;
+    tex.needsUpdate=true;
+    const geo=new THREE.SphereGeometry(R,112,72,-Math.PI/2);
+    // Opaque and front-facing, even in a scene with no directional lights.
+    const mat=new THREE.MeshBasicMaterial({map:tex,side:THREE.FrontSide,depthTest:true,
+      depthWrite:true,transparent:false,toneMapped:false,fog:false});
+    const group=new THREE.Group();
+    group.add(new THREE.Mesh(geo,mat));
+    Object.assign(result,{isThree:true,group,disposables:[tex,geo,mat]});
+  }
+  result.complete=()=>{finish();return result};
+  if(prewarm){
+    const slice=()=>{
+      if(ready)return;
+      rows(Math.min(height,row+6));
+      if(row===height)finish();else job=setTimeout(slice,16);
+    };
+    job=setTimeout(slice,0);
+  }else finish();
+  return result;
+}
+
+// The perspective silhouette of an off-axis sphere is an ellipse. Use it for
+// both the star exclusion and the atmosphere throughout the moving shot.
+function earthProjection(d,cam,w,h){
+  const b=cameraBasis(cam),p=[d.x-cam.x,d.y-cam.y,d.z-cam.z];
+  const dot=a=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2];
+  const x=dot(b.right),y=-dot(b.up),z=dot(b.forward),R=d.mesh.radius;
+  const k=z*z-R*R,L=k+x*x+y*y,f=h*lensScale()[1]*.5;
+  if(k<=0||z<=0)return null;
+  const a=Math.atan2(y,x);
+  return {x:w*.5+f*x*z/k,y:h*.5+f*y*z/k,major:f*R*Math.sqrt(L)/k,
+    minor:f*R/Math.sqrt(k),a,cos:Math.cos(a),sin:Math.sin(a),b,x0:x,y0:y,z,L,f};
+}
+
+// The software path samples the nearest sphere intersection. The ordinary
+// room renderer discards triangles below floor level, even in outer space.
+function paintSoftwareEarth(ctx,d,cam,W,H){
+  const m=d.mesh,bmp=m.cache||(m.cache=artCanvas(1,1));
+  const scale=Math.min(1,430/W,400/H),w=Math.round(W*scale),h=Math.round(H*scale);
+  const e=earthProjection(d,cam,w,h);
+  if(!e)return;
+  if(bmp.width!==w||bmp.height!==h){bmp.width=w;bmp.height=h;m.frame=null}
+  const pen=bmp.getContext('2d'),img=m.frame||=pen.createImageData(w,h);
+  const pix=img.data,src=m.pixels,{right,up,forward}=e.b;
+  pix.fill(0);
+  for(let j=Math.max(0,Math.floor(e.y-e.major));j<Math.min(h,e.y+e.major);j++){
+    const dy=(j+.5-h*.5)/e.f;
+    for(let i=Math.max(0,Math.floor(e.x-e.major));i<Math.min(w,e.x+e.major);i++){
+      const dx=(i+.5-w*.5)/e.f,D=e.x0*dx+e.y0*dy+e.z;
+      const disc=D*D-e.L*(1+dx*dx+dy*dy);
+      if(disc<0||D<=0)continue;
+      const hit=e.L/(D+Math.sqrt(disc)),a=hit*dx-e.x0,b=e.y0-hit*dy,c=hit-e.z;
+      const X=a*right[0]+b*up[0]+c*forward[0],Y=b*up[1]+c*forward[1],Z=a*right[2]+b*up[2]+c*forward[2];
+      const u=(Math.atan2(X,-Z)-d.angle)/(2*PI)+1.5,v=.5+Math.asin(clamp(Y/m.radius,-1,1))/PI;
+      const from=4*(Math.floor(u*m.width)%m.width+Math.min(m.height-1,Math.floor(v*m.height))*m.width);
+      const to=4*(j*w+i);
+      pix[to]=src[from];pix[to+1]=src[from+1];pix[to+2]=src[from+2];pix[to+3]=255;
+    }
+  }
+  pen.putImageData(img,0,0);
+  ctx.drawImage(bmp,0,0,W,H);
 }
 
 function buildSolarWingMesh(side){
@@ -913,11 +974,66 @@ function soupModel(g,amount=1){
     else softSolid(g,x,h+.003,z,.009,.003,.005,'#e8d8a5',6,3);
   }
 }
+// Dedicated landscape display. A paper print has margins and a handwritten back,
+// neither of which should be sampled into the phone's image.
+function photoPhone(g){
+  box(g,0,0,0,.318,.017,.183,'#293742');
+  box(g,0,.007,0,.315,.007,.180,'#0b1319');
+  box(g,-.075,0,.093,.054,.007,.004,'#81939a');
+  box(g,.084,0,-.093,.036,.007,.004,'#75868e');
+  cyl(g,-.151,.011,0,.0038,.001,'#243543',12);
+  // Lens cluster on the reverse side.
+  for(const x of [-.134,-.106]){
+    cyl(g,x,-.011,.066,.012,.005,'#121920',12);
+    cyl(g,x,-.014,.066,.0075,.002,'#34475a',12);
+  }
+  g.screen=true;
+  const art=g.art=artCanvas(768,432),ctx=art.getContext('2d');
+  flatArt(g,0,.012,0,.288,.162);
+  const selfie=storyPhoto(2021)||indoorSelfie;
+  const trip=game.extras?.find(item=>item.year===2021&&item.image)?.image;
+  const loaded=new Map();
+  let relative='grandpa',slide=0,check=0;
+  function repaint(){
+    const w=art.width,h=art.height;
+    ctx.fillStyle='#0c1219';ctx.fillRect(0,0,w,h);
+    const image=(key,offset)=>{
+      const im=loaded.get(key)||loaded.get(selfie)||loaded.get(indoorSelfie);
+      if(!im?.naturalWidth||!im.naturalHeight)return;
+      const scale=Math.min(w/im.naturalWidth,h/im.naturalHeight);
+      const dw=scale*im.naturalWidth,dh=scale*im.naturalHeight;
+      ctx.drawImage(im,offset+(w-dw)*.5,(h-dh)*.5,dw,dh);
+    };
+    if(relative==='grandpa'&&trip&&loaded.has(trip)){
+      image(selfie,-slide*(w+10));
+      image(trip,(1-slide)*(w+10));
+    }else image(selfie,0);
+    if(check>0){
+      ctx.save();ctx.globalAlpha=check;ctx.fillStyle='#146354';
+      ctx.beginPath();ctx.arc(w-47,h-47,29,0,PI*2);ctx.fill();
+      ctx.strokeStyle='#fff9e4';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(w-60,h-47);ctx.lineTo(w-51,h-38);ctx.lineTo(w-34,h-56);ctx.stroke();
+      ctx.restore();
+    }
+    art.revision=(art.revision||0)+1;
+  }
+  art.present=(who,progress=0,saved=0)=>{
+    if(relative===who&&slide===progress&&check===saved)return;
+    relative=who;slide=progress;check=saved;repaint();
+  };
+  repaint();
+  for(const src of new Set([selfie,trip,indoorSelfie].filter(Boolean))){
+    const img=new Image();
+    img.onload=()=>{loaded.set(src,img);repaint()};
+    img.src=src;
+  }
+}
 function handset(g,picture=false){
+  if(picture)return photoPhone(g);
   box(g,0,.002,0,.178,.022,.307,'#263334');
-  g.art=picture?photoStock(2021):artCanvas(256,512);
+  g.art=artCanvas(256,512);
   if(!picture){const c=g.art.getContext('2d'),grad=c.createLinearGradient(0,0,256,512);grad.addColorStop(0,'#3d5f67');grad.addColorStop(1,'#1e343c');c.fillStyle=grad;c.fillRect(0,0,256,512);c.fillStyle='#f4ead9';c.textAlign='center';c.font='600 54px sans-serif';c.fillText('15:12',128,158);c.fillStyle='rgba(244,234,217,0.55)';c.fillRect(84,468,88,6);}
-  flatArt(g,0,.014,0,.158,.279,picture?[.012,.045,.485,.82]:[0,0,1,1]);
+  flatArt(g,0,.014,0,.158,.279);
   box(g,0,.016,.123,.040,.003,.004,'#27353a');
 }
 function handModel(g,side){
@@ -1322,7 +1438,7 @@ function furnishStory(view,spec){
       add('camera',1.12,.692,6.14);add('ruler',-4.74,.94,9.10);
     }
     if(id==='home21'){add('mask',.38,.696,5.12);add('spare',.77,.696,5.24);add('bag',.98,.70,6.06);}
-    if(id==='back21'){add('portraitPhone',.51,.706,5.18);add('glasses',-.88,.698,5.39,true);}
+    if(id==='back21'){const phone=add('portraitPhone',-1.35,.696,6.07);phone.angle=phone.home.angle=-1.47;add('glasses',-.88,.698,5.39,true);}
     if(id==='update24')add('phone',.22,.587,2.02);
     if(id==='storm24'||id==='home24'){
       add('photo18',.36,.700,5.08);add('photo21',.44,.712,5.17);add('envelope',1.06,.696,5.42);add('closedEnvelope',1.06,.697,5.42,true);
@@ -1382,7 +1498,7 @@ function syncPhysical(view,spec){
       if(gp.pose!==desiredPose){gp.pose=desiredPose;gp.mesh=humanMesh('grandpa',gp.masked,gp.ageBand,!!gp.seated,null,desiredPose,0,did('book')?(gp.expr||'neutral'):'smile');}
     }
   }
-  if(spec.id==='back21')show('portraitPhone',!did('print'));
+  if(spec.id==='back21')show('portraitPhone',!did('tell')&&!did('print'));
   if(spec.id==='march24'&&did('gather')){
     const kd=view.people?.find(a=>a.person==='kid'),mo=view.people?.find(a=>a.person==='mother');
     if(kd){kd.x=-6.45;kd.z=34.85;kd.angle=0.2;if(kd.pose!=='rest'){kd.pose='rest';kd.mesh=humanMesh('kid',kd.masked,kd.ageBand,false,null,'rest',0,kd.expr||'smile');}}
@@ -2139,7 +2255,7 @@ function buildView(spec) {
     view.bounds=[-40,40,-40,80];
   } else if(spec.zone==='easter_space'){
     view.customDraws=[
-      {id:'earth',mesh:easterState?.earth||buildEarthMesh(),x:0,y:-12.8,z:28.5,angle:.18,tilt:0,unfold:1},
+      {id:'earth',mesh:easterState?.earth?.complete()||buildEarthMesh(),x:0,y:-12.8,z:28.5,angle:.18,tilt:0,unfold:1},
       {id:'satBody',mesh:buildCubeSatBodyMesh(),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1},
       {id:'wingL',mesh:buildSolarWingMesh(-1),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1},
       {id:'wingR',mesh:buildSolarWingMesh(1),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1}
@@ -2594,11 +2710,14 @@ function paintEasterFx(view,cam){
   }else if(shot===3||shot===4){
     // Deep space starfield (skip stars behind the 3D Earth sphere)
     const earthDraw=view.customDraws?.[0];
-    const ec=earthDraw?project(earthDraw.x,earthDraw.y,earthDraw.z,cam):null;
-    const er=ec?H*lensScale()[1]*.5*12.6/Math.sqrt(Math.max(1,ec.depth**2-12.6**2)):0;
+    const ec=earthDraw?earthProjection(earthDraw,cam,W,H):null;
+    const er=ec?.minor||0;
     for(let i=0;i<140;i++){
       const sx=((i*.61803399+.15+t*.00092)%1)*W,sy=((i*.41421356+.18+Math.sin(i*41)*.088)%1)*H;
-      if(ec&&Math.hypot(sx-ec.x,sy-ec.y)<er*1.01)continue;
+      if(ec){
+        const dx=sx-ec.x,dy=sy-ec.y;
+        if(Math.hypot((dx*ec.cos+dy*ec.sin)/ec.major,(dy*ec.cos-dx*ec.sin)/er)<=1.012)continue;
+      }
       const tw=.4+.6*Math.sin(t*1.8+i*2.3);
       const sz=i%11===0?2.1:i%4===0?1.5:1;
       ink.fillStyle=`rgba(238,245,255,${tw*.85})`;
@@ -2606,13 +2725,14 @@ function paintEasterFx(view,cam){
     }
     // Multi-layered Rayleigh atmospheric limb glow framing the refined 3D Earth sphere
     if(ec&&er>10){
-      const atmo=ink.createRadialGradient(ec.x,ec.y,er*.91,ec.x,ec.y,er*1.22);
+      ink.save();ink.translate(ec.x,ec.y);ink.rotate(ec.a);ink.scale(ec.major/er,1);
+      const atmo=ink.createRadialGradient(0,0,er*.93,0,0,er*1.16);
       atmo.addColorStop(0,'rgba(95,200,255,0)');
-      atmo.addColorStop(.26,'rgba(130,218,255,0.56)');
+      atmo.addColorStop(.30,'rgba(130,218,255,0.61)');
       atmo.addColorStop(.54,'rgba(64,158,248,0.28)');
       atmo.addColorStop(.80,'rgba(28,88,195,0.10)');
       atmo.addColorStop(1,'rgba(14,42,115,0)');
-      ink.fillStyle=atmo;ink.beginPath();ink.arc(ec.x,ec.y,er*1.22,0,PI*2);ink.fill();
+      ink.fillStyle=atmo;ink.beginPath();ink.arc(0,0,er*1.16,0,PI*2);ink.fill();ink.restore();
     }
     // Shot 5: The CubeSat turns into a radiant warm golden star shining gently above the 3D Earth
     if(shot===4){
@@ -2831,6 +2951,11 @@ function updateActorExpressions(){
         diff=Math.atan2(Math.sin(diff),Math.cos(diff));
         targetHead=Math.round(clamp(diff,-.85,.85)*10)/10;
       }
+    }
+    if(actor.phoneFocus>0&&sceneView.props?.portraitPhone){
+      const d=sceneView.props.portraitPhone;
+      const aim=Math.atan2(d.x-actor.x,actor.z-d.z)-(actor.angle||0);
+      targetHead=lerp(targetHead,clamp(Math.atan2(Math.sin(aim),Math.cos(aim)),-.72,.72),actor.phoneFocus);
     }
     // Friendly waving greetings: Grandpa waves excitedly in street18 before giving album; 表妹 (child) waves happily when player approaches!
     if(!activeLine && !sceneView.ritual && modal!=='shutter' && !actor.seated){

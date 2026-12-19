@@ -32,7 +32,7 @@ async function offlineState(){
   const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
   const ready=await caches.match(new URL('ready.donggang',homeDir));
   const version=ready?await ready.text():'';
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version==='20261219-voice-2');
+  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version==='20261220-harbor-3');
   syncCopyUI();
   if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
  }catch{}
@@ -128,7 +128,7 @@ async function warmVesselArchive(year=2024){
 }
 async function compareShip(v){
   if(document.getElementById('ship-study'))return;
-  const dialog=el('dialog');dialog.id='ship-study';dialog.lang='zh-Hant';dialog.setAttribute('aria-labelledby','study-title');
+  const dialog=el('dialog');dialog.id='ship-study';dialog.lang=HarborText.lang;dialog.setAttribute('aria-labelledby','study-title');
   const bar=el('div',undefined,'study-bar');
   const name=el('strong','實船照片');name.id='study-title';
   const exit=btn('回到模型',()=>dialog.close(),'small');
@@ -139,7 +139,7 @@ async function compareShip(v){
   const controls=el('div',undefined,'study-steps'),index=el('span');
   const left=btn('上一張',()=>go(-1),'small'),right=btn('下一張',()=>go(1),'small');
   controls.append(left,index,right);
-  bar.append(name,exit);frame.append(status);row.append(original,source);
+  bar.append(name,exit);frame.append(status);row.append(source);
   note.append(badge,heading,text,credit,row,controls);note.hidden=true;
   dialog.append(bar,frame,note);
   let items=[],cur=0,token=0;
@@ -148,7 +148,7 @@ async function compareShip(v){
     cur=(cur+delta+items.length)%items.length;
     const no=++token,item=items[cur],im=new Image();
     badge.textContent=v.year+'　'+vesselRecords[v.year].era+'正科　／　'+item.date;
-    heading.textContent=item.h;text.textContent=item.d;credit.textContent=item.name;
+    heading.textContent=HarborText.text(item.h);text.textContent=HarborText.text(item.d);credit.textContent=item.name;
     index.textContent=(cur+1)+' / '+items.length;original.href=item.img;source.href=item.src;
     im.alt=item.h;im.referrerPolicy='no-referrer';im.decoding='async';
     status.textContent='正在讀取原站照片…';status.hidden=false;

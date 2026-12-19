@@ -1,0 +1,62 @@
+/* Keep the existing joystick, pinch gestures and form editing intact. */
+body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
+body :is(input,textarea,[contenteditable=true]){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
+img,svg,canvas{-webkit-user-drag:none}
+#title #lang-pick{position:absolute;left:max(4vw,env(safe-area-inset-left));top:max(3.5dvh,calc(7px + env(safe-area-inset-top)));z-index:9;
+ border:1px solid #d4ae706b;background-color:#091725cf;color:#ffe6b6;border-radius:5px;min-height:38px;
+ padding:.4em .85em;font:500 clamp(13px,1.12vw,19px)/1.4 var(--serif);letter-spacing:.045em;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+#lang-pick option{background:#112331;color:#fff2ce}
+#lang-pick:focus-visible{outline:2px solid #efd097;outline-offset:4px}
+@media(max-height:540px){#title #lang-pick{top:6px;left:max(9px,env(safe-area-inset-left));min-height:32px;font-size:12px;padding:3px 6px}}
+#cinema .mediaWait{margin:auto;color:#f9dba1;text-align:center;font:normal 1.1rem/1.7 var(--serif)}
+#cinema .chapterPage:disabled{opacity:1;cursor:progress;color:#efd4a1}
+.fragBanner.compact{top:max(12px,calc(env(safe-area-inset-top) + 8px));gap:7px;padding:5px 10px;border:1px solid #d2ad73a8;
+ background:#101b23ed;box-shadow:0 3px 14px #0005;border-radius:24px;width:max-content;max-width:45vw}
+.fragBanner.compact .fragPieceIcon{width:23px;height:23px;flex-basis:23px;animation:none;background:none;box-shadow:none}
+.fragBanner.compact svg{width:19px;height:19px;fill:#e5bb74}
+.fragBanner.compact .fragBadge{font:600 13px/1.45 system-ui;color:#fae2ac;padding:0;background:none;white-space:nowrap;letter-spacing:.02em}
+@media(max-width:550px) and (orientation:portrait){.fragBanner.compact{top:calc(env(safe-area-inset-top) + 23dvh)}}
+#cinema .creditLyrics .lyricText,.creditLyrics .lyricText{
+ display:inline-block;max-width:96%;margin:0 auto;padding:.2em .8em .42em;position:relative;
+ font-family:"LXGW WenKai TC","Songti TC","Noto Serif TC","PMingLiU",serif;font-size:clamp(16px,min(2.17vw,3.94dvh),52px);
+ font-weight:500;line-height:1.52;letter-spacing:.09em;word-spacing:.26em;color:#ffe6b6;
+ -webkit-text-stroke:0;text-shadow:0 1px 3px #120b07,0 2px 9px #0a101a,0 0 18px #0a101ad1;
+ background:radial-gradient(ellipse at center,#07122399 12%,transparent 72%);text-wrap:balance;white-space:pre-line}
+.creditLyrics .lyricText:not(:empty)::after{content:"";position:absolute;bottom:.15em;left:22%;width:56%;height:1px;background:linear-gradient(90deg,transparent,#dbad62ab,transparent)}
+@media(max-aspect-ratio:1/1){#cinema .creditLyrics .lyricText{font-size:clamp(14px,4.3vw,28px);letter-spacing:.035em;padding-inline:.3em}}
+html[lang=en] :is(#title,#panel,#hud,#cinema,#tags,#hud-tour,.fragBanner,#toast) :is(p,span,button,h1,h2,h3,small,b,div,li,summary){
+ letter-spacing:normal;word-break:normal;overflow-wrap:break-word;line-break:auto;text-transform:none}
+html[lang=en] #title .home-sub{font-size:clamp(13px,1.36vw,24px);letter-spacing:.035em}
+html[lang=en] #title .home-items button{padding-inline:.58em;font-size:clamp(12px,1.15vw,21px)}
+html[lang=en] #title #start{font-size:clamp(16px,min(2.1vw,3.8dvh),38px);white-space:nowrap}
+html[lang=en] #title #replays{flex-wrap:wrap;justify-content:center}
+html[lang=en] #title #replays button{font-size:clamp(11px,1vw,16px);padding-inline:.5em}
+html[lang=en] .story-notice .notice-copy>p:first-child{display:none}
+html[lang=en] #overlay .dialog-text{font:500 clamp(15px,min(1.64vw,3.25dvh),34px)/1.44 Georgia,serif}
+html[lang=en] #cinema .chapterPage p{max-width: min(86vw,44em);font-size:clamp(16px,min(2.1vw,4.1dvh),38px);line-height:1.45}
+html[lang=en] .dialog-label{flex-wrap:wrap}
+html[lang=en] #cinema .easterSub,html[lang=en] #cinema .lyricText{font:500 clamp(14px,min(1.94vw,3.6dvh),42px)/1.35 Georgia,serif;white-space:normal;word-spacing:normal;letter-spacing:.018em}
+html[lang=en] :is(.vessel-speech,.vessel-bubble,.chatMine,.chatTheirs,.callCaption,.vessel-footer button,.marker,#interaction){white-space:normal;line-height:1.25}
+html[lang=en] .marker{max-width:min(230px,47vw)}
+html[lang=en] .home-items{flex-wrap:wrap}
+html[lang=en] #interaction{max-width:70vw}
+html[lang=en] #cinema .album-book p{font-size:clamp(11px,min(1.2vw,2.24dvh),23px);line-height:1.36}
+@media(max-height:540px),(max-width:560px){
+ html[lang=en] #title .home-items svg,html[lang=en] #title #start span:before,html[lang=en] #title #start span:after{display:none}
+ html[lang=en] #title .home-items button{min-height:32px;padding:.3em .58em}
+ html[lang=en] #title #start{font-size:15px}
+ html[lang=en] #title .home-sub{font-size:12px}
+ html[lang=en] #hud #task{font-size:12px;white-space:normal}
+ html[lang=en] .dialog-label span{font-size:11px}
+ html[lang=en] #cinema .chapterPage p{font-size:clamp(14px,3dvh,19px)}
+ html[lang=en] .marker{font-size:11px}
+ html[lang=en] .touch-actions button{font-size:12px;letter-spacing:0}
+}
+#cinema .retryMedia{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#101a23;color:#ffe6ba;z-index:32;pointer-events:auto}
+#cinema .retryMedia button{min-height:44px}
+#cinema.easterCinema .letterboxBar{height:clamp(20px,7dvh,80px)}
+#cinema.easterCinema .easterMeta{top:9dvh}
+#cinema.easterCinema .easterSubWrap{bottom:8.25dvh}
+#cinema.easterCinema .easterSub{padding:4px 12px;font-size:clamp(15px,min(2.1vw,3.7dvh),27px);line-height:1.5}
+html[lang=en] .creditSectionHead>span,html[lang=en] .creditGroup h3>span{display:none}
+@media(max-height:500px){#cinema.easterCinema .easterMeta b{font-size:14px}#cinema.easterCinema .easterMeta span{font-size:10px}}

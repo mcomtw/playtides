@@ -1,7 +1,8 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261219-voice-2';
+const VERSION='20261220-harbor-3';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
+  "assets/js/language.js", "assets/css/december.css",
   "assets/audio/beiguan-qianqiusui.mp3",
   "assets/js/voice.js",
   "assets/voice/intro.js",

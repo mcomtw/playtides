@@ -199,21 +199,22 @@ const Voice=(()=>{
     if(map.size>max)map.delete(map.keys().next().value);
     return val;
   }
-  function register(key,entries){recent(packs,key,entries,4)}
+  function register(key,entries){recent(packs,key,entries,32)}
   function pack(key){
-    if(packs.has(key))return Promise.resolve(recent(packs,key,packs.get(key),4));
+    if(packs.has(key))return Promise.resolve(recent(packs,key,packs.get(key),32));
     if(pending.has(key))return pending.get(key);
-    const task=new Promise((ok,fail)=>{
+    const once=()=>new Promise((ok,fail)=>{
       const tag=document.createElement('script');
       const finish=()=>{
         clearTimeout(timer);tag.remove();tag.onerror=tag.onload=null;
         if(packs.has(key))ok(packs.get(key));else fail(Error('配音讀取失敗 '+key));
       };
-      const timer=setTimeout(finish,10000);
-      tag.onload=tag.onerror=finish;
+      const timer=setTimeout(finish,65000);
+      tag.onload=tag.onerror=finish;tag.dataset.optional='audio';
       tag.src='./assets/voice/'+key+'.js'+(['march24','sea24'].includes(key)?'?v=20261219-2':'');
       document.head.append(tag);
-    }).finally(()=>pending.delete(key));
+    });
+    const task=once().catch(()=>new Promise(r=>setTimeout(r,650)).then(once)).finally(()=>pending.delete(key));
     pending.set(key,task);return task;
   }
   function getBuffer(id){
@@ -294,7 +295,7 @@ const Voice=(()=>{
     });
     return c;
   }
-  return {register,warm,play,position,stop,level,get current(){return current},
+  return {pack,getBuffer,register,warm,play,position,stop,level,get current(){return current},
     get audible(){return !!current?.src&&channelVolume('cast')>0&&position()<current.duration}};
 })();
 function stopVoice(){Voice.stop()}

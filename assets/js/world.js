@@ -779,6 +779,7 @@ function createRenderer() {
       for (const d of view.customDraws) {
         if (d.mesh && !d.hidden) {
           draw(d.mesh, d.x || 0, d.y || 0, d.z || 0, d.angle || 0, d.tilt || 0, d.unfold ?? 1, d.pitch || 0);
+          if(d.scale!=null)d.mesh.group?.scale.setScalar(d.scale);
         }
       }
     }
@@ -890,7 +891,7 @@ function createCanvasRenderer() {
   }
   function frame(view,cam,force=false){
     const now=performance.now();
-    if(!force&&view===previousView&&cam===previousCamera&&now-lastDraw<35)return;
+    if(!force&&view===previousView&&cam===previousCamera&&now-lastDraw<(view.name?.startsWith("easter_")?15:35))return;
     lastDraw=now;previousView=view;previousCamera=cam;
     const W=surface.width,H=surface.height;
     const b=cameraBasis(cam), lens=lensScale();
@@ -913,7 +914,7 @@ function createCanvasRenderer() {
     const floors=[],shapes=[];
     const far=view.name==='house'?30:200;
     const light=view.lightsOff?.48:prof[3];
-    function append(model,mx=0,my=0,mz=0,angle=0,lean=0,unfold=1,pitch=0){
+    function append(model,mx=0,my=0,mz=0,angle=0,lean=0,unfold=1,pitch=0,scale=1){
       if(!model)return;
       const c=Math.cos(angle),s=Math.sin(angle),k=Math.cos(lean),j=Math.sin(lean);
       if(model!==view.fixed){
@@ -923,6 +924,7 @@ function createCanvasRenderer() {
       for(const f of model.faces){
         let depth=0,averageX=0,averageZ=0;
         const xyz=f.points.map(v=>{
+          if(scale!==1)v=v.map(q=>q*scale);
           const h=1.83+(v[1]-1.83)*unfold,vy=h*Math.cos(pitch)-v[2]*Math.sin(pitch),vz=h*Math.sin(pitch)+v[2]*Math.cos(pitch);const x=k*v[0]-j*vy;
           const ax=c*x-s*vz+mx-cam.x,ay=j*v[0]+k*vy+my-cam.y,az=s*x+c*vz+mz-cam.z;
           const z=ax*b.forward[0]+ay*b.forward[1]+az*b.forward[2];
@@ -973,7 +975,7 @@ function createCanvasRenderer() {
         append(actor.mesh,actor.x,.024*Math.abs(step),actor.z-t*.72,actor.angle,step*.025);continue;}
       append(actor.mesh,...actorOffset(actor,view),actor.angle);
     }
-    if(view.customDraws){for(const d of view.customDraws)if(d.mesh&&!d.hidden)append(d.mesh,d.x||0,d.y||0,d.z||0,d.angle||0,d.tilt||0,d.unfold??1,d.pitch||0);}
+    if(view.customDraws){for(const d of view.customDraws)if(d.mesh&&!d.hidden)append(d.mesh,d.x||0,d.y||0,d.z||0,d.angle||0,d.tilt||0,d.unfold??1,d.pitch||0,d.scale??1);}
     if(view.roadside)drawRoadside(view,append);
     if(view.travel)for(let i=0;i<12;i++)append(view.travel,6,0,62-((visualTime*11+i*13)%156));
     floors.sort((a,b)=>a.level-b.level||b.z-a.z);shapes.sort((a,b)=>b.z-a.z);
@@ -996,7 +998,7 @@ function createCanvasRenderer() {
 function lensScale() {
   const aspect = drawWidth/drawHeight;
   const fovBoost = settings.reduced ? 0 : sprintFov;
-  const y = Math.min(1.63,1.91*aspect) * (1 - fovBoost);
+  const y = Math.min(sceneView?.name==='easter_pad'?1.42:1.63,1.91*aspect) * (1 - fovBoost);
   return [y/aspect,y];
 }
 function project(x,y,z,cam=camera) {

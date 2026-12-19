@@ -31,6 +31,7 @@ function readSave(){
 }
 let game = recoverFragments(testYear?emptyGame():(readSave() || emptyGame()));
 if(testYear)game.profile={name:'林予安'};
+if(game.notes.note21==='每個人隔遠一點，還是一起來了。')game.notes.note21='每個人隔了遠一點，還是一起來了。';
 if(game.notes.keepsake?.includes('藍線'))game.notes.keepsake='那張折了角的林邊車票';
 let mode='title';
 let modal=null;
@@ -57,7 +58,7 @@ let touchStick=null;
 const stickAxis={x:0,y:0};
 const keys=new Set();
 
-function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=typeof text==='string'?named(text):text;if(cls)e.className=cls;return e;}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=typeof text==='string'?named(HarborText.text(text)):text;if(cls)e.className=cls;return e;}
 function btn(label,onClick,cls=''){const b=el('button',label,cls);b.type='button';b.addEventListener('click',onClick);return b;}
 function link(label,url){const a=el('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
 function showToast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2400);}
@@ -68,10 +69,14 @@ function showFragmentBanner(title,count){
   const box=document.createElement('div');
   box.id='frag-banner';box.className='fragBanner';
   box.innerHTML=`<div class="fragPieceIcon"><svg viewBox="0 0 40 40" width="30" height="30" fill="#4a2b0c"><path d="M12 6h6a4 4 0 1 1 8 0h6a2 2 0 0 1 2 2v6a4 4 0 1 1 0 8v6a2 2 0 0 1-2 2h-6a4 4 0 1 0-8 0h-6a2 2 0 0 1-2-2v-6a4 4 0 1 0 0-8V8a2 2 0 0 1 2-2z"/></svg></div><div class="fragText"><div class="fragTitle">記憶更新！<span class="fragBadge">王船拼圖 ${count}/12</span></div><div class="fragSub">獲得記憶碎片「${title}」・已收錄至相冊</div></div>`;
+  if(isTouch||innerWidth<800){
+    const titleRow=box.querySelector('.fragTitle');
+    if(titleRow){titleRow.replaceChildren(box.querySelector('.fragBadge'));box.querySelector('.fragSub')?.remove();box.classList.add('compact')}
+  }
   document.body.appendChild(box);
   requestAnimationFrame(()=>box.classList.add('show'));
   ding();tone(880,.28,.045,'sine',.18);
-  fragBannerTimer=setTimeout(()=>{box.classList.remove('show');setTimeout(()=>box.remove(),380);},4200);
+  fragBannerTimer=setTimeout(()=>{box.classList.remove('show');setTimeout(()=>box.remove(),380);},isTouch?1850:3200);
 }
 function save(){
   if(testYear)return true;
@@ -396,10 +401,10 @@ function showArchiveCue(archKey,arch){
   cue.onclick=e=>{e.stopPropagation();openArchiveLightbox(archKey);};
   document.body.append(cue);
 }
-function closeOverlay(relock=false){
+function closeOverlay(relock=false,keepVoice=false){
   clearArchiveCue();
   const focus=lostFocus;modal=null;lostFocus=null;$('overlay').hidden=true;$('panel').replaceChildren();
-  stopVoice();updateVisibility();
+  if(!keepVoice)stopVoice();updateVisibility();
   if(relock&&mode==='play'&&!isTouch){returnToGame();return}
   if(mode==='play')return;
   if(focus?.isConnected&&focus!==document.body&&!focus.hidden)focus.focus({preventScroll:true});
@@ -417,7 +422,7 @@ function displayLine(text){
     if(game.notes.meet24?.startsWith('約在'))return '就約在上次碰到你那個街角。我去那邊接他們，再一起過來。';
     return '我先傳訊息給表妹。等她跟弟弟會合，我們再一起走。';
   }
-  return named(text).replace(/\{\{(\w+)\}\}/g,(_,key)=>game.notes[key]||({keepsake:'那張折了角的林邊車票',note21:'每個人隔遠一點，還是一起來了。',meet24:'我等他們一起到。'}[key]??''));
+  return named(HarborText.text(text)).replace(/\{\{(\w+)\}\}/g,(_,key)=>game.notes[key]||({keepsake:'那張折了角的林邊車票',note21:'每個人隔了遠一點，還是一起來了。',meet24:'我等他們一起到。'}[key]??''));
 }
 function beginDialogue(lines,options={}){
   conversation={lines:lines||[],index:0,...options};
@@ -716,6 +721,69 @@ function openControlsGuide(opts={}){
 
 
 let dialogueLineAt=0;
+// Keep the player in first person. A reply shares the listener's eyeline.
+// The interaction marker is not necessarily the person speaking.
+function frameSpeaker(d,line){
+  if(line.device||!sceneView.people||!current||!['player','grandpa','aunt','mother','crew','craft','guide','kid','child'].includes(line.speaker))return;
+  const self=line.speaker==='player';
+  const cast=sceneView.people;
+  const find=k=>cast.find(p=>!p.hidden&&p.person===k)||(['mother','aunt'].includes(k)?cast.find(p=>!p.hidden&&['mother','aunt'].includes(p.person)):null);
+  let who=line.speaker;
+  if(self){
+    if(gestureCues[d.archiveId]?.[d.index]||['supper','bowl','tools','tell','backpage','envelope','stitch','pose','photo24'].includes(d.archiveId))return;
+    const replies=[...d.lines.slice(d.index+1),...d.lines.slice(0,d.index).reverse()];
+    who=({S164:'kid',S167:'kid',S158:'mother',S060:'grandpa',S071:'grandpa',S133:'aunt'})[line.voice]||replies.find(x=>!x.device&&find(x.speaker))?.speaker;
+  }
+  const a=find(who);if(!a)return;
+  const id=d.archiveId,eye=a.seated?.96:who==='kid'?.81:who==='child'&&current.year===2018?.87:1.12;
+  if(!activeShot&&id)activeShot={view:sceneView,origin:{...camera},changed:true};
+  if(activeShot)activeShot.changed=true;
+  if(id==='tv21'||id==='notice'){
+    const gp=who==='grandpa';
+    Object.assign(camera,shotCamera(gp?-.58:1.42,1.18,gp?5.43:6.1,a.x,eye,a.z));
+  }else if(id==='send24'){
+    // Move off the guide at the interaction marker to the two cousins.
+    const center=self?-.5*(2.5+3.05):a.x;
+    Object.assign(camera,shotCamera(self?-1.36:-1.89,1.11,8.52,center,self?1:eye,a.z));
+  }else if(id==='gather'&&line.voice==='S159'){
+    aimAt(a.x,eye,a.z);
+  }else if(Math.hypot(a.x-camera.x,a.z-camera.z)>.40){
+    if(['bowl','supper','tell','backpage','stitch','envelope','tools','print','gather','book'].includes(id)&&gestureCues[id]?.[d.index])return;
+    aimAt(a.x,eye,a.z);
+  }
+  if(!a.seated&&activeShot&&['notice','send24','meet','mask','planhome'].includes(id)){
+    const faces=activeShot.faces||=new Map();
+    for(const person of id==='send24'?cast.filter(p=>['kid','child'].includes(p.person)):[a]){
+      if(!faces.has(person))faces.set(person,person.angle);
+      person.angle=Math.atan2(camera.x-person.x,person.z-camera.z);
+    }
+  }
+}
+function restoreFaces(){
+  activeShot?.faces?.forEach((angle,person)=>{person.angle=angle});
+  activeShot?.faces?.clear();
+}
+function revealText(node){
+  if(!node||!node.textContent||settings.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const str=HarborText.text(node.textContent);
+  if(!str)return;
+  const chars=Array.from(str),span=document.createElement('span'),tail=document.createElement('span');
+  span.className='revealed';tail.style.visibility='hidden';tail.setAttribute('aria-hidden','true');
+  node.setAttribute('aria-label',str);node.dataset.typing='1';node.replaceChildren(span,tail);
+  const start=performance.now(),duration=Math.min(1300,Math.max(180,chars.length*(HarborText.lang==='en'?10:22)));
+  let last=-1;
+  function tick(now){
+    if(!node.isConnected||!span.isConnected)return;
+    const count=Math.min(chars.length,1+Math.floor(chars.length*Math.max(0,now-start)/duration));
+    if(count!==last){
+      last=count;span.textContent=chars.slice(0,count).join('');tail.textContent=chars.slice(count).join('');
+    }
+    if(count<chars.length)requestAnimationFrame(tick);
+    else{delete node.dataset.typing;node.textContent=str;}
+  }
+  tail.textContent=str;requestAnimationFrame(tick);
+}
+
 function renderDialogue(){
   const d=conversation;
   if(dialogueAction(d))return;
@@ -726,10 +794,7 @@ function renderDialogue(){
   const p=modalOpen('dialogue',keepLock);
   if(line?.loss){afterLoss=true;syncScore();}
   dialogueCue(line,d.lines[d.index-1]);
-  if(line&&!line.device&&d.archiveId!=='tv21'&&d.archiveId!=='notice'&&!gestureCues[d.archiveId]&&!seatedAtTable&&current&&sceneView&&mode==='play'){
-    const speaker=sceneView.people.find(a=>a.person===line.speaker);
-    if(speaker&&Math.hypot(speaker.x-camera.x,speaker.z-camera.z)>.48)aimAt(speaker.x,speaker.seated?.95:(speaker.person==='kid'?.78:speaker.person==='child'?.90:1.00),speaker.z);
-  }
+  if(line&&sceneView&&mode==='play')frameSpeaker(d,line);
   if(line?.text.includes('比個讚')){const a=sceneView?.people.find(p=>p.person==='grandpa');if(a){a.pose='thumb';a.mesh=humanMesh('grandpa',a.masked,a.ageBand,true,null,'thumb');}}
   const label=el('div',undefined,'dialog-label');
   label.append(el('b',line ? (line.memory?'阿公留下的話':actors[line.speaker]||line.speaker) : actors.player),el('span',`${current?.year || 2018}  ·  ${current?.title || '前往東港'}`));
@@ -757,6 +822,7 @@ function renderDialogue(){
     row.append(count);
     if(!isTouch)row.append(el('small',currentArchiveId?'空白鍵繼續　·　V 看實景照':'空白鍵或左鍵繼續','advanceKey'));
     row.append(next);
+    revealText(body.querySelector('.dialog-text,.callCaption span,.chatRow.fresh p'));
     Voice.play(dialogueVoice(line));
     Voice.warm(...d.lines.slice(d.index+1,d.index+3).map(dialogueVoice));
   }else{
@@ -1034,7 +1100,12 @@ function stagePhoto(target,choice){
         v.people=[{...g,pose:'rest',mesh:humanMesh('grandpa',false,1,true,null,'rest',0,'smile')}];
         game.portrait=capturePhoto(shotCamera(g.x,1.00,g.z-.95,g.x,.92,g.z));
       }
-    }finally{v.people=session.people;Object.assign(camera,session.original);exposure=null;closeOverlay(false);}
+     }finally{
+      if(current.year===2021){
+        const gp=session.people.find(a=>a.person==='grandpa');
+        if(gp){gp.pose='rest';gp.mesh=humanMesh('grandpa',gp.masked,gp.ageBand,true,null,'rest',0,'smile')}
+      }
+      v.people=session.people;Object.assign(camera,session.original);exposure=null;closeOverlay(false);}
     flashPhoto();finishTarget(target,choice);
     const p=modalOpen('photo-preview',!isTouch);header(p,'東港留影　／　'+String(current.year),title,false);
     const frame=el('figure',undefined,'photo-print-frame');
@@ -1083,12 +1154,12 @@ function showbeginEpilogue(){
   p.append(el('p','留一句想寫在照片旁邊的話。'));
   const input=el('textarea');input.maxLength=80;input.placeholder='寫給下一次回到東港的自己';input.value=game.lastLine||'';input.setAttribute('aria-label','相冊最後一句話');
   const choices=el('div',undefined,'buttonline');
-  farewellNotes.forEach(line=>choices.append(btn(line,()=>{input.value=line;input.focus();},'small')));
+  farewellNotes.forEach(line=>choices.append(btn(line,()=>{input.value=HarborText.text(line);input.focus();},'small')));
   const buttons=el('div',undefined,'buttonline');
   buttons.append(btn('收好相冊，踏上回程',()=>{game.lastLine=input.value.trim()||farewellNotes[0];game.closingPage=0;startClosing();},'primary'));
   p.append(input,choices,buttons);
 }
-const closingPages=["回到臺北之後，把鑰匙放好，我就拿起手機。手指在「阿公」兩個字上面，停了好一會兒。", "「你到了，記得打給我。」我知道後面沒了，還是把手機貼在耳邊，多等了一下。", "過了一下，換我打給姑姑。「我到了啦。」她那邊傳來鍋蓋碰到灶臺的聲音。", "「有吃沒？飯湯放你袋子最底下，拿出來熱喔。」", "我蹲下來翻背包。真的有，還用橡皮筋繞了 2 圈。", "我把湯倒進鍋裡，把我們的合照靠在桌邊。「阿公，我到了。」這一次，我說完，坐下來把飯吃了。"];
+const closingPages=["回到臺北之後，把鑰匙放好，我就拿起手機。手指在阿公兩個字上面，停了好一會兒。", "你到了，記得打給我。我知道後面沒了，卻還是把手機貼在耳邊，多等了一下。", "過了一下，換我打給姑姑。「我到了啦。」她那邊傳來鍋蓋碰到灶臺的聲音。", "「有吃沒？飯湯放你袋子最底下，拿出來熱喔。」", "我蹲下來翻背包。還真的有，還用橡皮筋繞了兩圈。", "我把湯倒進鍋裡，把我們的合照靠在桌邊。阿公，我到了。這一次，我說完，坐下來把飯給吃了。"];
 function startClosing(){
   sceneChange(()=>{
     if(modal)closeOverlay();
@@ -1400,6 +1471,8 @@ function showSpaceEasterEgg(){
   easterState={t:0,last:null,shot:-1,index:-1,subIdx:'',shotFade,sub,meta,done:false,thrustOn:false,hold:.48};
   Voice.warm(...EASTER_TAKES.map(e=>e.id));
   switchEasterShot(0);
+  Object.assign(camera,shotCamera(-4.11,2.35,13.49,-.48,1.44,23.45));
+  shotFade.style.transition='none';
 }
 
 function switchEasterShot(idx){
@@ -1421,32 +1494,35 @@ function switchEasterShot(idx){
     setView({zone:'easter_space',style:'space',year:2024,spawn:[0,2.8,0,-.06,2.1]});
     soundscape('none');
   }else if(idx===4){
-    // Keep 3D Earth visible & centered in frame; hide CubeSat meshes as it becomes the golden star
-    if(sceneView?.customDraws)for(const d of sceneView.customDraws)if(d.id!=='earth')d.hidden=true;
+    easterState.meta.style.opacity="0";
   }
 }
 
 // In-take caption offsets were checked against the recorded words.
-// Motion keys refer to the original 3D animation, never to a deadline for speech.
+// The camera runs in seconds, including the recorded pause between takes.
 const EASTER_TAKES=[
-  {id:'S192',from:0,to:3.6,gap:.14,cues:[
+  {id:'S192',gap:.14,cues:[
     [0,'2024 年，送完王船，'],[2.52,'人們從焦黑的餘燼裡，']]},
-  {id:'S193',from:3.6,to:8.5,gap:.38,cues:[
+  {id:'S193',gap:.38,cues:[
     [0,'撿起一小塊王船餘木，'],[2.12,'小心安放進台灣自主研發的立方衛星。']]},
-  {id:'S194',from:8.5,to:11.7,gap:.25,cues:[
+  {id:'S194',gap:.25,cues:[
     [0,'2026 年 7 月 7 日，'],[2.22,'王爺公伴隨王船木，準備搭乘火箭升空。']]},
-  {id:'S195',from:11.7,to:15.25,gap:.26,cues:[
+  {id:'S195',gap:.26,cues:[
     [0,'美國加州范登堡太空軍事基地，'],[2.9,'立方衛星搭載 SpaceX 的「Falcon 9」火箭，'],[6.66,'準備啟程。']]},
-  {id:'S196',from:15.25,to:23.5,gap:.31,ignition:1.88,cues:[
+  {id:'S196',gap:.31,ignition:1.88,cues:[
     [0,'下午 3 點 12 分，'],[1.58,'火箭點火升空。'],[3.52,'東港的王船餘木，第一次劃破天際，飛向宇宙。']]},
-  {id:'S197',from:23.5,to:31,gap:.52,cues:[
+  {id:'S197',gap:.52,cues:[
     [0,'進入軌道後，'],[1.38,'台灣自主研發的立方衛星將展開太陽能翼，'],[6.4,'帶著東港的祝福在星海間前行。']]},
-  {id:'S198',from:31,to:37,gap:1.85,cues:[
+  {id:'S198',gap:1.85,cues:[
     [0,'也許，阿公也會跟王爺一起，'],[3.35,'化作宇宙間的一顆星，'],[5.57,'日夜在天空中守護著我們。']]}
 ];
 function startEasterLine(st){
   const index=++st.index,take=EASTER_TAKES[index];
   st.hold=null;
+  if(index===2&&typeof buildEarthMesh==='function'){
+    const build=()=>{if(st===easterState&&st.index<5&&!st.earth)st.earth=buildEarthMesh()};
+    if(window.requestIdleCallback)window.requestIdleCallback(build,{timeout:3500});else setTimeout(build,1100);
+  }
   st.clip=Voice.play(take.id,()=>{
     if(easterState!==st||st.index!==index)return;
     st.hold=take.gap;
@@ -1466,20 +1542,15 @@ function drawEasterEgg(now){
   }
   const i=st.index,take=EASTER_TAKES[i],length=st.clip.duration;
   const elapsed=st.hold==null?Voice.position(st.clip):length;
-  const progress=clamp(elapsed/length,0,1);
-  let t=lerp(take.from,take.to,progress);
-  if(take.ignition){
-    t=elapsed<take.ignition?lerp(take.from,16,elapsed/take.ignition)
-      :lerp(16,take.to,(elapsed-take.ignition)/(length-take.ignition));
-  }
-  if(i===6&&st.hold!=null){
-    t=37+2*clamp(1-st.hold/take.gap,0,1);
-    if(st.hold<1.25)st.sub.classList.add('fading');
-  }
-  st.t=t;
+  if(i===6&&st.hold!=null&&st.hold<1.25)st.sub.classList.add('fading');
+  const tail=st.hold==null?0:clamp(take.gap-st.hold,0,take.gap);
+  st.fxTime=(st.fxTime||0)+dt;
+  st.t=st.fxTime;
+  st.launchAge=i===4?Math.max(0,elapsed+tail-take.ignition):0;
+  st.finalAge=i===6?elapsed+tail:0;
   const targetShot=i<2?0:i<4||i===4&&elapsed<take.ignition?1:i===4?2:i===5?3:4;
   if(targetShot!==st.shot){
-    if(targetShot!==2&&!settings.reduced){
+    if([1,3].includes(targetShot)&&!settings.reduced){
       st.shotFade.animate([{opacity:.92},{opacity:0}],{duration:410,easing:'ease-out'});
     }
     switchEasterShot(targetShot);
@@ -1489,80 +1560,63 @@ function drawEasterEgg(now){
   const key=i+'-'+part;
   if(st.subIdx!==key&&st.hold==null){
     st.subIdx=key;
-    st.sub.textContent=take.cues[part][1];
+    st.sub.textContent=HarborText.text(take.cues[part][1]);
     st.sub.classList.toggle('finale',i===6);
     st.sub.classList.remove('fading');
   }
 
-  // Camera & 3D animation choreography per shot
+  // Camera motion runs through breaths. Speech alone selects caption and cut points.
+  const holdTime=tail;
+  const sampled=elapsed+holdTime;
+  // Audio time can be quantized by the browser. Interpolate between samples.
+  if(st.motionIndex!==i){st.motionIndex=i;st.motionTime=sampled}
+  else{
+    const estimate=st.motionTime+dt;
+    st.motionTime=Math.max(st.motionTime,Math.abs(sampled-estimate)>.15?sampled:lerp(estimate,sampled,Math.min(1,dt*10)));
+  }
+  const cueTime=clamp(st.motionTime,0,length+take.gap);
+  const span=n=>VOICE_TRACKS[EASTER_TAKES[n].id][1]+EASTER_TAKES[n].gap;
+  const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+  const ramp=x=>x*.36+smooth(x)*.64;
+  const move=(x,y,z,ax,ay,az)=>{Object.assign(camera,{x,y,z});aimAt(ax,ay,az)};
+  const narrow=drawWidth<drawHeight;
   if(st.shot===0){
-    const u=clamp(t/8.5,0,1);
-    camera.x=lerp(-5.6,-2.4,u);
-    camera.y=lerp(2.15,1.58,u);
-    camera.z=lerp(15.2,17.3,u);
-    aimAt(lerp(-.5,-1.4,u),lerp(1.35,.92,u),lerp(24.5,19.4,u));
+    const u=ramp(((i?span(0):0)+cueTime)/(span(0)+span(1)));
+    // Approach the table from the open side, clear of the family at left.
+    const theta=-.43+.66*u,r=lerp(6.5,1.26,u);
+    move(-1.4+r*Math.sin(theta),lerp(2.35,1.26,u),19.4-r*Math.cos(theta),-1.4+.92*(1-u),1.44-.56*u,19.4+4.05*(1-u)**3);
   }else if(st.shot===1){
-    const u=clamp((t-8.5)/7.5,0,1);
-    const ang=lerp(-.48,.22,u);
-    camera.x=Math.sin(ang)*22;
-    camera.z=26-Math.cos(ang)*22;
-    camera.y=lerp(2.6,12.5,u);
-    aimAt(0,lerp(9.0,18.5,u),26.0);
+    const u=ramp(((i>2?span(2):0)+(i>3?span(3):0)+cueTime)/(span(2)+span(3)+1.88));
+    const theta=-.57+.82*u,r=lerp(37,29,u);
+    move(Math.sin(theta)*r,3.1+10*u,26-Math.cos(theta)*r,0,13.9+1.1*u,26);
   }else if(st.shot===2){
-    const lt=Math.max(0,t-16.0);
-    const f9=sceneView?.customDraws?.[0];
-    const lift=lt*lt*2.35;
-    if(f9){
-      f9.y=2.0+lift;
-      f9.tilt=clamp((lt-2.4)*.035,0,.18);
-    }
-    const shake=lt<4.2?(1-lt/4.2)*.14:0;
-    camera.x=14.5+Math.sin(t*43)*shake;
-    camera.y=3.4+Math.cos(t*51)*shake;
-    camera.z=5.5;
-    aimAt(0,Math.min(72,10.5+lift*.88),26.0);
-  }else if(st.shot===3){
-    const u=clamp((t-23.5)/7.5,0,1);
-    const draws=sceneView?.customDraws;
-    if(draws&&draws.length>=4){
-      draws[0].angle=.12+u*.22;
-      draws[0].y=-11.6;
-      const rot=.35+u*1.15;
-      const unfold=clamp((u-.38)/.27,0,1);
-      draws[1].angle=rot;draws[1].tilt=.18+Math.sin(t*.7)*.05;
-      draws[2].angle=rot;draws[2].tilt=draws[1].tilt;draws[2].unfold=Math.max(.08,unfold);
-      draws[3].angle=rot;draws[3].tilt=draws[1].tilt;draws[3].unfold=Math.max(.08,unfold);
-      draws[1].y=1.65+Math.sin(t*.9)*.12;
-      draws[2].y=draws[1].y;draws[3].y=draws[1].y;
-    }
-    camera.x=lerp(-2.2,2.2,u);
-    camera.y=lerp(2.5,2.0,u);
-    camera.z=lerp(3.2,4.2,u);
-    aimAt(0,1.2,9.5);
-  }else if(st.shot===4){
-    const u=clamp((t-31.0)/8.0,0,1);
-    const earth=sceneView?.customDraws?.[0];
-    if(earth){
-      earth.angle=.34+u*.26;
-      earth.y=lerp(-11.6,-5.8,u);
-      earth.z=28.5;
-    }
-    camera.x=0;
-    camera.y=lerp(2.0,.8,u);
-    camera.z=lerp(1.5,-13.5,u);
-    aimAt(0,lerp(-4.2,-2.4,u),28.5);
-    if(t>=37.0){
-      st.shotFade.style.transition='opacity 1.8s ease';
-      st.shotFade.style.opacity='1';
-      st.meta.style.opacity='0';
-    }
-    if(st.hold!=null&&st.hold<=0&&!st.done){
-      st.done=true;
-      stopRocketThrust();
-      easterState=null;
-      endingRail();
+    const sec=Math.max(0,cueTime-take.ignition);
+    const lift=1.52*sec*sec,rocket=sceneView.customDraws[0];
+    rocket.y=2+lift;rocket.tilt=0;
+    const distance=29+.52*sec*sec,theta=.25+.036*sec;
+    move(Math.sin(theta)*distance,13.1+.44*lift,26-Math.cos(theta)*distance,0,15+lift,26);
+    if(!settings.reduced)camera.pitch+=Math.sin(sec*41)*.0025*Math.sin(Math.min(1,sec)*PI/2)*Math.exp(-.7*sec);
+  }else if(st.shot===3||st.shot===4){
+    const [earth,...craft]=sceneView.customDraws;
+    const orbit=i===5?cueTime:span(5)+cueTime;
+    const u=clamp(orbit/span(5),0,1),v=i===6?clamp(cueTime/span(6),0,1):0;
+    const depart=smooth(v/.72),fold=1-smooth((orbit-3.65)/2.48);
+    earth.y=-11.6+4.4*depart;earth.angle=.12+.029*orbit;
+    craft.forEach((obj,n)=>{
+      obj.scale=1-smooth((v-.18)/.35);obj.hidden=obj.scale<.002;obj.angle=-.42+.084*orbit;
+      obj.y=1.55+Math.sin(orbit*.74)*.10+depart*6;obj.z=9.5+depart*11;
+      obj.tilt=.28+.06*Math.sin(.5*orbit)+(n===1?1:n===2?-1:0)*fold*1.46;
+      obj.unfold=1;
+    });
+    const r=(narrow?12.2:6.35)+1.18*u+14*depart;
+    const a=-.34+.54*u-.16*depart;
+    move(r*Math.sin(a),3.15-.86*u-1.8*depart,9.5-r*Math.cos(a),0,1.44-.35*u-3.66*depart,9.5+19*depart);
+    if(i===6&&st.hold!=null){
+      st.shotFade.style.opacity=String(smooth(holdTime/take.gap));
+      if(st.hold<=0&&!st.done){st.done=true;stopRocketThrust();easterState=null;endingRail()}
     }
   }
+
 }
 
 function endingRail(){sceneChange(()=>showendingRail());}
@@ -1616,7 +1670,7 @@ function profileForm(continuation){
   const editing=typeof continuation==='function';
   const p=modalOpen('profile');header(p,'藍布相冊　／　扉頁','這本相冊，寫誰的名字？');
   const form=el('form');form.className='identity';
-  const name=el('input');name.required=true;name.maxLength=18;name.placeholder='你的名字或暱稱';name.autocomplete='off';
+  const name=el('input');name.required=true;name.maxLength=18;name.placeholder=HarborText.text('你的名字或暱稱');name.autocomplete='off';
   if(editing)name.value=game.profile?.name||'林予安';
   const n=el('label','姓名');n.append(name);
   const start=el('button',editing?'繼續我的旅程':'闔上相冊，準備出發','primary');
@@ -1704,6 +1758,10 @@ function resume(){
   if(!renderer){showRenderError();return;}
   soundInit();prepareProfile(()=>{
   $('title').hidden=true;
+  if(['album','epilogue','closing','credits','finished'].includes(game.segment)&&!yearsReady.get(2024)?.finished){
+    mode='chapter';cinema('chapterFilm').append(el('p','正在準備這一年的旅程…','mediaWait'));
+    ensureYear(2024).then(()=>{if(mode==='chapter')({album:()=>albumFilm(beginEpilogue),closing:startClosing,credits:startCredits,finished:endingRail,epilogue:beginEpilogue})[game.segment]()});return;
+  }
   if(game.segment==='album'){albumFilm(beginEpilogue);return;}
   if(game.segment==='closing'){startClosing();return;}
   if(game.segment==='credits'){startCredits();return;}
@@ -1804,33 +1862,51 @@ function chapterList(year){
  }
  if(year===2018) {music.add('launch');pics.add(coverURL)}
  if(year===2021)music.add('empty');
- if(year===2024){music.add('album');pics.add(NTNU_LOGO);pics.add(DIGI_LOGO)}
+ if(year===2023)music.add('empty');
+ if(year===2024){music.add('credits');music.add('album');pics.add(NTNU_LOGO);pics.add(DIGI_LOGO)}
  return {pics,music}
 }
 async function fillYear(year,dock){
  const {pics,music}=chapterList(year),tasks=[];
- if(location.protocol==='file:')return true;
- function add(weight,run){tasks.push({weight,run,part:0})}
- if(year===2018){
+ const local=location.protocol==='file:';
+ function add(weight,run,required=false,voice=false){tasks.push({weight,run,required,voice,part:0})}
+ const packs={2018:'intro rail street18 craft18 walk18 home18 sea18',2021:'start21 home21 flow21 people21 sea21 back21',2023:'memorial',2024:'start24 street24 storm24 update24 march24 sea24 home24 album closing easter'};
+ for(const key of packs[year].split(' '))add(2,()=>Voice.pack(key),true,true);
+ if(!local&&year!==2023)add(4,()=>ProcessionBand.preload(),true);
+ if(!local&&year===2018){
   const [preferred,other]=movieChoices();
   add(32,report=>fetchMedia(preferred,report).catch(()=>fetchMedia(other,report)));
   Voice.warm('S001','S002','S003');
  }
- for(const key of music)add(4,()=>bytesFor(key));
- for(const pic of pics)add(1,report=>cachePicture(pic,report));
+ if(!local)for(const key of music)add(4,()=>bytesFor(key),true);
+ if(!local)for(const pic of pics)add(1,report=>cachePicture(pic,report));
  const total=tasks.reduce((s,t)=>s+t.weight,0);
- await Promise.all(tasks.map(async t=>{
+ let cursor=0;
+ async function worker(){
+  while(cursor<tasks.length){
+   const t=tasks[cursor++];
    const report=p=>{
     t.part=Math.max(t.part,p);
     dock?.update(4+94*tasks.reduce((s,q)=>s+q.part*q.weight,0)/total)
    };
    try{await t.run(report)}
    catch(e){
-    try{await t.run(report)}
+    try{if(t.voice)throw e;await t.run(report)}
     catch(err){console.warn('部分素材將在播放時重試',err);t.failed=true}
    }
    report(1)
- }));
+  }
+ }
+ await Promise.all(Array.from({length:3},worker));
+ if(!local&&audioCtx&&settings.music){
+   const cue=({2018:'launch',2021:'still',2023:'empty',2024:'gale'})[year];
+   // When the player is ready to enter, decode only the first cue, not a full year's PCM.
+   if(mode==='chapter')try{await readTrack(cue)}catch{tasks.push({failed:true,required:true})}
+ }
+ if(audioCtx&&channelVolume('cast')){
+   const first={2018:'S001',2021:'S066',2023:'S114',2024:'S120'}[year];
+   try{await Voice.getBuffer(first)}catch{tasks.push({failed:true,required:true})}
+ }
  if(year===2018){
   const v=prepareFlight().video;
   if(v.readyState<2&&!v.error)await new Promise(resolve=>{
@@ -1839,11 +1915,12 @@ async function fillYear(year,dock){
    v.addEventListener('loadeddata',done);v.addEventListener('error',done)
   })
  }
- return tasks.every(t=>!t.failed)
+ dock.audioMissing=tasks.some(t=>t.required&&t.failed);
+ return !dock.audioMissing
 }
 // A chapter can attach to an in-flight boot request without resending any files.
 function loadYear(year,visible=false){
- if(![2018,2021,2024].includes(year))return Promise.resolve();
+ if(![2018,2021,2023,2024].includes(year))return Promise.resolve();
  let batch=yearsReady.get(year);
  if(!batch){
    batch={progress:3,watchers:new Set(),update(n){
@@ -1851,12 +1928,31 @@ function loadYear(year,visible=false){
    }};
    yearsReady.set(year,batch);
    batch.ready=fillYear(year,batch).catch(e=>{console.warn('年份媒體預載',e);return false});
-   batch.ready.then(ok=>{if(!ok)yearsReady.delete(year)})
+   batch.ready.then(ok=>{batch.finished=ok;if(!ok)yearsReady.delete(year)})
  }
  const dock=visible?window.GameLoading?.begin():null;
- if(!dock)return batch.ready;
+ if(!dock||batch.finished){dock?.done();return batch.ready;}
  batch.watchers.add(dock);dock.update(batch.progress);
  return batch.ready.finally(()=>{batch.watchers.delete(dock);dock.done()})
+}
+async function ensureYear(year){
+ const batch=yearsReady.get(year);
+ if(batch?.finished)return true;
+ const ready=await loadYear(year,true);
+ if(ready!==false||mode!=='chapter')return ready;
+ const parent=$('cinema');
+ const prior=[...parent.children];
+ prior.forEach(el=>el.hidden=true);
+ return new Promise(resolve=>{
+   const wrap=el('div',undefined,'retryMedia');
+   const exit=retry=>{
+     wrap.remove();prior.forEach(el=>el.hidden=false);
+     if(!retry)yearsReady.set(year,{finished:true,ready:Promise.resolve(true)});
+     resolve(retry?ensureYear(year):false)
+   };
+   wrap.append(el('p','音訊尚未載入完整。'),btn('重試音訊',()=>exit(true),'primary'),btn('先用現有素材繼續',()=>exit(false),'quiet'));
+   parent.append(wrap);wrap.querySelector('button').focus()
+ })
 }
 function preloadOpening(){
  const year=testYear||2018;
@@ -1896,12 +1992,12 @@ const chapterWords={
   2018:[
     '我叫林予安，我 20 歲，東港人。',
     '東港是乘載我童年的故鄉，臺北是我長大讀書的地方。\n今年，老師給了一份作業，用影像記錄與家鄉有關的故事。',
-    '當我告訴阿公，電話那頭傳來熟悉的聲音：\n「回來！阿公帶你去看船。」'
+    '當我告訴阿公，電話那頭傳來熟悉的聲音：\n「你若轉來，阿公帶你去看船。」'
   ],
   2021:[
     '三年前跟阿公約好的下一科總算是到了！',
-    '這次下車，隔著口罩，我差點沒認出來特地來等我的姑姑。',
-    '她接過背包說：「阿公在家等，你上街前先回去給他看一下。」'
+    '這次下車，隔著口罩，我差點沒有認出來特地來等我的姑姑。',
+    '她接過背包說：「阿公在家等，你上街之前先回去給他看一下。」'
   ],
   2023:[
     '後來，日子繼續往前。\n就在 2023 年，阿公離開了我們……',
@@ -1910,7 +2006,7 @@ const chapterWords={
   2024:[
     '又過了三年，東港再度迎王。\n我，26 歲，還是在林邊下車。',
     '姑姑一樣把車門打開。\n我照舊往裡面坐，\n才想起今年不用留位子給誰了。',
-    '經過東港街口，姑姑把車窗搖下來。\n廟前在試鑼，收音機裡正在報颱風。'
+    '經過東港的街口，姑姑把車窗搖下來，\n廟前正在試鑼，收音機裡面正在報颱風。'
   ]
 };
 // Keep this prologue separate from the chapter card and the Taipei closing shots.
@@ -1940,20 +2036,23 @@ function showChapterCard(year,after){
   const takes=chapterVoices[year];
   const root=cinema('chapterFilm'),page=btn('',turn,'chapterPage');root.append(page);
   let i=0,finished=false,done=false;
-  const ready=loadYear(year,true).then(ok=>{done=true;if(ok===false&&page.isConnected)showToast("部分素材暫時無法載入，播放時會再試一次。")});
+  page.disabled=true;page.textContent='正在準備這一年的旅程…';
+  const ready=ensureYear(year).then(ok=>{done=true;
+    if(page.isConnected&&mode==='chapter'){page.disabled=false;show();page.focus({preventScroll:true})}
+    if(ok===false&&page.isConnected)showToast("部分素材暫時無法載入，播放時會再試一次。")});
   function show(){
     Voice.play(takes[i]);Voice.warm(takes[i+1]);
     const cp=el('p',chapterWords[year][i]);cp.style.whiteSpace='pre-line';page.replaceChildren(el('small',year+'　／　'+years[year]),cp,el('i',isTouch?'輕點繼續':'點擊或按空白鍵繼續'));
   }
   function turn(){
-    if(finished||fadeBusy)return;
+    if(finished||fadeBusy||!done)return;
     if(++i<chapterWords[year].length){show();return;}
     finished=true;stopVoice();
     if(after!==openingMessage&&!isTouch){autoRelock=true;lockPointer(true,true);}
     if(!done)page.querySelector('i').textContent='正在準備這一年的旅程…';
     ready.then(()=>{if(page.isConnected&&mode==='chapter')sceneChange(after)});
   }
-  show();page.focus({preventScroll:true});return page;
+  return page;
 }
 function intro(){sceneChange(()=>chapterFilm(2018,openingMessage));}
 function enterScene(index,announce){
@@ -1961,7 +2060,12 @@ function enterScene(index,announce){
   const cards=scene.id==='home21'||scene.id==='street24'||(scene.id==='street18'&&game.replayYear===2018);
   sceneChange(()=>{
     if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce);});
-    else {loadYear(year);openScene(index,announce)}
+    else if(yearsReady.get(year)?.finished)openScene(index,announce);
+    else {
+      mode='chapter';clearSceneUi();$('title').hidden=true;
+      cinema('chapterFilm').append(el('p','正在準備這一年的旅程…','mediaWait'));
+      ensureYear(year).then(()=>{if(mode==='chapter')openScene(index,announce)})
+    }
   });
 }
 function turnToTV(target,ready){
@@ -2125,7 +2229,7 @@ function showmemorial(next){
     if(!live())return;
     setView({id:'familyVigil',zone:'house',style:'house',year:2023,spawn:[-.12,4.26,-.81,-.04,1.39],actors:[present('aunt',2.68,5.42,{seated:true,angle:-PI/2})]});
     aimAt(-2.40,.95,6.37);drawScene();altar.hidden=true;r.classList.add('at-table');
-    read('S119','飯桌上還留著阿公平常坐的那個空位。姑姑端湯出來，照舊從那個位子旁邊繞過去。我伸手把鍋蓋接過來。',go);
+    read('S119','飯桌上還留著阿公平常坐的那個空位。姑姑端湯出來，照舊從那個位子旁邊繞過去，而我伸手把鍋蓋給接過來。',go);
   }));
 }
 function albumFilm(next){sceneChange(()=>showalbumFilm(next))}
@@ -2134,9 +2238,9 @@ function showalbumFilm(next){
   const root=cinema('film albumFilm');root.setAttribute('aria-label','翻閱林予安的家庭相冊');
   const book=el('div',undefined,'album-book');root.append(book);
   const types=[
-    [{image:game.memories[2018]?.image,day:'01　2018　街口',words:'我伸出手，想把整艘船拍進去。洗出來才發現，阿公一直看著我。'},
-      {image:game.tablePhoto,day:'02　2018　飯桌',words:'拍完了沒？湯涼了喔。那時候我哪知道，連這一句也會想念。'}],
-    [{image:storyPhoto(2021),day:'03　2021　家裡',words:'他把手慢慢舉起來。我按下快門，忘了告訴他，這張我最喜歡。'},
+    [{image:game.memories[2018]?.image,day:'01　2018　街口',words:'我伸出手，想把整艘船都拍進去。洗出來才發現，阿公一直在看著我。'},
+      {image:game.tablePhoto,day:'02　2018　飯桌',words:'拍完了沒？湯涼了喔。那個時候我怎麼會知道，連這一句也會想念。'}],
+    [{image:storyPhoto(2021),day:'03　2021　家裡',words:'阿公把手輕輕地舉下來。我按下了快門，忘了告訴他，這張我最喜歡。'},
       {image:portraitPhoto(),day:'04　留下來的笑',words:'姑姑從合照裡，放大了阿公坐在我旁邊的樣子。'}],
     [{day:'05　寫在背頁',words:'「到了，打給我。」\n字是阿公用鉛筆留的。',note:true},
       {image:game.memories[2024]?.image,day:'06　2024　王船旁',words:'表妹往旁邊挪了半步，我才站得進去。阿公，你教我留的位置，這次夠我們 4 個人了。'}]
@@ -2237,10 +2341,10 @@ function showtrainRide(){
   Voice.warm('S007','S010','S011');
   setView({zone:'rail',style:'train',year:2018,spawn:[.90,1.68,.85,-.06,1.48]});
   const r=cinema('glass rail-stop');const body=el('div',undefined,'cinema-bottom');
-  const words='下一站，林邊火車站。下車旅客請提前準備。';
+  const words='下一站，林邊火車站。林邊快到了。';
   const tp=el('p','聽到廣播，我將放在腳邊的背包抱在懷裡。\n窗外的風景緩緩掠過，離東港又近了一點。');tp.style.whiteSpace='pre-line';body.append(el('span','南下自強號　／　到站廣播','kicker'),el('h2',words),tp);
   const row=el('div',undefined,'row');
-  const ack=btn('傳訊息：即將到站',()=>{stopVoice();ack.disabled=true;ack.textContent='已回覆姑姑';chat('我快到了，看到站牌再跟妳說。',true);ack.classList.remove('primary');bag.classList.add('primary');bag.disabled=false;},'primary');
+  const ack=btn('傳訊息：即將到站',()=>{ack.disabled=true;ack.textContent='已回覆姑姑';chat('我快到了，看到站牌再跟妳說。',true);ack.classList.remove('primary');bag.classList.add('primary');bag.disabled=false;},'primary');
   const bag=btn('拿起背包',()=>{bag.disabled=true;r.hidden=true;runAction('bag',()=>{endShot();r.hidden=false;bag.textContent='已背好背包';bag.classList.remove('primary');drop.classList.add('primary');drop.disabled=false;drop.focus();});});bag.disabled=true;
   const drop=btn('準備下車',station);drop.disabled=true;
   row.append(ack,bag,drop);
@@ -2388,7 +2492,7 @@ function useTarget(target){
     }else actor.angle=look;
   }
   const talk=()=>beginDialogue(target.lines,{choice:target.choice,archiveId:target.id,then:choice=>{
-    if(target.ritual){beginRitual(target);return;}
+    if(target.ritual){restoreFaces();beginRitual(target);return;}
     if(choice&&target.choice?.effect)game.notes[target.choice.effect]=choice;
     if(target.photo){stagePhoto(target,choice);return;}
     const end=()=>finishTarget(target,choice);
@@ -2397,7 +2501,7 @@ function useTarget(target){
   }});
   activeShot={view:sceneView,origin:{...camera},changed:target.lines?.[0]?.device==='tv'};
   if(!target.lines?.[0]?.device&&!gestureCues[target.id]?.[0]){
-    if(actor){aimAt(actor.x,actor.seated?.95:(actor.person==='kid'?.78:actor.person==='child'?.90:1.00),actor.z);activeShot.changed=true;}
+    if(actor&&target.lines?.[0]?.speaker===actor.person){aimAt(actor.x,actor.seated?.95:(actor.person==='kid'?.78:actor.person==='child'?.90:1.00),actor.z);activeShot.changed=true;}
     if(['hull','paint','rig'].includes(target.id)){Object.assign(camera,detailCamera(target.id));activeShot.changed=true;}
   }
   if(target.lines?.[0]?.device==='tv')turnToTV(target,talk);else talk();
@@ -2511,7 +2615,7 @@ function alignTags(){
   }
   activeTarget=choices[0]?.t||null;
   const action=$('interaction');action.hidden=!activeTarget;
-  if(activeTarget){const label=`${isTouch?'':'E　'}${activeTarget.label}`;if(action.textContent!==label)action.textContent=label;}
+  if(activeTarget){const label=`${isTouch?'':'E　'}${activeTarget.label}`;const translated=HarborText.text(label);if(action.textContent!==translated)action.textContent=translated;}
   $('crosshair').classList.toggle('hot',!!activeTarget);
   if(visualTime>markTime)$('compass-tip').hidden=true;
 }
@@ -2694,7 +2798,7 @@ function handleItem(id,to,{half=.16,both=true,release=false,lift=.04,ms=650,afte
   },()=>{place(item,dest);if(release)letGo();after?.(item);done();});
 }
 function endShot(){
-  const s=activeShot;letGo();
+  const s=activeShot;restoreFaces();letGo();
   if(s&&s.view===sceneView){
     if(seatedAtTable){Object.assign(camera,seatView());camera.baseY=camera.y;}
     else if(s.changed)Object.assign(camera,s.origin);
@@ -2754,7 +2858,7 @@ function runAction(name,complete){
       }
       runner.timer=setTimeout(()=>{
         if(gesture!==runner||sceneView!==runner.view)return;
-        gesture=null;closeOverlay(false);runner.complete();
+        gesture=null;closeOverlay(false,mode==='rail');runner.complete();
         if(!modal&&mode==='play'){
           if(seatedAtTable)standFromTable();
           returnToGame();
@@ -2932,7 +3036,8 @@ function openVessel(year=2024,returnTo='title'){
     '艉樓':{person:'craft',speaker:'榮和師',tag:'船尾',base:10},
     '桅帆':{person:'crew',speaker:'阿哲',tag:'桅帆',base:13}
   };
-  const guideWords=["兩條龍中間那個圓，是寫大千歲姓氏的地方。這一科，寫的是「盧」。", "兩條龍中間那個圓，是寫大千歲姓氏的地方。這一科，寫的是「封」。", "兩條龍中間那個圓，是寫大千歲姓氏的地方。這一科，寫的是「鄭」。", "看這條青綠色的龍，從船眼旁邊一路往上繞。轉到斜前方，還能看出船眼凸了多少。", "辛丑這一科，藍白色的眼圈裡還有一圈紅。再靠近一點，正中央那個小紅點就看得見了。", "船眼旁的龍鱗帶著青灰色，底下又有一條綠龍。隔著三道彩帶，你找得到牠嗎？", "紅框裡一格一格都是人物。往下看，黃、粉紅、青綠三道色帶一路跟著船身彎。", "看完畫裡的人，再看看站在船舷上的水手爺。轉高一點，就能看見他們排在哪裡。", "這幾幅畫跟著船舷一起往上翹。遊戲把人物簡化了，點「實船照片」可以細看原畫。", "從後面看，最上面那片有彩繪的板叫後鏡。再往下，船舵就在船尾正中央。", "你把整艘船轉過來看看。船頭有前鏡，船尾也有後鏡，兩端的畫和形狀都不一樣。", "從這裡可以往甲板裡看。後頭是大公厝，前面排著五個龕位的，就是五王厝。", "在街上你是看不到這三面帆。到了海邊之後，帆才慢慢升起來。你看，中間那支最高。", "你從側面看，帆幾乎只剩一條線。到了船尾，三面帆的弧度就看得清楚了。", "那年遇到颱風，一直等到十月五日清晨，才在海邊看到王船揚帆。"];
+  (async()=>{for(let n=1;n<=5&&vesselRoom===v;n++)await Voice.pack('vessel'+n).catch(()=>{})})();
+  const guideWords=["兩條龍中間那個圓，是寫大千歲姓氏的地方。這一科，寫的是「盧」。", "兩條龍中間那個圓，寫的是大千歲姓氏的地方。這一科，寫的是封。", "兩條龍中間那個圓，是寫大千歲姓氏的地方。這一科，寫的是「鄭」。", "看這條青色的龍，從船眼旁邊一路往上繞。轉到斜前方，還可以看到船眼凸了多少。", "辛丑這一科，藍白色的眼圈裡還有一圈紅。再靠近一點，正中央那個小紅點就看得見了。", "船眼旁的龍鱗帶著青灰色，底下又有一條綠龍。隔著三道彩帶，你找得到牠嗎？", "紅框裡一格一格都是人物。往下看，黃、粉紅、青綠三道色帶一路跟著船身彎。", "看完畫裡的人，再看看站在船舷上的水手爺。轉高一點，就能看見他們排在哪裡。", "這幾幅畫跟著船舷一起往上翹。遊戲把人物簡化了，點「實船照片」可以細看原畫。", "從後面看，最上面那片有彩繪的板叫後鏡。再往下，船舵就在船尾正中央。", "你把整艘船轉過來看看。船頭有前鏡，船尾也有後鏡，兩端的畫和形狀都不一樣。", "從這裡可以往甲板裡看。後頭是大公厝，前面排著五個龕位的，就是五王厝。", "在街道上，你是看不到這三面帆的啦。到了海邊，立好船架之後，帆就會慢慢升起來。欸，你看，中間那支齁是最高的。", "你從側面看，帆幾乎只剩一條線。到了船尾，三面帆的弧度就看得清楚了。", "那年遇到颱風，一直等到十月五日清晨，才在海邊看到王船揚帆。"];
 
   const guideStage=el('aside',undefined,'vessel-guide-stage');
   guideStage.hidden=true;
@@ -3016,7 +3121,7 @@ function openVessel(year=2024,returnTo='title'){
   speechBubble.onclick=()=>{
     if(isSpeaking&&fullSpeech){
       clearInterval(typeTimer);typeTimer=0;
-      speechText.textContent=fullSpeech;
+      speechText.textContent=fullSpeech;revealText(speechText);
       isSpeaking=false;
     }
   };
@@ -3041,10 +3146,10 @@ function openVessel(year=2024,returnTo='title'){
     }
     loadMiniCharacter(info.person);
     const take=info.base+[2018,2021,2024].indexOf(v.year);
-    fullSpeech=guideWords[take-1];
+    fullSpeech=HarborText.text(guideWords[take-1]);
     Voice.play('V'+String(take).padStart(3,'0'),()=>{isSpeaking=false});
     speakStart=performance.now();
-    speechText.textContent=fullSpeech;
+    speechText.textContent=fullSpeech;revealText(speechText);
     isSpeaking=!settings.reduced;
 
     if(!miniRaf)miniRaf=requestAnimationFrame(animateMiniChar);
@@ -3080,7 +3185,7 @@ function openVessel(year=2024,returnTo='title'){
     if(label==='船眼'){v.target=[4.87,2.49,-1.43];v.angle=.115;v.elev=.025;v.radius=distanceFor(4.22,3.29);}
     if(label==='艉樓'){v.target=[-4.71,2.35,-.12];v.angle=-.83;v.elev=.28;v.radius=distanceFor(9.6,7.45);}
     if(v.rig){v.target=[-.10,5.23,0];v.angle=-.34;v.elev=.074;v.radius=distanceFor(19.6,13.02);}
-    [...angles.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===label));if(!resizeOnly)syncVesselBubble();v.dirty=true;
+    [...angles.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===HarborText.text(label)));if(!resizeOnly)syncVesselBubble();v.dirty=true;
   }
   function select(y){
     warmVesselArchive(y);
@@ -3325,6 +3430,7 @@ addEventListener('keydown',event=>{
     if(key==='0'||key==='r'){event.preventDefault();resetArchiveZoom();return;}
     return;
   }
+  if(mode==='chapter'&&$('cinema').querySelector('.retryMedia'))return;
   if((mode==='chapter'||mode==='closing')&&advanceKey){event.preventDefault();if(!event.repeat)$('cinema').querySelector('.chapterPage')?.click();return;}
   if(modal==='photo-preview'&&advanceKey){
     if(!event.repeat){event.preventDefault();modalClose(true);}
@@ -3578,7 +3684,7 @@ async function bootGame(){
 
 /* === 版本號與更新日誌模組 === */
 (function initVersionAndChangelog(){
-  const GAME_VERSION = '2026/12/19';
+  const GAME_VERSION = '2026/12/20';
 
   const CHANGELOG_DATA = [
     {
@@ -3733,6 +3839,10 @@ async function bootGame(){
       '遷船隊伍加入彭致惟的北管〈千秋歲〉，樂聲隨你與嗩吶手的距離改變。',
       '設定新增「人物音效」。切換台詞時，未播完的聲音會短暫淡出。',
       '片尾彩蛋的字幕與運鏡跟隨錄音自動播放。'
+    ]},
+    {date:'2026/12/20',items:[
+      '新增簡體中文與英文，調整配音字幕、對話鏡頭和年份音訊預載。',
+      '重製彩蛋運鏡、調整北管與謝幕歌詞，簡化手機拼圖提示。'
     ]}
   ];
 
@@ -3855,7 +3965,7 @@ function setupReading(){
     return out
   }
   function fit(e){
-    if(!e.isConnected||!e.clientWidth||e.closest('[hidden]'))return;
+    if(!e.isConnected||!e.clientWidth||e.dataset.typing||HarborText.lang==='en'||e.closest('[hidden]'))return;
     if(e.children.length&&!e.firstElementChild?.classList.contains('readLine'))return;
     const old=seen.get(e),style=getComputedStyle(e),width=e.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
     if(width<90)return;

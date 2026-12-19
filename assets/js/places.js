@@ -589,7 +589,7 @@ function buildSkyDome(style){
 
 function buildEarthMesh(){
   const g=geom();
-  const R=12.6, latSteps=44, lonSteps=84;
+  const R=12.6, latSteps=renderer.isThree?44:22, lonSteps=renderer.isThree?84:42;
   const pt=(lat,lon,rad=R)=>{
     const la=lat*PI/180, lo=lon*PI/180;
     const c=Math.cos(la);
@@ -1679,9 +1679,11 @@ function joinSupper(next){
   if(current.id!=='home18'||!a||a.seated){next();return;}
   const x=a.x,z=a.z; a.patrol=null;
   const distance=Math.hypot(x+2.65,z-6.42);
-  frameMotion(950*distance,(k,t)=>{
+  const watch=shotCamera(-.25,1.27,3.9,x,1.0,z);
+  cameraMove(watch,()=>frameMotion(clamp(740*distance,850,3400),(k,t)=>{
     a.x=lerp(x,-2.65,k);a.z=lerp(z,6.42,k);a.angle=Math.atan2(-2.65-x,z-6.42);a.walkPhase=t*distance*6;
-  },()=>{seatElder(a);next();});
+    aimAt(a.x,1.03-.14*k,a.z);
+  },()=>{seatElder(a);aimAt(a.x,.92,a.z);next();}),350);
 }
 function installTelevision(view,spec,g){
   const retro=spec.year===2018,cx=retro?5.06:5.418,zc=retro?2.87:2.80,y=retro?1.54:1.43;
@@ -2137,7 +2139,7 @@ function buildView(spec) {
     view.bounds=[-40,40,-40,80];
   } else if(spec.zone==='easter_space'){
     view.customDraws=[
-      {id:'earth',mesh:buildEarthMesh(),x:0,y:-12.8,z:28.5,angle:.18,tilt:0,unfold:1},
+      {id:'earth',mesh:easterState?.earth||buildEarthMesh(),x:0,y:-12.8,z:28.5,angle:.18,tilt:0,unfold:1},
       {id:'satBody',mesh:buildCubeSatBodyMesh(),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1},
       {id:'wingL',mesh:buildSolarWingMesh(-1),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1},
       {id:'wingR',mesh:buildSolarWingMesh(1),x:0,y:1.6,z:9.5,angle:.4,tilt:.15,unfold:1}
@@ -2522,7 +2524,7 @@ function paintEasterFx(view,cam){
   }else if(shot===1||shot===2){
     // Twilight stars in upper sky
     for(let i=0;i<75;i++){
-      const sx=((i*173.7)%1)*W,sy=((i*91.3)%1)*H*.48;
+      const sx=((i*.61803399)%1)*W,sy=((i*.41421356)%1)*H*.48;
       const tw=.35+.65*Math.sin(t*2.4+i*1.9);
       ink.fillStyle=`rgba(235,244,255,${tw*(shot===2?.75:.45)})`;
       ink.fillRect(sx,sy,i%5===0?2:1.2,i%5===0?2:1.2);
@@ -2542,7 +2544,7 @@ function paintEasterFx(view,cam){
       ink.globalAlpha=1;
     }else{
       // Liftoff! Blinding Falcon 9 exhaust plume & billowing pad smoke
-      const lt=Math.max(0,t-16.0);
+      const lt=easterState.launchAge;
       const noz=project(0,ry-.2,26.0,cam);
       const base=project(0,2.2,26.0,cam);
       if(noz){
@@ -2586,9 +2588,9 @@ function paintEasterFx(view,cam){
     // Deep space starfield (skip stars behind the 3D Earth sphere)
     const earthDraw=view.customDraws?.[0];
     const ec=earthDraw?project(earthDraw.x,earthDraw.y,earthDraw.z,cam):null;
-    const er=ec?clamp((H/ec.depth)*12.8,60,H*1.4):0;
+    const er=ec?H*lensScale()[1]*.5*12.6/Math.sqrt(Math.max(1,ec.depth**2-12.6**2)):0;
     for(let i=0;i<140;i++){
-      const sx=((i*197.3+13)%1)*W,sy=((i*113.7+7)%1)*H;
+      const sx=((i*.61803399+.15+t*.00092)%1)*W,sy=((i*.41421356+.18+Math.sin(i*41)*.088)%1)*H;
       if(ec&&Math.hypot(sx-ec.x,sy-ec.y)<er*1.01)continue;
       const tw=.4+.6*Math.sin(t*1.8+i*2.3);
       const sz=i%11===0?2.1:i%4===0?1.5:1;
@@ -2607,9 +2609,11 @@ function paintEasterFx(view,cam){
     }
     // Shot 5: The CubeSat turns into a radiant warm golden star shining gently above the 3D Earth
     if(shot===4){
-      const starX=W*.52,starY=H*.29;
+      const craft=view.customDraws[1],point=craft&&project(craft.x,craft.y,craft.z,cam);
+      const drift=clamp((easterState.finalAge-4.8)/3,0,1);
+      const starX=lerp(point?.x??W*.52,W*.52,drift),starY=lerp(point?.y??H*.29,H*.29,drift);
       const pulse=.84+.16*Math.sin(t*2.6);
-      const appear=clamp((t-31.2)/1.8,0,1);
+      const appear=clamp((easterState.finalAge-1.2)/2.5,0,1);
       const sr=lerp(18,54,appear)*pulse;
       const sg=ink.createRadialGradient(starX,starY,0,starX,starY,sr*1.8);
       sg.addColorStop(0,`rgba(255,252,236,${appear})`);
@@ -2803,7 +2807,7 @@ function updateActorExpressions(){
     }
     let targetHead=actor.baseHeadTurn||0;
     if(activeLine&&!activeLine.device&&actor.person===activeLine.speaker){
-      const lookTV = conversation?.archiveId==='tv21' && actor.person==='grandpa';
+      const lookTV = activeLine.voice==='S070' && actor.person==='grandpa';
       const tx = lookTV ? 5.42 : camera.x, tz = lookTV ? 2.80 : camera.z;
       const dx=tx-actor.x,dz=tz-actor.z;
       if(Math.hypot(dx,dz)>.2){

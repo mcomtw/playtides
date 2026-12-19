@@ -15,9 +15,9 @@ function remember(map,key,value,cap){
 }
 function bytesFor(key){
  if(cueData.has(key))return remember(cueData,key,cueData.get(key),14);
- const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),32000);
+ const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),90000);
  const task=fetch(SCORE_MEDIA[key],{signal:ctl.signal}).then(r=>{
-   if(!r.ok)throw Error('music '+r.status);return r.arrayBuffer()
+   if(!r.ok||/text\/html/i.test(r.headers?.get?.('Content-Type')||''))throw Error('music '+r.status);return r.arrayBuffer()
  }).finally(()=>clearTimeout(timeout));
  task.catch(()=>{if(cueData.get(key)===task)cueData.delete(key)});
  return remember(cueData,key,task,14)
@@ -92,7 +92,7 @@ function updateScoreLevel(timeConstant){
  if(!musicPlayback)return;
  const quiet=sceneView?.ritual&&!sceneView.ritual.postview&&mode==='play';
  const speaking=Voice.audible||mode==='easter'&&channelVolume('cast')>0;
- const volume=speaking?.14:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
+ const volume=speaking?.095:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
   quiet?(sceneView.ritual.elapsed>15?.46:.21):modal==='dialogue'?.34:mode==='memorial'?.39:
   (musicKey==='album'||musicKey==='credits')?.78:current?.style==='storm'?.43:.57;
  if(volume===musicDuck)return;
@@ -129,18 +129,17 @@ function flyToLinbian(){
  const cap=el('div',undefined,'journeyCaption');
  cap.append(el('span','2018 年　・　南下','journeyDate'),el('p','我是林予安。阿公，我在回家的路上了。'));
  const state=el('span','','film-buffer');state.setAttribute('role','status');state.hidden=true;
- const skip=btn('略過影片',()=>{stopVoice();advance()},'skip-flight');skip.hidden=true;
- root.append(video,cover,cap,state,skip);syncScore();
+ root.append(video,cover,cap,state);syncScore();
  Voice.play('S005',()=>{
    if(['map','approach','rail'].includes(mode))Voice.play('S006',()=>{if(mode==='rail')Voice.play('S007')});
  });
  let ending=false,retry=null,began=false,presented=false,slow=0;
  const live=()=>mode==='map'&&video.isConnected&&!ending;
- const timer=setTimeout(()=>{if(live())skip.hidden=false},2500);
+
  function advance(){
    if(!live())return;
    if(fadeBusy){setTimeout(()=>advance(),90);return}
-   clearTimeout(timer);clearTimeout(slow);ending=true;video.pause();skip.hidden=true;retry?.remove();state.hidden=true;
+   clearTimeout(slow);ending=true;video.pause();retry?.remove();state.hidden=true;
    // Retain the last decoded frame until the next scene replaces this one.
    stationFlyby()
  }
@@ -150,7 +149,7 @@ function flyToLinbian(){
  }
  function prompt(label,fn){
    if(!live())return;
-   clearTimeout(slow);state.hidden=true;retry?.remove();skip.hidden=false;
+   clearTimeout(slow);state.hidden=true;retry?.remove();
    retry=btn(label,()=>{retry.remove();fn()},'filmPlay');root.append(retry)
  }
  function play(){
@@ -168,7 +167,7 @@ function flyToLinbian(){
  video.onerror=()=>{
    if(!live())return;
    if(slot.i===0){slot.i++;loadOther()}
-   else {clearTimeout(slow);state.hidden=true;skip.hidden=false;
+   else {clearTimeout(slow);state.hidden=true;
      // Keep the route playable on mirrors without the optional flight footage.
      slow=setTimeout(advance,3200);
    }
@@ -202,9 +201,9 @@ const ProcessionBand=(()=>{
       dx+=x;dz+=z;n++;
     }
     const d=Math.max(0,distance-1.35);
-    const amplitude=.40/(1+(d/7.4)**2)*clamp((34-distance)/10,0,1);
+    const amplitude=.20/(1+(d/7.4)**2)*clamp((34-distance)/10,0,1);
     const pan=n ? .55*(dx*Math.cos(listener.yaw)-dz*Math.sin(listener.yaw))/Math.max(n*2,Math.hypot(dx,dz)):0;
-    return {volume:amplitude*(dialogue ? .28 : 1),pan};
+    return {volume:amplitude*(dialogue ? .10 : 1),pan};
   }
   function stop(){
     const b=live;if(!b)return;
@@ -214,6 +213,16 @@ const ProcessionBand=(()=>{
     const t=audioCtx.currentTime;
     b.gain.gain.setTargetAtTime(0,t,.056);b.src.stop(t+.30);
   }
+  let recording;
+  function preload(){
+    if(recording)return recording;
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),90000);
+    recording=fetch(url,{signal:ctl.signal}).then(r=>{
+      if(!r.ok||/text\/html/i.test(r.headers?.get?.('Content-Type')||''))throw Error('band '+r.status);
+      return r.arrayBuffer()
+    }).catch(e=>{recording=null;throw e}).finally(()=>clearTimeout(timer));
+    return recording;
+  }
   async function begin(view){
     const b=live={view,abort:new AbortController(),volume:-1,panValue:0};
     if(location.protocol==='file:'){
@@ -222,11 +231,8 @@ const ProcessionBand=(()=>{
       a.play().catch(()=>{if(live===b){nextRetry=performance.now()+8000;stop()}});
       return;
     }
-    const timer=setTimeout(()=>b.abort.abort(),24000);
     try{
-      const r=await fetch(url,{signal:b.abort.signal});
-      if(!r.ok)throw Error('北管 '+r.status);
-      const bytes=await r.arrayBuffer();
+      const bytes=(await preload()).slice(0);
       if(live!==b)return;
       const buffer=await new Promise((ok,fail)=>audioCtx.decodeAudioData(bytes,ok,fail));
       if(live!==b)return;
@@ -250,8 +256,8 @@ const ProcessionBand=(()=>{
       src.onended=()=>{src.disconnect();b.pan?.disconnect();gain.disconnect()};
       src.start();
     }catch(e){
-      if(live===b){console.warn('北管暫時無法播放',e);nextRetry=performance.now()+10000;stop()}
-    }finally{clearTimeout(timer)}
+      if(live===b){recording=null;console.warn('北管暫時無法播放',e);nextRetry=performance.now()+10000;stop()}
+    }
   }
   function update(){
     const view=mode==='play'&&!vesselRoom&&sceneView?.suonaPlayers?.length?sceneView:null;
@@ -259,11 +265,11 @@ const ProcessionBand=(()=>{
     if(!view||!audioCtx||audioCtx.state!=='running'||document.hidden)return;
     if(!live&&channelVolume('effects')&&performance.now()>=nextRetry)begin(view);
     const b=live;if(!b||(!b.gain&&!b.local))return;
-    const {volume,pan}=mix(view.suonaPlayers,camera,Voice.audible);
+    const {volume,pan}=mix(view.suonaPlayers,camera,Voice.audible||modal==="dialogue");
     const target=modal&& !['dialogue','handling','shutter','photo-preview'].includes(modal)?0:volume;
     if(b.local){
       const a=b.local;
-      a.volume=clamp(a.volume+(target*channelVolume('effects')-a.volume)*.14,0,.40);
+      a.volume=clamp(a.volume+(target*channelVolume('effects')-a.volume)*.14,0,.20);
       if(a.paused&&!document.hidden)a.play().catch(()=>{});
       return;
     }
@@ -275,5 +281,5 @@ const ProcessionBand=(()=>{
     }
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)live?.local?.pause()});
-  return {update,stop,mix};
+  return {preload,update,stop,mix};
 })();

@@ -2179,7 +2179,9 @@ function buildView(spec) {
         ];
         for(const [fx,fz,fpose] of frontTeam){
           if((spec.actors||[]).some(a=>Math.hypot(a.x-fx,a.z-fz)<1.5))continue;
-          view.people.push({x:fx,z:fz,angle:0,walk:false,extra:true,behavior:fpose==='rest'?'watch':'chat',mesh:humanMesh('yellowCrew',msk,0,false,null,fpose)});
+          const member={x:fx,z:fz,angle:0,walk:false,extra:true,behavior:fpose==='rest'?'watch':'chat',mesh:humanMesh('yellowCrew',msk,0,false,null,fpose)};
+          view.people.push(member);
+          if(fpose==='suona')(view.suonaPlayers??=[]).push(member);
         }
         // Rear escort: Ornate 3D 溫府千歲神轎 (palanquin sedan chair) carried by 4 yellowCrew bearers behind the King Boat!
         const palZ=44.2, palX=2.4;
@@ -2779,7 +2781,9 @@ function updateActorExpressions(){
   const lineSad=!!activeLine?.loss||sadRe.test(txt)||(isPostLoss&&memorial24Re.test(txt));
   const lineWarm=!lineSad&&warmRe.test(txt);
   const speakDur=activeLine?Math.min(5400,Math.max(1900,txt.length*135)):0;
-  const isSpeaking=!!activeLine&&!activeLine.device&&(now-dialogueLineAt)<speakDur;
+  const isSpeaking=!!activeLine&&!activeLine.device&&(activeLine.voice
+    ?Voice.current?.id===dialogueVoice(activeLine)&&Voice.current.start!=null&&Voice.position()<Voice.current.duration
+    :(now-dialogueLineAt)<speakDur);
   const talkPhase=Math.floor(now/145)%4;
   for(const actor of sceneView.people){
     if(!actor.person||actor.extra||actor.masked)continue;
@@ -2849,6 +2853,7 @@ function drawScene() {
   paintFx(sceneView,camera);
 }
 function setView(spec) {
+  ProcessionBand.stop();
   unloadView(sceneView);
   sceneView = buildView(spec);
   resetShot();

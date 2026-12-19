@@ -1,6 +1,6 @@
 "use strict";
 // Keep only the compressed soundtrack and the most recent decoded cues.
-const cueData=new Map(),spokenClips=new Map(),clipRoutes=new WeakMap();
+const cueData=new Map();
 const cueByScene={
  street18:'lanes',craft18:'lanes',walk18:'lanes',home18:'table',sea18:'sea',
  home21:'still',flow21:'mist',people21:'mist',sea21:'sea',back21:'still',
@@ -91,37 +91,16 @@ function syncScore(){
 function updateScoreLevel(timeConstant){
  if(!musicPlayback)return;
  const quiet=sceneView?.ritual&&!sceneView.ritual.postview&&mode==='play';
- const speaking=voiceClip&&!voiceClip.paused&&!voiceClip.ended||window.speechSynthesis?.speaking;
- const volume=modal==='vessel'?.55:speaking?.14:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
+ const speaking=Voice.audible||mode==='easter'&&channelVolume('cast')>0;
+ const volume=speaking?.14:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
   quiet?(sceneView.ritual.elapsed>15?.46:.21):modal==='dialogue'?.34:mode==='memorial'?.39:
   (musicKey==='album'||musicKey==='credits')?.78:current?.style==='storm'?.43:.57;
  if(volume===musicDuck)return;
  musicDuck=volume;
  musicPlayback.level.gain.setTargetAtTime(volume,Math.max(audioCtx.currentTime,musicPlayback.began),timeConstant||(speaking?.054:modal==='dialogue'?.10:.26))
 }
-function reserveVoice(url){
- let clip=spokenClips.get(url);
- if(!clip||clip.error){
-   clip=new Audio();clip.preload='auto';clip.src=localAsset(url);clip.load();
-   spokenClips.set(url,clip)
- }
- return clip
-}
-function startClip(url){
- const clip=reserveVoice(url);
- clip.pause();try{clip.currentTime=0}catch{}
- voiceClip=clip;
- if(audioCtx?.state==='running'&&buses){
-   try{
-    if(!clipRoutes.has(clip))clipRoutes.set(clip,audioCtx.createMediaElementSource(clip));
-    voiceRoute=clipRoutes.get(clip);voiceRoute.disconnect();voiceRoute.connect(buses.effects)
-   }catch{voiceRoute=null}
- }
- clip.volume=voiceRoute?1:channelVolume('effects');
- return clip
-}
 function reserveJourney(){
- if(settings.effects){reserveVoice(OPENING_RECORDING);reserveVoice(LINBIAN_BROADCAST)}
+ Voice.warm('S004','S005','S006','S007');
  prepareCue('launch',true);
  prepareFlight()
 }
@@ -150,9 +129,12 @@ function flyToLinbian(){
  const cap=el('div',undefined,'journeyCaption');
  cap.append(el('span','2018 年　・　南下','journeyDate'),el('p','我是林予安。阿公，我在回家的路上了。'));
  const state=el('span','','film-buffer');state.setAttribute('role','status');state.hidden=true;
- const skip=btn('略過影片',advance,'skip-flight');skip.hidden=true;
+ const skip=btn('略過影片',()=>{stopVoice();advance()},'skip-flight');skip.hidden=true;
  root.append(video,cover,cap,state,skip);syncScore();
- let ending=false,retry=null,began=false,presented=false,broadcast=false,slow=0;
+ Voice.play('S005',()=>{
+   if(['map','approach','rail'].includes(mode))Voice.play('S006',()=>{if(mode==='rail')Voice.play('S007')});
+ });
+ let ending=false,retry=null,began=false,presented=false,slow=0;
  const live=()=>mode==='map'&&video.isConnected&&!ending;
  const timer=setTimeout(()=>{if(live())skip.hidden=false},2500);
  function advance(){
@@ -186,14 +168,17 @@ function flyToLinbian(){
  video.onerror=()=>{
    if(!live())return;
    if(slot.i===0){slot.i++;loadOther()}
-   else prompt('重新播放旅程影片',()=>{slot.i=0;loadOther()})
+   else {clearTimeout(slow);state.hidden=true;skip.hidden=false;
+     // Keep the route playable on mirrors without the optional flight footage.
+     slow=setTimeout(advance,3200);
+   }
  };
  video.onplaying=()=>{
    if(!live())return;
    began=true;clearTimeout(slow);retry?.remove();state.hidden=true;
    if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(reveal);
    else requestAnimationFrame(()=>requestAnimationFrame(reveal));
-   if(!broadcast){broadcast=true;autoVoice=setTimeout(()=>{if(['map','approach','rail'].includes(mode))playStationBroadcast('下一站，林邊火車站。下車旅客請提前準備。')},450)}
+
  };
  video.onwaiting=wait;
  video.ontimeupdate=()=>{
@@ -203,3 +188,92 @@ function flyToLinbian(){
  video.onended=advance;
  if(video.error)video.onerror();else play()
 }
+
+// 北管〈千秋歲〉・彭致惟. One loop for the actual players in the procession.
+const ProcessionBand=(()=>{
+  const url='./assets/audio/beiguan-qianqiusui.mp3';
+  let live=null,nextRetry=0;
+  function mix(players,listener,dialogue){
+    let distance=Infinity,dx=0,dz=0,n=0;
+    for(const p of players){
+      if(p.hidden)continue;
+      const x=p.x-listener.x,z=p.z-listener.z;
+      distance=Math.min(distance,Math.hypot(x,z));
+      dx+=x;dz+=z;n++;
+    }
+    const d=Math.max(0,distance-1.35);
+    const amplitude=.40/(1+(d/7.4)**2)*clamp((34-distance)/10,0,1);
+    const pan=n ? .55*(dx*Math.cos(listener.yaw)-dz*Math.sin(listener.yaw))/Math.max(n*2,Math.hypot(dx,dz)):0;
+    return {volume:amplitude*(dialogue ? .28 : 1),pan};
+  }
+  function stop(){
+    const b=live;if(!b)return;
+    live=null;b.abort.abort();
+    if(b.local){b.local.pause();b.local.removeAttribute('src');b.local.load()}
+    if(!b.src)return;
+    const t=audioCtx.currentTime;
+    b.gain.gain.setTargetAtTime(0,t,.056);b.src.stop(t+.30);
+  }
+  async function begin(view){
+    const b=live={view,abort:new AbortController(),volume:-1,panValue:0};
+    if(location.protocol==='file:'){
+      // Local browsers can play the file directly even when fetch is unavailable.
+      const a=b.local=new Audio(url);a.volume=0;a.loop=true;
+      a.play().catch(()=>{if(live===b){nextRetry=performance.now()+8000;stop()}});
+      return;
+    }
+    const timer=setTimeout(()=>b.abort.abort(),24000);
+    try{
+      const r=await fetch(url,{signal:b.abort.signal});
+      if(!r.ok)throw Error('北管 '+r.status);
+      const bytes=await r.arrayBuffer();
+      if(live!==b)return;
+      const buffer=await new Promise((ok,fail)=>audioCtx.decodeAudioData(bytes,ok,fail));
+      if(live!==b)return;
+      // Blend the closing sustain into the opening percussion once, then loop
+      // from the end of that overlap. Keep the original MP3 intact on disk.
+      const overlap=Math.round(buffer.sampleRate*.26);
+      for(let k=0;k<buffer.numberOfChannels;k++){
+        const a=buffer.getChannelData(k);
+        for(let i=0;i<overlap;i++){
+          const tail=a.length-overlap+i,w=.5-.5*Math.cos(Math.PI*i/(overlap-1));
+          a[tail]=a[tail]*(1-w)+a[i]*w;
+        }
+      }
+      const src=b.src=audioCtx.createBufferSource(),gain=b.gain=audioCtx.createGain();
+      src.buffer=buffer;src.loop=true;src.loopStart=overlap/buffer.sampleRate;src.loopEnd=buffer.duration;
+      gain.gain.value=0;
+      if(audioCtx.createStereoPanner){
+        b.pan=audioCtx.createStereoPanner();src.connect(b.pan).connect(gain);
+      }else src.connect(gain);
+      gain.connect(buses.effects);
+      src.onended=()=>{src.disconnect();b.pan?.disconnect();gain.disconnect()};
+      src.start();
+    }catch(e){
+      if(live===b){console.warn('北管暫時無法播放',e);nextRetry=performance.now()+10000;stop()}
+    }finally{clearTimeout(timer)}
+  }
+  function update(){
+    const view=mode==='play'&&!vesselRoom&&sceneView?.suonaPlayers?.length?sceneView:null;
+    if(live&&view!==live.view)stop();
+    if(!view||!audioCtx||audioCtx.state!=='running'||document.hidden)return;
+    if(!live&&channelVolume('effects')&&performance.now()>=nextRetry)begin(view);
+    const b=live;if(!b||(!b.gain&&!b.local))return;
+    const {volume,pan}=mix(view.suonaPlayers,camera,Voice.audible);
+    const target=modal&& !['dialogue','handling','shutter','photo-preview'].includes(modal)?0:volume;
+    if(b.local){
+      const a=b.local;
+      a.volume=clamp(a.volume+(target*channelVolume('effects')-a.volume)*.14,0,.40);
+      if(a.paused&&!document.hidden)a.play().catch(()=>{});
+      return;
+    }
+    if(Math.abs(target-b.volume)>.0003||!target&&b.volume){
+      b.volume=target;b.gain.gain.setTargetAtTime(target,audioCtx.currentTime,Voice.audible ? .065 : .15);
+    }
+    if(b.pan&&Math.abs(pan-b.panValue)>.005){
+      b.panValue=pan;b.pan.pan.setTargetAtTime(pan,audioCtx.currentTime,.12);
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)live?.local?.pause()});
+  return {update,stop,mix};
+})();

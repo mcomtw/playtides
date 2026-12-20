@@ -2160,6 +2160,7 @@ function fragmentBoard(parent,proceed){
   let ready=false,busy=false,celebrating=false,failed=false;
   const live=()=>section.isConnected;
   const artTitle=()=>tx(...puzzlePrints[game.printIndex].slice(1));
+  HarborFoley.warm('tile','victory');
   const titleDone=()=>finale?tx('旅程通關','旅程通关','Journey complete'):tx('拼圖完成','拼图完成','Puzzle complete');
   const nextLabel=tx('下一頁・留一句話','下一页・留一句话','Next · Leave a note');
   const nextMissing=()=>pieces.find(a=>a.has&&!fitted.has(a.id));
@@ -2198,7 +2199,8 @@ function fragmentBoard(parent,proceed){
     if(celebrating)return;
     busy=false;celebrating=true;section.classList.add('tide-joining');refresh();
     if(finale){game.puzzleCleared=true;save()}
-    [392,493.88,587.33,784].forEach((f,i)=>tone(f,.57,.043,'sine',.11*i));
+    if(finale)HarborFoley.play('victory');
+    else HarborFoley.play('choice');
     setTimeout(()=>{
       if(!live())return;
       celebrating=false;section.classList.remove('tide-joining');refresh();
@@ -2212,7 +2214,7 @@ function fragmentBoard(parent,proceed){
     a.hit.setAttribute('aria-disabled','true');a.hit.setAttribute('tabindex','-1');
     a.hit.setAttribute('aria-label',a.title+tx('，已拼好','，已拼好',', fitted'));
     if(fitted.size===total){celebrate();return;}
-    tone([392,440,493.88,587.33,659.25][(fitted.size-1)%5],.26,.036);
+    HarborFoley.play('tile',2**([-5,-2,0,2,4,7][(fitted.size-1)%6]/12),busy?.61:.94);
     refresh();
     if(fromKey)nextMissing()?.hit.focus({preventScroll:true});
   }

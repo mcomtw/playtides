@@ -91,13 +91,14 @@ function syncScore(){
 function updateScoreLevel(timeConstant){
  if(!musicPlayback)return;
  const quiet=sceneView?.ritual&&!sceneView.ritual.postview&&mode==='play';
- const speaking=Voice.audible||mode==='easter'&&channelVolume('cast')>0;
- const volume=speaking?.095:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
+ const speaking=Voice.audible;
+ const volume=mode==='easter'?(speaking?.255:.49):
+  (mode==='epilogue'&&HarborFoley.active('victory'))?.24:speaking?.095:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
   quiet?(sceneView.ritual.elapsed>15?.46:.21):modal==='dialogue'?.34:mode==='memorial'?.39:
   (musicKey==='album'||musicKey==='credits')?.78:current?.style==='storm'?.43:.57;
  if(volume===musicDuck)return;
  musicDuck=volume;
- musicPlayback.level.gain.setTargetAtTime(volume,Math.max(audioCtx.currentTime,musicPlayback.began),timeConstant||(speaking?.054:modal==='dialogue'?.10:.26))
+ musicPlayback.level.gain.setTargetAtTime(volume,Math.max(audioCtx.currentTime,musicPlayback.began),timeConstant||(mode==='easter'?(speaking?.09:.55):speaking?.054:modal==='dialogue'?.10:.26))
 }
 function reserveJourney(){
  Voice.warm('S004','S005','S006','S007');

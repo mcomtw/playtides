@@ -32,7 +32,7 @@ async function offlineState(){
   const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
   const ready=await caches.match(new URL('ready.donggang',homeDir));
   const version=ready?await ready.text():'';
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version==='20261220-harbor-8');
+  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version==='20261220-harbor-9');
   syncCopyUI();
   if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
  }catch{}
@@ -87,6 +87,13 @@ function describeFailure(){
 }
 
 function clientHint(){
+ const nav=document.querySelector('#title .home-links');
+ if(nav&&(mobileDevice||touchScreen.matches)){
+   const tip=el('p',undefined,'desktop-tip');
+   tip.dataset.verbatim='1';
+   tip.textContent=hintCopy('使用電腦遊玩，體驗更佳','使用电脑游玩，体验更佳','Best played on a computer');
+   nav.prepend(tip);
+ }
  if(!fullAvailable)return;
  const button=btn('全螢幕',setFullscreen,'fullscreen-label');
  button.id='go-wide';button.title='切換全螢幕';

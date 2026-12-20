@@ -3,14 +3,15 @@ window.GameLoading=(()=>{
  const scene=document.querySelector('#boot-loader .reel'),status=document.querySelector('#boot-status');
  const dock=document.querySelector('#loading-dock'),pct=dock.querySelector('b');
  const people=[
-  ['grandpa','harbor','阿公','予安的阿公','「予安，這邊啦！阿公幫你留了位置。」'],
-  ['aunt','street','真姨','予安的姑姑','「相機背好，肚子餓了就回來吃飯湯。」'],
-  ['child','lanterns','小禾','予安的表妹','「這次換我拍！你也要在照片裡面。」'],
+  ['grandpa','harbor','阿公','你的阿公','「這邊啦！阿公幫你留了位置。」'],
+  ['aunt','street','真姨','你的姑姑','「相機背好，肚子餓了就回來吃飯湯。」'],
+  ['child','lanterns','小禾','你的表妹','「這次換我拍！你也要在照片裡面。」'],
   ['craft','temple','榮和師','造船師傅','「靠過來看，船身這條弧線是怎麼彎的？」'],
   ['crew','street','阿哲','轎班人員','「王船要過來了，跟我站到騎樓下。」'],
   ['guide','temple','淑琴姐','導覽志工','「看到船頭那雙眼睛了嗎？再靠近一點看。」'],
-  ['player','harbor','林予安','返鄉的學生','「今年，我想把阿公也拍進去。」']
+  ['player','harbor','你','返鄉的學生','「今年，我想把阿公也拍進去。」']
  ];
+ const introEN={'你的阿公':'Your grandpa','你的姑姑':'Your aunt','你的表妹':'Your younger cousin','你':'You','「這邊啦！阿公幫你留了位置。」':'“Over here! I saved you a seat.”'};
  const facts=['東港迎王三年一科，三年後又是新造的王船。','遷船時，王船沿著街道前進，也叫「陸上行舟」。','船頭的彩繪叫前鏡，船尾的彩繪叫後鏡。','王船到海邊定位後，才會立起桅杆、掛上船帆。','送王是東港迎王平安祭典的尾聲。'];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let who=Math.floor(Math.random()*people.length),fact=Math.floor(Math.random()*facts.length),rotator=0,closed=false;
@@ -21,7 +22,7 @@ window.GameLoading=(()=>{
    const shot=document.createElement('div');shot.className='location-shot';
    const info=document.createElement('div');info.className='cast-line';
    for(const [kind,value] of [['strong',name],['small',role],['p',quote]]){
-     const e=document.createElement(kind);e.textContent=value;info.append(e)
+     const e=document.createElement(kind);e.textContent=HarborText.lang==='en'&&introEN[value]||value;info.append(e)
    }
    const landscape=new Image(),person=new Image();
    for(const [im,file] of [[person,actor],[landscape,location]]){

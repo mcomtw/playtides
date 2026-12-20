@@ -124,6 +124,7 @@ function soundInit(){
     if(!audioCtx){
       audioCtx=new Context();
       buses={cast:bus(channelVolume('cast')),ambience:bus(channelVolume('ambience')),effects:bus(channelVolume('effects')),music:bus(channelVolume('music'))};
+      HarborFoley.warm('wood','choice','paper','sip','crackers');
       noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*3,audioCtx.sampleRate);
       const samples=noiseBuffer.getChannelData(0),rng=randomer(66);
       for(let i=0;i<samples.length;i++)samples[i]=rng()*2-1;
@@ -136,7 +137,7 @@ function setMix(){
   for(const key of ['music','effects','ambience','cast'])applyChannelVolume(key);
   if(!audioCtx)return;
   if(!settings.ambience)silence(.10);else soundscape('auto');
-  if(!settings.effects)stopBurn();
+  if(!channelVolume('effects')){stopBurn();HarborFoley.clear()}
   syncScore();
 }
 
@@ -189,20 +190,20 @@ function phoneCue(outgoing){
   if(outgoing){tone(715,.11,.025,'sine');tone(495,.15,.023,'sine',.078);}
   else{tone(705,.14,.032,'sine');tone(1018,.27,.023,'sine',.095);}
 }
-function dialogueCue(line,previous){
-  if(!line)return;
-  if(line.device==='tv'||line.device==='call')return;
-  if(line.device==='phone'||line.speaker==='phone'){phoneCue(line.speaker==='player');return;}
-  if(line.memory||['player','note','thought','action','noticeText','narrator','train'].includes(line.speaker))return;
-  if(previous?.speaker===line.speaker)return;
-  tone(309,.105,.026,'sine');tone(412,.12,.011,'sine',.035);
+function dialogueCue(line){
+  if(line?.device==='phone'||line?.speaker==='phone')phoneCue(line.speaker==='player');
 }
 document.addEventListener('click',event=>{
   if(!event.isTrusted&&event.target.classList?.contains('tour-button'))return;
-  if(!event.target.closest?.('button:not(:disabled)'))return;
+  const target=event.target.closest?.('button:not(:disabled)');
+  if(!target)return;
   if(!audioCtx||audioCtx.state!=='running')soundInit();
   if(event.isTrusted)document.querySelector('.tour-sound')?.remove();
-  tone(470,.047,.024,'sine');tone(710,.048,.010,'sine',.012);
+  // Dialogue progression and answers also accept keys or a tap outside the button.
+  if(target.closest('#dialog-actions')||target.classList.contains('dialog-choice'))return;
+  if(target.matches('.tide-line,[aria-pressed],.tide-depart'))HarborFoley.play('choice');
+  else if(target.matches('.chapterPage,.album-controls button'))HarborFoley.play('paper',.98+Math.random()*.06);
+  else HarborFoley.play('wood',.965+Math.random()*.07,.85);
 },true);
 
 function silence(duration=.38){
@@ -437,6 +438,7 @@ function beginDialogue(lines,options={}){
   renderDialogue();
 }
 function finishDialogue(value){
+  if(value!=null)HarborFoley.play('choice');
   closeArchiveLightbox();currentArchiveId=null;
   const then=conversation?.then;
   conversation=null;
@@ -448,7 +450,11 @@ function finishDialogue(value){
 function dialogNext(){
   if(!conversation)return;
   const c=conversation;
-  if(c.index<c.lines.length){stopVoice();c.index++;renderDialogue();}
+  if(c.index<c.lines.length){
+    const next=c.lines[c.index+1];
+    if(next?.device!=='phone'&&next?.speaker!=='phone')HarborFoley.play('paper',.955+Math.random()*.09,.9);
+    stopVoice();c.index++;renderDialogue();
+  }
 }
 const chatAppName=HarborText.lang==='zh-Hans'?'微信':'LINE';
 function deviceLine(p,d,line){
@@ -843,7 +849,7 @@ function renderDialogue(){
   const keepLock=!!line&&!isTouch;
   const p=modalOpen('dialogue',keepLock);
   if(line?.loss){afterLoss=true;syncScore();}
-  dialogueCue(line,d.lines[d.index-1]);
+  dialogueCue(line);
   if(line&&sceneView&&mode==='play')frameSpeaker(d,line);
   if(line?.text.includes('比個讚')){const a=sceneView?.people.find(p=>p.person==='grandpa');if(a){a.pose='thumb';a.mesh=humanMesh('grandpa',a.masked,a.ageBand,true,null,'thumb');}}
   if(activeShot?.family)familyInsert(p);
@@ -925,7 +931,7 @@ function appendMixer(p,key,label){
     settings[key]=check.checked;
     if(check.checked)soundInit();
     setMix();persistPreferences();display();
-    if(key==='effects'&&check.checked)tone(470,.08,.025);
+    if(key==='effects'&&check.checked)HarborFoley.play('wood');
   });
   display();head.append(title,switchLabel);track.append(range,value);row.append(head,track);p.append(row);
 }
@@ -1236,7 +1242,7 @@ function notePage(){
   const value=()=>selected===lines.length?input.value.trim():lines[selected]||'';
   const done=btn(tx('收好相冊，踏上回程','收好相册，踏上回程','Close the album and head home'),()=>{
     if(!value()||fadeBusy)return;
-    game.lastLine=value();game.closingPage=0;game.closingReply=false;delete game.albumPage;save();startClosing();
+    game.lastLine=value();game.segment='closing';game.closingPage=0;game.closingReply=false;delete game.albumPage;save();startClosing();
   },'primary tide-depart');
   function mark(){
     options.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
@@ -1259,23 +1265,50 @@ function startClosing(){
   sceneChange(()=>{
     if(modal)closeOverlay();
     closeCinema();clearSceneUi();soundscape('none');
-    mode='closing';finalRenderer();game.segment='closing';prepareFilm();
+    HarborFoley.stop('victory');mode='closing';game.segment='closing';
     let index=Number.isInteger(game.closingPage)?clamp(game.closingPage,0,4):0;
     if(index===4)index=5;else if(index===3&&game.closingReply)index=4;
-    const root=cinema('chapterFilm closingFilm');
+    const root=cinema('chapterFilm closingFilm paper-return');
+    const photo=el('img',undefined,'return-print');photo.alt='';
+    photo.onerror=()=>{photo.hidden=true};
+    photo.src=game.memories[2024]?.image||game.memories[2021]?.image||'./assets/video/memory-0.webp';
+    root.append(photo);
     const page=btn('',next,'chapterPage');root.append(page);
     function render(){
       game.closingPage=[0,1,2,3,3,4][index];game.closingReply=index===4;save();
-      Voice.play('S'+(186+index));Voice.warm('S'+(187+index));
-      closingStill([0,1,2,2,3,4][index]);page.replaceChildren(el('p',closingPages[index]),el('i',isTouch?'輕點繼續':'點擊或按空白鍵繼續'));
+      // The chapter must remain readable and interactive even without a GPU or movie.
+      const last=index===closingPages.length-1;
+      const hint=last?hintCopy('繼續觀看謝幕','继续观看谢幕','Continue to credits'):(isTouch?'輕點繼續':'點擊或按空白鍵繼續');
+      page.replaceChildren(el('p',closingPages[index]),el('i',hint));
+      try{Voice.play('S'+(186+index));Voice.warm('S'+(187+index))}catch(e){console.warn('回程配音',e)}
+      const shot=index;
+      requestAnimationFrame(()=>{
+        if(mode==='closing'&&page.isConnected&&index===shot)paintReturn([0,1,2,2,3,4][shot]);
+      });
     }
     function next(){
       if(fadeBusy||mode!=='closing')return;
       if(index+1===closingPages.length){stopVoice();startCredits();return;}
       index++;render();
     }
-    render();syncScore();page.focus({preventScroll:true});
+    render();page.focus({preventScroll:true});
+    try{prepareFilm()}catch(e){console.warn('片尾影片預載',e)}
+    syncScore();
   });
+}
+function paintReturn(shot){
+  const root=$('cinema'),photo=root.querySelector('.return-print');
+  if(mode!=='closing'||!photo)return;
+  let ok=false;
+  try{
+    finalRenderer();
+    if(renderer&&!(lostGraphics&&renderer.isThree)){
+      closingStill(shot);
+      ok=!!sceneView?.closingSet&&!(renderer.isThree&&renderer.webgl.getContext?.().isContextLost?.());
+    }
+  }catch(e){console.warn('回程場景改用相片',e)}
+  root.classList.toggle('paper-return',!ok);
+  photo.hidden=ok||!!(photo.complete&&photo.naturalWidth===0);
 }
 const CREDITS_DURATION_MS=102000;
 const CREDITS_SRT='./assets/audio/starlight.srt';
@@ -1437,8 +1470,7 @@ function showstartCredits(replay=false){
   mode='credits';if(!replay){game.segment='credits';save();}clearSceneUi();resetInput();soundscape('none');
   creditElapsed=0;creditLast=null;
   creditDuration=CREDITS_DURATION_MS;
-  loadCreditsLyrics();
-  syncScore();
+  try{loadCreditsLyrics()}catch(e){console.warn('沿用內建歌詞',e)}
   const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊與片尾曲《星光守護》');
   const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
   const university=el('img');university.src=localAsset(NTNU_LOGO);university.alt='國立臺灣師範大學';university.className='schoolMark';
@@ -1447,29 +1479,40 @@ function showstartCredits(replay=false){
   const stage=el('div',undefined,'creditStage'),roll=el('article',undefined,'creditRoll');
   const lyricsWrap=el('aside',undefined,'creditLyrics');lyricsWrap.setAttribute('aria-label','歌詞');
   const lyricText=el('p','','lyricText');lyricsWrap.append(lyricText);
-  const reduced=settings.reduced;
+  const reduced=settings.reduced&&typeof creditPages==='function';
   if(!reduced)roll.append(creditsHeader(),...CREDIT_SECTIONS.map(renderCreditSection));
   else roll.classList.add('creditCards');
   const lane=el('div',undefined,'creditLane');
-  const film=createCreditFilm(stage,reduced);
+  // Install the credit roll independently of the optional video decoder.
+  let film={localTime:()=>null,paint(){},dispose(){}};
+  try{film=createCreditFilm(stage,reduced)}catch(e){console.warn('略過片尾影片',e)}
+  logos.style.opacity=pair.style.opacity='1';stage.hidden=true;
   lane.append(roll);stage.append(lane,lyricsWrap);root.append(logos,stage);
-  creditView={film,lane,replay,pages:reduced?creditPages():null,logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
+  creditView={film,lane,replay,lastMusic:-1,pages:reduced?creditPages():null,logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
   drawCredits(performance.now());
+  try{parkFamilyScene()}catch(e){console.warn('片尾場景清理',e)}
+  syncScore();
 }
 function drawCredits(now){
   if(mode!=='credits'||!creditView)return;
+  const delta=creditLast===null?0:Math.max(0,now-creditLast);
+  creditLast=now;
   const musicTime=musicPlayback?.key==='credits'&&audioCtx?.state==='running'
     ? (audioCtx.currentTime-musicPlayback.began+musicPlayback.offset)*1000 : creditView.film.localTime();
-  if(musicTime!=null)creditElapsed=Math.max(creditElapsed,musicTime);
-  else if(creditLast!==null)creditElapsed+=Math.max(0,now-creditLast);
-  creditLast=now;
+  // Use a visible-page clock. Follow a running audio clock, never wait on a stalled one.
+  const advance=creditElapsed+delta;
+  const moving=Number.isFinite(musicTime)&&musicTime>creditView.lastMusic;
+  creditView.lastMusic=Number.isFinite(musicTime)?musicTime:-1;
+  creditElapsed=moving&&musicTime>=creditElapsed ? musicTime : advance;
   const {logos,pair,stage,roll,reduced,lyricsWrap,lyricText}=creditView,t=creditElapsed;
   const clamp01=x=>Math.min(1,Math.max(0,x));
   const fade=(a,b,x)=>clamp01((x-a)/(b-a));
-  creditView.film.paint(t);
+  if(!creditView.filmFault){
+    try{creditView.film.paint(t)}catch(e){creditView.filmFault=true;console.warn('片尾背景',e)}
+  }
   const logoEnd=3250;
-  logos.style.opacity=String(Math.min(fade(0,480,t),1-fade(2710,logoEnd,t)));
-  pair.style.opacity=String(Math.min(fade(240,810,t),1-fade(2360,2830,t)));
+  logos.style.opacity=String(1-fade(2820,logoEnd,t));
+  pair.style.opacity=String(1-fade(2600,3060,t));
   logos.hidden=t>=logoEnd;stage.hidden=t<logoEnd;
   if(t>=logoEnd){
     const thanksAt=creditDuration-5800;
@@ -1726,7 +1769,7 @@ function showendingRail(){
 function cinema(type=''){
   const r=$('cinema');r.removeAttribute('aria-label');r.hidden=false;r.className=type;r.replaceChildren();return r;
 }
-function closeCinema(){if(creditView){creditView.film.dispose();creditView=null;creditLast=null}document.querySelector('.phonepop')?.remove();clearTimeout(chatTimer);stopBurn();stopRocketThrust();easterState=null;clearTimeout(cinematicFrame);$('cinema').hidden=true;$('cinema').replaceChildren();stopVoice();}
+function closeCinema(){HarborFoley.stop('crackers');if(creditView){creditView.film.dispose();creditView=null;creditLast=null}document.querySelector('.phonepop')?.remove();clearTimeout(chatTimer);stopBurn();stopRocketThrust();easterState=null;clearTimeout(cinematicFrame);$('cinema').hidden=true;$('cinema').replaceChildren();stopVoice();}
 function showTitleButtons(){
   $('resume').hidden=game.segment==='intro';
   $('resume').textContent=game.segment==='finished'?'回到結局':'繼續上次旅程';
@@ -1807,38 +1850,7 @@ function playFootstep(sprinting, zone){
     src.start(now);
   }catch(_){}
 }
-function clickNoise(duration,delay=0){
-  if(!settings.effects||!audioCtx||!noiseBuffer)return;
-  const src=audioCtx.createBufferSource(),gain=audioCtx.createGain();src.buffer=noiseBuffer;src.connect(gain);gain.connect(buses.effects);
-  const t=audioCtx.currentTime+delay;gain.gain.setValueAtTime(.13,t);gain.gain.exponentialRampToValueAtTime(.0002,t+duration);src.start(t);src.stop(t+duration);
-}
-function soupSipCue(){
-  if(!settings.effects||!audioCtx||!noiseBuffer||!buses?.effects)return;
-  try{
-    const now=audioCtx.currentTime;
-    const clink=audioCtx.createOscillator(),cg=audioCtx.createGain();
-    clink.type='sine';clink.frequency.setValueAtTime(1420,now);clink.frequency.exponentialRampToValueAtTime(1180,now+.065);
-    cg.gain.setValueAtTime(.0001,now);cg.gain.linearRampToValueAtTime(.032,now+.008);cg.gain.exponentialRampToValueAtTime(.0001,now+.075);
-    clink.connect(cg);cg.connect(buses.effects);clink.start(now);clink.stop(now+.08);
-    const src=audioCtx.createBufferSource(),bp=audioCtx.createBiquadFilter(),lp=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
-    src.buffer=noiseBuffer;src.loop=true;
-    bp.type='bandpass';bp.Q.setValueAtTime(3.2,now+.06);
-    bp.frequency.setValueAtTime(620,now+.06);
-    bp.frequency.exponentialRampToValueAtTime(1480,now+.28);
-    bp.frequency.exponentialRampToValueAtTime(840,now+.50);
-    lp.type='lowpass';lp.frequency.setValueAtTime(2200,now+.06);
-    g.gain.setValueAtTime(.0001,now+.05);
-    g.gain.linearRampToValueAtTime(.14,now+.16);
-    g.gain.linearRampToValueAtTime(.10,now+.36);
-    g.gain.exponentialRampToValueAtTime(.0001,now+.54);
-    src.connect(bp);bp.connect(lp);lp.connect(g);g.connect(buses.effects);
-    src.start(now+.05);src.stop(now+.56);
-    const sw=audioCtx.createOscillator(),sg=audioCtx.createGain();
-    sw.type='triangle';sw.frequency.setValueAtTime(260,now+.46);sw.frequency.exponentialRampToValueAtTime(140,now+.62);
-    sg.gain.setValueAtTime(.0001,now+.45);sg.gain.linearRampToValueAtTime(.045,now+.50);sg.gain.exponentialRampToValueAtTime(.0001,now+.64);
-    sw.connect(sg);sg.connect(buses.effects);sw.start(now+.45);sw.stop(now+.65);
-  }catch{}
-}
+function soupSipCue(){HarborFoley.play('sip',.98+Math.random()*.04)}
 function startChapter(year){
   if(!renderer){showRenderError();return;}
   if(audioCtx)soundInit();
@@ -2795,14 +2807,10 @@ function ritualLoop(dt){
   const was=r.event;
   r.elapsed=Math.min(26,r.elapsed+dt);
   const t=r.elapsed;updateBurn(t);
-  // Multi-wave firecracker barrage audio ("噼哩啪啦" accelerating before ignition at t=7.0!)
-  if(r.crackerIdx===undefined)r.crackerIdx=0;
-  const crackerTimes=[4.55,4.66,4.78,4.88,5.02,5.11,5.19,5.30,5.38,5.46,5.55,5.62,5.70,5.77,5.85,5.92,5.99,6.06,6.13,6.20,6.27,6.33,6.40,6.46,6.52,6.58,6.64,6.70,6.76,6.82,6.89,6.96];
-  while(r.crackerIdx<crackerTimes.length && t>=crackerTimes[r.crackerIdx]){
-    const idx=r.crackerIdx++;
-    clickNoise(idx%5===0?.075:.042,0);
-    if(idx%3===0)clickNoise(.034,.045);
-    if(idx%6===5||idx>=30)tone(110+(idx%4)*25,.18,.085,'triangle',.01);
+  // One stereo take, matching the accelerating flashes from 4.55s to 6.96s.
+  if(t>=4.55&&t<7&&!r.crackersPlayed){
+    r.crackersPlayed=true;
+    HarborFoley.play('crackers',1,.83,Math.max(0,t-4.55-dt));
   }
   const milestones=[0,3.8,4.55,7,12,18,22,25.5];
   for(let i=milestones.length-1;i>=0;i--)if(t>=milestones[i]){r.event=i;break;}
@@ -2832,6 +2840,7 @@ function ritualLoop(dt){
   }
 }
 function finishRitual(){
+  HarborFoley.stop('crackers');
   if(!ritualTarget)return;
   ritualSkipHold=0;ritualSkipKeyDown=false;ritualSkipTouch=false;
   const target=ritualTarget;ritualTarget=null;
@@ -3798,8 +3807,8 @@ world.addEventListener('webglcontextlost',event=>{
   if(mode!=='title'&&game.profile)save();
   if(['closing','easter','ending'].includes(mode)){
     const shot=easterState?.shot;
-    finalRenderer();
-    if(mode==='closing')closingStill([0,1,2,game.closingReply?3:2,4][game.closingPage]??0);
+    if(mode!=='closing')finalRenderer();
+    if(mode==='closing')paintReturn([0,1,2,game.closingReply?3:2,4][game.closingPage]??0);
     if(mode==='easter'&&easterState)switchEasterShot(shot===4?3:shot);
     if(mode==='ending')setView({zone:'rail',style:'train',year:2024,spawn:[.88,.71,.85,-.04,1.48]});
   }
@@ -3822,7 +3831,8 @@ function loop(timestamp){
   if(document.hidden){lastFrame=timestamp;return;}
   if(lostGraphics&&renderer?.isThree&&mode==='title'&&savedFinale()){lastFrame=timestamp;return;}
   if(lostGraphics&&warnIfInterrupted()){lastFrame=timestamp;return;}
-  if(mode==='epilogue'||modal==='journal'){lastFrame=timestamp;syncScore();return;}
+  if(mode==='credits'){lastFrame=timestamp;drawCredits(timestamp);syncScore();return;}
+  if(mode==='closing'||mode==='epilogue'||modal==='journal'){lastFrame=timestamp;syncScore();return;}
   paceFrame(timestamp-(lastFrame||timestamp));
   const dt=Math.min(.05,(timestamp-(lastFrame||timestamp))/1000);
   lastFrame=timestamp;
@@ -3849,9 +3859,8 @@ function loop(timestamp){
   }
   if(mode==='approach'&&!settings.reduced){const t=clamp((timestamp-approachStart)/approachDuration,0,1);const k=t*t*(3-2*t);camera.x=lerp(-6,.4,k);camera.z=lerp(-27,-3,k);camera.y=lerp(12,2,k);aimAt(0,3.2,11);}
   syncScore();
-  if(mode==='credits'){drawCredits(timestamp);return;}
   if(mode==='easter'){drawEasterEgg(timestamp);}
-  if(['intro','chapter','closing','map','album','epilogue','memorial'].includes(mode))return;
+  if(['intro','chapter','map','album','memorial'].includes(mode))return;
   // Text and overlay updates stay responsive when the background is still.
   const sizeKey=world.width+'x'+world.height,still=!handMotion&&!transitioning&&!gesture&&!activeShot;
   const idle=still&&(mode==='title'||['settings','pause','controls','sources','journal'].includes(modal));
@@ -4084,6 +4093,8 @@ async function bootGame(){
       '片尾彩蛋的字幕與運鏡跟隨錄音自動播放。'
     ]},
     {date:'2026/12/20',items:[
+      hintCopy('修正回程與謝幕銜接，更新載入人物介紹與手機首頁提示。','修正回程与谢幕衔接，更新载入人物介绍与手机首页提示。','Improved the transition to the credits, loading cards and mobile title screen.'),
+      hintCopy('重製互動與祭典音效，加入拼圖通關樂，調高太空彩蛋配樂。','重制互动与祭典音效，加入拼图通关乐，调高太空彩蛋配乐。','New interface and festival sounds, a puzzle fanfare and louder music in the space epilogue.'),
       '新增簡體中文與英文，調整配音字幕、對話鏡頭和年份音訊預載。',
       '重製彩蛋運鏡、調整北管與謝幕歌詞，簡化手機拼圖提示。',
       hintCopy('和阿公、姑姑一起看手機照片，角色名稱加上陰影。','和阿公、姑姑一起看手机照片，角色名称加上阴影。','Share the phone with Grandpa and Auntie. Improved name contrast.'),

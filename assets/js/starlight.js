@@ -9,7 +9,7 @@ function prepareFilm(){
   const video=el('video',undefined,'memoryVideo');
   video.muted=video.defaultMuted=video.playsInline=true;
   video.disablePictureInPicture=true;
-  video.preload='auto';video.src='./assets/video/starlight.mp4';
+  video.setAttribute('playsinline','');video.preload=mobileDevice?'metadata':'auto';video.src='./assets/video/starlight.mp4';
   nextFilm=video;
 }
 function creditPages(){
@@ -26,7 +26,7 @@ function creditPages(){
   return pages;
 }
 function createCreditFilm(stage,reduced){
-  prepareFilm();
+  try{prepareFilm()}catch(e){console.warn('使用片尾相片',e)}
   const film=el('div',undefined,'memoryFilm'),frame=el('div',undefined,'memoryFrame');
   const still=el('img',undefined,'memoryStill'),video=nextFilm;nextFilm=null;
   still.alt='';still.src='./assets/video/memory-0.webp';
@@ -48,9 +48,13 @@ function createCreditFilm(stage,reduced){
   intro.append(el('small','片 尾 曲'),el('strong','星光守護'));
   film.append(frame);stage.append(film,intro);
   let shot=0,lastSeek=-10,localSong=null,prompt=null,dead=false,failed=false;
-  const playVideo=()=>{if(video&&!failed&&!dead)video.play().catch(()=>{failed=true})};
+  const stillsOnly=()=>{failed=true;if(video)video.style.opacity='0'};
+  function playVideo(){
+    if(!video||failed||dead)return;
+    try{video.play()?.catch(stillsOnly)}catch{stillsOnly()}
+  }
   if(video){
-    video.onerror=()=>{failed=true};
+    video.onerror=stillsOnly;
     playVideo();
   }
   // file:// blocks fetch and AudioBuffer decoding. Use the same local MP3 directly.
@@ -81,10 +85,10 @@ function createCreditFilm(stage,reduced){
       while(idx>0&&memoryCuts[idx]>t)idx--;
       if(shot!==idx){shot=idx;still.src='./assets/video/memory-'+idx+'.webp'}
       let moving=false;
-      if(video&&!failed){
+      if(video&&!failed){try{
         const drift=t-video.currentTime;
         // A host without HTTP byte ranges may reset to frame zero on any seek.
-        const canSeek=video.seekable.length>0&&video.seekable.end(video.seekable.length-1)>=t;
+        const canSeek=video.seekable?.length>0&&video.seekable.end(video.seekable.length-1)>=t;
         if(canSeek&&Math.abs(drift)>.43&&video.readyState>=1&&!video.seeking&&t-lastSeek>1.5){
           lastSeek=t;video.currentTime=Math.min(t,101.95)
         }
@@ -95,7 +99,7 @@ function createCreditFilm(stage,reduced){
         }
         moving=video.readyState>=2&&Math.abs(drift)<.38;
         video.style.opacity=moving?'1':'0';
-      }else if(video)video.style.opacity='0';
+      }catch{moving=false;stillsOnly()}}else if(video)video.style.opacity='0';
       const u=moving?video.currentTime:t,stamp=moving?Math.round(u*20):1680;
       let alpha=clamp((u-82.31)*4,0,1)*clamp((86.39-u)/.7,0,1);
       if(!moving)alpha=idx===14?1:0;
@@ -105,7 +109,7 @@ function createCreditFilm(stage,reduced){
     },
     dispose(){
       dead=true;document.removeEventListener('visibilitychange',visibility);
-      for(const m of [video,localSong])if(m){m.onerror=null;m.pause();m.removeAttribute('src');m.load()}
+      for(const m of [video,localSong])if(m)try{m.onerror=null;m.pause();m.removeAttribute('src');m.load()}catch{}
     }
   }
 }

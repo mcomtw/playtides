@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261220-harbor-7';
+const VERSION='20261220-harbor-8';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
 const FILES=[
   "assets/js/language.js", "assets/css/december.css",
@@ -83,7 +83,7 @@ const FILES=[
   "assets/art/harbor-tide.svg",
   "assets/art/mark-0.png",
   "assets/art/mark-1.png",
-  "assets/art/memory.webp",
+  "assets/art/memory.webp", "assets/art/procession.webp", "assets/art/workshop.webp",
   "assets/art/ntnu.png",
   "assets/art/sticker-gotit.png",
   "assets/audio/album.mp3",

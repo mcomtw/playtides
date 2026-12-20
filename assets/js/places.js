@@ -292,6 +292,96 @@ function transportShell(g,name) {
     box(g,9.4,.012,i*11,1.15,.035,10.8,'#95a68f');
   }
 }
+// Boat coordinates. The low mound follows the keel, with stepped sides and rounded ends.
+function shoreOfferings(ash=false){
+  const g=geom(),rnd=randomer(24671),thin=useLowQuality||!renderer.isThree;
+  const colors=['#e4a446','#c48b3a','#f3bd62','#db9440','#e6bc79','#e4ae52'];
+  const turn=(start,x,z,a)=>{
+    const c=Math.cos(a),s=Math.sin(a);
+    for(let k=start;k<g.data.length;k+=7){
+      const u=g.data[k]-x,v=g.data[k+2]-z;
+      g.data[k]=x+c*u-s*v;g.data[k+2]=z+s*u+c*v;
+    }
+  };
+  function stack(x,y,z,w,h,d,rich){
+    const start=g.data.length,paper=colors[Math.floor(rnd()*colors.length)];
+    box(g,x,y+h*.5,z,w,h,d,paper,.08);
+    const top=y+h;
+    if(rich){
+      for(let k=1;k<4;k++){
+        const edge=y+h*k/4;
+        quad(g,[x-w/2,edge,z-d/2-.002],[x+w/2,edge,z-d/2-.002],[x+w/2,edge+.009,z-d/2-.002],[x-w/2,edge+.009,z-d/2-.002],k===2?'#a56331':'#f9da98',.07);
+      }
+      box(g,x,top,z,w*1.016,.016,d*1.014,'#f3cf88',.1);
+      box(g,x,top+.012,z,w*.58,.009,d*.58,rnd()<.72?'#ffd25f':'#ede0c1',.27);
+      box(g,x+.12*w,top+.019,z-.13*d,w*.16,.006,d*.19,'#be4927',.1);
+    }
+    if(rich||rnd()<.3){
+      const band=rnd()<.63?'#b43521':'#a68054';
+      box(g,x-.14*w,y+h*.5+.006,z,w*.086,h+.042,d+.013,band,.09);
+    }
+    turn(start,x,z,(rnd()-.5)*.20);
+  }
+  function sack(x,y,z,i){
+    const a=g.data.length,c=['#d3b191','#e9d7af','#c09767','#d8c394'][i%4];
+    cyl(g,x,y,z,.176,.14,c,8,.241);
+    cyl(g,x,y+.14,z,.241,.255,c,8,.187);
+    cyl(g,x,y+.395,z,.187,.105,c,8,.046);
+    cyl(g,x,y+.492,z,.054,.044,'#852d1d',7);
+    cyl(g,x,y+.533,z,.05,.064,c,7,.106);
+    for(let j=-1;j<=1;j++)rod(g,[x+.15*j,y+.345,z-.138],[x+.034*j,y+.494,z-.05],.009,'#a68a60',4);
+    for(const sign of [-1,1])box(g,x+sign*.034,y+.241,z-.222,.041,.083,.012,i%2?'#9c4730':'#96562d');
+    turn(a,x,z,(rnd()-.5)*.55);
+  }
+  function figure(x,y,z,i){
+    const start=g.data.length,cloth=['#cc4727','#247b79','#c05948','#48779a','#e79430'][i%5];
+    // Small paper effigies, broad folded sleeves, flat faces and a crossed collar.
+    const panel=(x1,y1,x2,y2,x3,y3,x4,y4,c,o=0)=>quad(g,[x+x1,y+y1,z-o],[x+x2,y+y2,z-o],[x+x3,y+y3,z-o],[x+x4,y+y4,z-o],c,.12);
+    for(const s of [-1,1]){
+      box(g,x+s*.064,y+.094,z,.09,.22,.052,'#4d4256');
+      box(g,x+s*.064,y+.028,z-.012,.11,.061,.07,'#3f2924');
+      panel(s*.062,.51,s*.256,.433,s*.197,.285,s*.052,.358,cloth);
+      box(g,x+s*.218,y+.332,z,.067,.086,.042,'#f4cd91');
+    }
+    panel(-.099,.524,.099,.524,.15,.15,-.15,.15,cloth,.012);
+    panel(-.102,.517,-.061,.529,.087,.365,.053,.346,'#ffe09b',.018);
+    panel(.059,.525,.1,.513,-.081,.312,-.112,.332,'#fff0d1',.022);
+    box(g,x,y+.299,z-.03,.246,.049,.028,'#f9c552',.15);
+    box(g,x,y+.599,z,.184,.186,.063,'#f5d29a',.1);
+    box(g,x,y+.687,z,.205,.059,.071,'#36282b');
+    box(g,x,y+.73,z,.124,.045,.061,cloth);
+    for(const s of [-1,1])box(g,x+s*.04,y+.61,z-.035,.019,.022,.008,'#422c23');
+    box(g,x,y+.558,z-.036,.04,.01,.008,'#b84835');
+    turn(start,x,z,(rnd()-.5)*.6);
+  }
+  for(let i=-13;i<=13;i++){
+    const x=i*.588,span= Math.sqrt(1-(i/13.65)**2);
+    for(let j=-6;j<=6;j++){
+      const z=j*.622,r=Math.hypot(x/8.1,z/4.2);
+      if(r>1)continue;
+      const h=.16+1.02*Math.pow(1-r, .65)+rnd()*.109;
+      if(ash){
+        box(g,x,h*.37-.04,z,.62,h*.74,.66,['#514639','#776b5a','#372f2d','#675849'][Math.floor(rnd()*4)]);
+        if(rnd()>.43)box(g,x,h*.74-.032,z,.36,.028,.26,'#a69a84');
+        continue;
+      }
+      if(h>.48)box(g,x,(h-.33)*.5-.05,z,.598,h-.23,.63,'#af7335',.055);
+      const front=j<0&&r>.46;
+      stack(x,Math.max(-.039,h-.34),z,.594,Math.min(.34,h+.039),.618,front&&(!thin||i%2===0));
+      if(Math.abs(j)===2&&Math.abs(i)<=10){
+        stack(x,h,z,.563,.18,.55,false);
+      }
+      if(Math.abs(j)===4&&Math.abs(i)<=10){
+        if(j<0&&[1,3,6,9,-2,-5,-8].includes(i))figure(x,h,z,i+10);
+        else if(i%3!==0)sack(x,h,z,i+13);
+        else stack(x,h,z,.524,.202,.46,j<0);
+      }
+      if(Math.abs(j)===5&&Math.abs(i)<8&&i%3===0)stack(x,h,z,.51,.149,.447,j<0);
+    }
+  }
+  return renderer.mesh(g);
+}
+
 function beachShell(g,title=false) {
   const stat=randomer(787);
   const rock=title?'#5f6963':'#867b67';
@@ -320,25 +410,6 @@ function beachShell(g,title=false) {
       cyl(g,sx,0,z,.042,1.18,'#8a734a',6);
       if(z<35.6)box(g,sx,.96,z+1.9,.018,.075,3.82,'#f5cf28',.25);
     }
-  }
-  // Massive golden joss-paper hill (天庫金紙山堆) piled directly UNDERNEATH & around the King Boat!
-  box(g,0,.38,29.6,15.8,.76,7.6,'#b98a37',.06);
-  // Individual bundles soften the geometric silhouette around the hull.
-  for(let i=0;i<(useLowQuality?95:290);i++){
-    const angle=i*2.3999632,r=Math.sqrt(stat()),bx=Math.cos(angle)*r*10.35+(title?1.15:0),bz=29.6+Math.sin(angle)*r*5.4;
-    const height=(1-r*r)*.76+.215+stat()*.42,wd=.38+stat()*.48,dp=.25+stat()*.36;
-    box(g,bx,height*.5,bz,wd,height,dp,['#c9973d','#d8a23d','#f8cb68','#daa44e','#e1ac4d'][i%5],.05);
-    box(g,bx,height+.011,bz,wd*.98,.022,dp*.93,'#ffda82',.09);
-    if(i%3===0)box(g,bx,height+.025,bz,wd*.11,.014,dp*.97,'#ac3622',.08)
-  }
-  box(g,0,.64,29.6,13.4,.52,5.6,'#e0b653',.08);
-  for(let i=0;i<54;i++){
-    const a=(i/54)*PI*2, rad=2.2+(i%5)*1.45;
-    const jx=Math.cos(a)*rad*1.28, jz=29.6+Math.sin(a)*rad*.68;
-    const jh=.36+(1-rad/8.8)*.72+(i%3)*.14;
-    const jw=.62+(i%4)*.22, jd=.48+(i%3)*.18;
-    box(g,jx,jh*.5,jz,jw,jh,jd,['#e3b952','#d4a43e','#f0cb68','#c49232'][i%4],.06);
-    if(i%3===0)box(g,jx,jh+.02,jz,jw*.88,.045,jd*.22,'#c93828'); // Red joss-paper binding strip
   }
   // Coastal breakwater boulders / tetrapod rocks along flanks
   for(const s of [-1,1])for(let i=0;i<8;i++){
@@ -2297,7 +2368,7 @@ function buildView(spec) {
     view.ship=buildBoat(y,false,false,spec.zone==='title');
     view.bounds=[-20,20,-6,16.10];
     if(spec.zone==='sea'){
-      shoreSalute.stands(g);
+
       if(!renderer.isThree)view.salutePairs=shoreSalute.hits.map((h,i)=>{
         const pair=geom();shoreSalute.pair(pair,h,i);const model=renderer.mesh(pair);model.shorePair=true;return model;
       });
@@ -2504,6 +2575,10 @@ function buildView(spec) {
       }
     }
   }
+  if(['sea','title','easter_beach'].includes(view.name)){
+    view.treasury=shoreOfferings(view.name==='easter_beach');
+    if(view.name==='sea')view.ashBank=shoreOfferings(true);
+  }
   dressRooms(view,spec);furnishStory(view,spec);
   addSceneSigns(view,spec);
   if(!['house','desk','easter_space'].includes(spec.zone)){
@@ -2523,6 +2598,7 @@ function unloadView(view) {
     if(person.mesh?.isThreeHuman)person.mesh.group.traverse(o=>{if(!o.geometry?.userData.shared)o.geometry?.dispose?.();o.material?.dispose?.()})
   }
   view.pavement?.target?.dispose();if(view.rainSet)renderer.drop(view.rainSet);
+  if(view.treasury)renderer.drop(view.treasury);if(view.ashBank)renderer.drop(view.ashBank);
   renderer.drop(view.fixed);if(view.surf)renderer.drop(view.surf);
   if(view.sky)renderer.drop(view.sky);
   if(view.travel)renderer.drop(view.travel);
@@ -2574,7 +2650,7 @@ function drawFlames(view,cam,strength){
   for(let i=0;i<n+9;i++){
     const mast=i>=n,idx=(i-n)%3,level=Math.floor((i-n)/3);
     const x=mast?[-5.57,-1.2,4.67][idx]:-6.65+13.3*(i+.5)/n;
-    const light=clamp((age-.24*Math.abs(x+2.4)-(mast?2+level*1.3:0))/.98,0,1);
+    const light=clamp((age-.04*Math.abs(x)-(mast?2+level*1.3:0))/.98,0,1);
     const power=light*(mast?clamp((14.3-age)/3.6,0,1):1)*strength;
     if(power<.02)continue;
     const phase=t*(3+i%4*.34)+i*1.74;
@@ -2949,7 +3025,26 @@ function paintShoreCrackers(view,cam,sec){
 function fireLayer(view,cam){
   const ritual = view.ritual?.elapsed ?? 0;
   const isTitle = view.name==='title';
-  if(view.name==='sea')paintShoreCrackers(view,cam,ritual);
+  if(view.name==='sea'){
+    paintShoreCrackers(view,cam,ritual);
+    if(ritual>4.55&&ritual<11){
+      ink.save();
+      for(const h of shoreSalute.hits){
+        const t=ritual-h.time;if(t<0)continue;
+        const p=project(h.x*.90,.14,29.6+(h.z-29.6)*.91,cam);if(!p)continue;
+        const k=clamp(t/.75,0,1)*clamp((11-ritual)/2,0,1);
+        const d=drawHeight*lensScale()[1]*.5/p.depth;
+        const high=d*k*(1.04+.23*Math.sin(t*9+h.x));
+        if(high<.1)continue;
+        const f=ink.createLinearGradient(0,p.y,0,p.y-high);
+        f.addColorStop(0,'#ffdc76');f.addColorStop(.50,'#ff8b21c0');f.addColorStop(1,'#eb481800');
+        ink.fillStyle=f;ink.beginPath();ink.moveTo(p.x-d*.49,p.y);
+        ink.quadraticCurveTo(p.x,p.y-.4*high,p.x+d*.16,p.y-high);
+        ink.lineTo(p.x+d*.5,p.y);ink.fill();
+      }
+      ink.restore();
+    }
+  }
   if(!isTitle&&ritual>=7)drawBoatSmoke(view,cam,ritual);
   if(!isTitle && (ritual < 7||ritual>=25.4))return;
   const strength=isTitle ? .57 : ritualHeat(ritual);

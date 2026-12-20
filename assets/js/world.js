@@ -44,39 +44,45 @@ function ritualHeat(seconds){
   return (.12+.88*ease((seconds-7)/4.25))*(1-ease((seconds-17.65)/7.75))*pulse;
 }
 // Times are the 32 main transients of the in-game stereo firecracker cue.
-// Each string burns from bottom to top. Share the same hinges, clock and
+// The strands follow the heap on the sand. Share the same hinges, clock and
 // debris trajectories between the depth-tested scene and the canvas renderer.
 const shoreSalute=(()=>{
   const marks=[4.55,4.66,4.78,4.88,5.02,5.11,5.19,5.30,5.38,5.46,5.55,5.62,5.70,5.77,5.85,5.92,
                5.99,6.06,6.13,6.20,6.27,6.33,6.40,6.46,6.52,6.58,6.64,6.70,6.76,6.82,6.89,6.96];
-  const hits=marks.map((time,i)=>{
-    const side=i%2?1:-1,row=i>>1;
-    return {time,side,x:side*3.86+Math.sin(row*.6)*.04,y:.73+.176*row,z:23.76+.08*side,
-      big:[0,3,7,13,19,24,29,31].includes(i)}
-  });
-  function stands(g){
-    for(const side of [-1,1]){
-      const x=side*3.86,s=x+side*.77,z=23.76+.08*side;
-      cyl(g,s,-.08,z,.052,4.13,'#a9793a',7,.038);
-      for(const k of [-1,1])rod(g,[s,.99,z],[s+side*.32,.01,z+k*.7],.026,'#795631',6);
-      for(let j=0;j<7;j++)cyl(g,s,.22+j*.588,z,.056,.028,'#53412b',6);
-      rod(g,[x-side*.11,3.81,z],[s+side*.19,3.88,z],.041,'#bd8742',7);
-      rod(g,[s,3.35,z],[s-side*.38,3.84,z],.029,'#997438',6);
-      cyl(g,s,3.77,z,.079,.18,'#971c16',8);
-      cyl(g,x,3.44,z,.016,.41,'#8b482b',6);
-      cyl(g,x,3.44,z,.117,.23,'#c82b17',8,.112,.18);
-      for(const h of [3.46,3.64])cyl(g,x,h,z,.12,.026,'#f4c64e',8,.12,.28);
-    }
+  // Match the boat's rotation. Sections of the ground ring light in both directions.
+  function rim(a,inset=0){
+    const s=Math.sin(a),c=Math.cos(a),x=(8.48-inset)*c,z=(4.56-inset)*s;
+    return [x*.99156+z*.12963,.035+inset*.335,29.6-x*.12963+z*.99156]
   }
+  const hits=marks.map((time,i)=>{
+    const side=i%2?1:-1,step=i>>1,angle=-Math.PI/2+side*(step+.5)*Math.PI/16;
+    const [x,y,z]=rim(angle);
+    return {time,side,x,y,z,angle,big:i%5===0||i>28};
+  });
   function pair(g,h,i){
-    const {x,y,z}=h;
-    rod(g,[x,y-.138,z],[hits[i+2]?.x??3.86*h.side,y+.175,z],.024,'#8e231c',5);
-    for(const side of [-1,1]){
-      const point=u=>[x+side*(.035+.201*u),y+.077-.239*u,z-.061*u+(side>0?.023:-.023)];
-      const color=(i+side)%3?'#ed341c':'#bf1b11';
-      rod(g,point(0),point(1),.070,color,8,.073);
-      for(const t of [.095,.78])rod(g,point(t),point(t+.105),.075,'#ffbd44',8,.075);
-      rod(g,point(.992),point(1.034),.056,'#64231a',7);
+    const a=h.angle,delta=Math.PI/32;
+    const A=rim(a-delta),B=rim(a+delta);
+    rod(g,A,B,.035,'#90221a',5);
+    const len=Math.hypot(A[0]-B[0],A[2]-B[2]),n=Math.ceil(len/(useLowQuality?.21:.153));
+    function red(p,q,k){
+      rod(g,p,q,.049,k%2?'#fc3f20':'#d32014',5,.05);
+      rod(g,p.map((x,j)=>x*.21+q[j]*.79),q,.051,'#ffbd40',5);
+    }
+    for(let k=0;k<n;k++){
+      const t=a-delta+2*delta*(k+.5)/n,p=rim(t);
+      for(const s of [-1,1]){
+        const q=rim(t+.009,s*.194);q[1]=.036;
+        red(p,q,i+k);
+      }
+    }
+    if(i%3!==2){
+      let prev=rim(a);
+      for(let k=1;k<10;k++){
+        const pt=rim(a+.017*Math.sin(k),k*.274);
+        rod(g,prev,pt,.028,'#a12211',5);
+        const end=rim(a+.03*(k%2?1:-1),k*.274-.074);
+        red(pt,end,k);prev=pt;
+      }
     }
   }
   function paint(sec,brush,low,calm){
@@ -86,12 +92,16 @@ const shoreSalute=(()=>{
       if(t<-.15)break;
       if(t<0){
         const u=1+t/.15;
-        brush.flare(x,y-.19+u*.18,z-.11,.13+.10*u,.78,false);
+        brush.flare(x,y+.05+u*.035,z-.11,.13+.10*u,.78,false);
         continue;
       }
       const strength=big?1:.73;
       if(t<.19){
         const a=strength*Math.exp(-t/.072);
+        if(i%3!==2){
+          const pt=rim(h.angle,1.76);
+          brush.flare(pt[0],pt[1]+.08,pt[2],1.12,calm?.12:a*.93,false);
+        }
         if(side<0)left=Math.max(left,a);else right=Math.max(right,a);
         if(!calm)brush.flare(x,y,z-.15,1.85*strength+2.1*t,a*1.16,true);
         brush.flare(x,y,z-.18,.32+strength*.50,calm?.19:a*1.52,false);
@@ -111,7 +121,7 @@ const shoreSalute=(()=>{
           const v=(3+((k+7*i)%6)*.8)*strength;
           const vx=v*Math.cos(a),vy=v*Math.sin(a)+.42,vz=Math.sin(4*i+1.71*k)*2.7;
           const px=x+vx*t,py=y+vy*t-5.8*t*t,pz=z-.095+vz*t;
-          if(py<.09)continue;
+          if(py<-.02)continue;
           const l=(.048+.015*(k%4))*(1-t/ttl);
           brush.strip(px,py,pz,vx*l,(vy-11.6*t)*l,vz*l,.016+.011*(1-t/ttl),t<ttl*.45?0:1);
         }
@@ -147,7 +157,7 @@ const shoreSalute=(()=>{
     smoke=c;return c;
   }
   const colors=['#fff3ae','#ff991f','#da2614','#861b11','#ff5632','#edb947'];
-  return {hits,stands,pair,paint,vapor,colors};
+  return {hits,pair,paint,vapor,colors};
 })();
 
 function createRenderer() {
@@ -388,8 +398,10 @@ function createRenderer() {
       if(time>=4.39&&time<10.2){
         const {left,right}=shoreSalute.paint(time,brush,useLowQuality,settings.reduced);
         if(time<7&&!settings.reduced){
-          fireLight.position.set(-3.86,1.07+(time-4.55),-23.8);
-          fireLight2.position.set(3.86,1.07+(time-4.55),-23.8);
+          const j=Math.max(0,index-1);
+          const l=shoreSalute.hits[j&~1],r=shoreSalute.hits[j|1];
+          fireLight.position.set(l.x,.68,-l.z);
+          fireLight2.position.set(r.x,.68,-r.z);
           fireLight.intensity=left*3.35;fireLight2.intensity=right*3.35;
         }
       }
@@ -437,11 +449,17 @@ function createRenderer() {
       const count=[10,15,21][layer];
       for(let i=0;i<count;i++){
         const x=13.45*((i+.5)/count-.5)+.19*(rnd()-.5),u=Math.abs(x/6.82);
-        const hull=2.16-.72*u*u*u,delay=.24*Math.abs(x+2.4)+.3*rnd();
-        if(layer===0)sheet(x,2.5+.88*u**3,-.82,4.5,5.4+rnd()*4.5,delay+1.36,1);
-        if(layer===1)sheet(x,2.21+1.16*u**3,.65,2.66,3.6+4.7*rnd(),delay+.84,1);
+        const hull=2.16-.72*u*u*u,delay=.19*rnd()+.044*Math.abs(x);
+        if(layer===0)sheet(x,2.5+.88*u**3,-.82,4.5,5.4+rnd()*4.5,delay+1.70,1);
+        if(layer===1)sheet(x,2.21+1.16*u**3,.65,2.66,3.6+4.7*rnd(),delay+1.18,1);
         if(layer===2)sheet(x,.12+.58*rnd()+.29*u**3,hull+.12*rnd(),1.8+.64*rnd(),2.5+3.55*rnd(),delay,0);
       }
+    }
+    // Low flames follow the perimeter, then catch beneath both sides of the keel.
+    for(const hit of shoreSalute.hits){
+      const a=hit.angle;
+      sheet(7.9*Math.cos(a),.075,-4.06*Math.sin(a),1.68,1.30+rnd()*1.11,hit.time-6.94,0);
+      sheet(6.77*Math.cos(a),.57,-2.86*Math.sin(a),1.78,1.89+rnd()*1.29,hit.time-6.39,0);
     }
     for(const [x,h,delay] of [[-5.57,8.82,3.65],[-1.2,11.30,2.48],[4.67,9.15,4.17]]){
       for(let i=0;i<5;i++){
@@ -529,7 +547,7 @@ function createRenderer() {
         void main(){
           float i=position.x,p=fract(position.y+flowTime*(.23+.32*position.z));
           float x=(i-.5)*12.6;
-          float life=smoothstep(.23,2.,burnAge-abs(x+2.4)*.24)*(1.-smoothstep(11.,18.3,burnAge));
+          float life=smoothstep(.23,2.,burnAge-abs(x)*.048)*(1.-smoothstep(11.,18.3,burnAge));
           float height=p*(3.+11.*position.z)*(.3+.7*life);
           vec3 pos=vec3(x+.65*sin(7.*p+21.*i+flowTime)+height*p*.32,1.05+height,2.28+sin(i*55.+p*3.));
           vec4 eye=modelViewMatrix*vec4(pos,1.);
@@ -564,7 +582,7 @@ function createRenderer() {
             if(burnAge>0.){
               vec2 pos=vec2(boatP.x+.58*boatP.z,boatP.y-.22*boatP.z);
               float grain=texture2D(fieldTex,pos*3.6/128.).r*.66+texture2D(fieldTex,pos*13./128.).g*.34;
-              float front=burnAge-(abs(boatP.x+2.4)*.24+boatP.y*.72+.45)+(grain-.5)*2.45;
+              float front=burnAge-(abs(boatP.x)*.038+boatP.y*.72+.45)+(grain-.5)*2.45;
               float black=smoothstep(.08,2.45,front);
               vec3 charColor=vec3(.102,.062,.048)*(.48+grain);
               gl_FragColor.rgb=mix(gl_FragColor.rgb,charColor,black*.96);
@@ -580,7 +598,7 @@ function createRenderer() {
     return view=>{
       const sec=view.ritual?.elapsed??0,beach=view.name==='sea';
       age.value=beach?sec-7:-7;
-      root.visible=beach&&sec>=7&&sec<25.4;
+      root.visible=beach&&sec>=4.55&&sec<25.4;
       if(!beach)return;
       if(sec<22){scorch(view.ship?.body,false);scorch(view.ship?.sails,true)}
       if(!root.visible)return;
@@ -617,7 +635,7 @@ function createRenderer() {
       for(const sp of emberSprites)sp.visible=false;
       const u=ritual-7,heat=ritualHeat(ritual),clock=settings.reduced?t*.45:t;
       glowSprite.visible=true;
-      glowSprite.position.set(sx-2.4*(1-clamp(u/3,0,1)),1.3+1.75*heat,-sz+2.5);
+      glowSprite.position.set(sx,1.3+1.75*heat,-sz+2.5);
       glowSprite.scale.set(5+heat*14,3+heat*8,1);
       glowSprite.material.opacity=(.14+.30*heat)*Math.min(1,(25.4-ritual)*.85);
       const smokeRise=clamp(u/3.8,0,1);
@@ -969,7 +987,7 @@ function createRenderer() {
       fireLight.intensity = heat * (shore?6.55:5.2);
       fireLight.position.set(fx-(shore?2.45:0),shore?2.7+heat*.97:2.9+Math.sin(visualTime*7.1)*.25,fz+(shore?3.34:0));
       fireLight2.intensity = heat * (shore?4.9:2.6);
-      fireLight2.position.set(fx+(shore?-2.2+spread*6.3:Math.cos(visualTime*5.2)*1.8),1.9,fz+(shore?3.05:Math.sin(visualTime*4.8)*1.2));
+      fireLight2.position.set(fx+(shore?2.45+spread*.45:Math.cos(visualTime*5.2)*1.8),1.9,fz+(shore?3.05:Math.sin(visualTime*4.8)*1.2));
     } else {
       fireLight.intensity = fireLight2.intensity = 0;
     }
@@ -1012,6 +1030,14 @@ function createRenderer() {
     if(view.finish)view.finish.amount.value=useLowQuality?0:1;
     if(view.surf){tideFrame(view.surf);draw(view.surf)}
     if (view.fixed) draw(view.fixed);
+    if(view.treasury){
+      const age=view.ritual?.elapsed||0,bed=age>=22&&view.ashBank?view.ashBank:view.treasury;
+      const burn=clamp((age-6.4)/9,0,1);
+      if(bed===view.treasury&&bed.group)for(const part of bed.group.children){
+        if(part.material?.color)part.material.color.setRGB(1-.90*burn,1-.93*burn,1-.94*burn);
+      }
+      draw(bed,view.shipX,0,view.shipZ,view.shipAngle);
+    }
 
     const elapsed = view.ritual?.elapsed ?? 0;
     if (view.ship) {
@@ -1287,16 +1313,17 @@ function createCanvasRenderer(separate=false) {
       }
     }
     append(view.fixed);
+    if(view.treasury)append(elapsed>=22&&view.ashBank?view.ashBank:view.treasury,view.shipX,0,view.shipZ,view.shipAngle);
     if(view.salutePairs)for(let i=0;i<view.salutePairs.length;i++){
       if(elapsed<shoreSalute.hits[i].time)append(view.salutePairs[i]);
     }
     if(view.ship){
       const z=view.shipZ-(view.shipRolling?clamp((now-view.shipRolling)/1000,0,3)*.72:0);
-      append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,0,z,view.shipAngle);
+      append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,view.treasury?.68:0,z,view.shipAngle);
       if(!view.street&&(view.name==='title'||view.name==='gallery'||(view.ritual&&elapsed>=1.5))&&elapsed<22){
         const rise=!view.ritual?1:clamp((elapsed-1.5)/2.5,0,1);
         const lowering=view.ritual?clamp((elapsed-20.2)/1.8,0,1):0;
-        append(elapsed>=12?view.ship.darkSails:view.ship.sails,view.shipX,0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
+        append(elapsed>=12?view.ship.darkSails:view.ship.sails,view.shipX,view.treasury?.68:0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
       }
     }
     for(const actor of view.people){

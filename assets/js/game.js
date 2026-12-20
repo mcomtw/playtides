@@ -2816,7 +2816,7 @@ function ritualLoop(dt){
   const t=r.elapsed;updateBurn(t);
   // Look over the human cordon while the strings burn, then ease back down.
   const lift=settings.reduced?1:clamp(Math.min((t-.35)/2.55,(25.5-t)/4.5),0,1);
-  camera.y=(camera.baseY??1.06)+1.18*lift*lift*(3-2*lift);
+  camera.y=(camera.baseY??1.06)+(1.18+1.64*clamp((10.5-t)/3.4,0,1))*lift*lift*(3-2*lift);
   if(sceneView.shipZ!=null)aimAt(sceneView.shipX,3.8,sceneView.shipZ);
   // One stereo take, matching the accelerating flashes from 4.55s to 6.96s.
   if(t>=4.55&&t<7&&!r.crackersPlayed){
@@ -2830,9 +2830,9 @@ function ritualLoop(dt){
     const y=current.year;
     const text=[
       '王船就位，海邊準備立桅掛帆。',
-      '帆已掛起。職司人員完成送行準備。',
-      '連珠鞭炮響起！火光與白煙沿著船身周圍接連炸開。',
-      y===2024?'約05:16 · 王船火光亮起。':'清晨 · 王船火光亮起。',
+      '帆已掛起。船底堆滿天庫金紙，旁邊放著米袋、豆包和替身。',
+      '地上的連珠炮響了，火光沿著天庫金紙繞向船底。',
+      y===2024?'約05:16 · 金紙起火，火光從船底向上蔓延。':'清晨 · 火光從船底向上蔓延。',
       '火光照亮海邊。四周的聲音漸漸收束。',
       y===2024?'約 2 小時後，天色已亮，火勢漸弱。':'天色慢慢亮了，火也小了。',
       y===2024?'約 7 點 14 分，桅桿倒下，船身已經焦黑。':'火光漸弱。海邊只剩浪和腳步。',

@@ -1438,7 +1438,7 @@ function furnishStory(view,spec){
       add('camera',1.12,.692,6.14);add('ruler',-4.74,.94,9.10);
     }
     if(id==='home21'){add('mask',.38,.696,5.12);add('spare',.77,.696,5.24);add('bag',.98,.70,6.06);}
-    if(id==='back21'){const phone=add('portraitPhone',-1.35,.696,6.07);phone.angle=phone.home.angle=-1.47;add('glasses',-.88,.698,5.39,true);}
+    if(id==='back21'){const phone=add('portraitPhone',-1.35,.696,6.07,true);phone.angle=phone.home.angle=-1.47;add('glasses',-.88,.698,5.39,true);}
     if(id==='update24')add('phone',.22,.587,2.02);
     if(id==='storm24'||id==='home24'){
       add('photo18',.36,.700,5.08);add('photo21',.44,.712,5.17);add('envelope',1.06,.696,5.42);add('closedEnvelope',1.06,.697,5.42,true);
@@ -1498,7 +1498,7 @@ function syncPhysical(view,spec){
       if(gp.pose!==desiredPose){gp.pose=desiredPose;gp.mesh=humanMesh('grandpa',gp.masked,gp.ageBand,!!gp.seated,null,desiredPose,0,did('book')?(gp.expr||'neutral'):'smile');}
     }
   }
-  if(spec.id==='back21')show('portraitPhone',!did('tell')&&!did('print'));
+  if(spec.id==='back21')show('portraitPhone',false);
   if(spec.id==='march24'&&did('gather')){
     const kd=view.people?.find(a=>a.person==='kid'),mo=view.people?.find(a=>a.person==='mother');
     if(kd){kd.x=-6.45;kd.z=34.85;kd.angle=0.2;if(kd.pose!=='rest'){kd.pose='rest';kd.mesh=humanMesh('kid',kd.masked,kd.ageBand,false,null,'rest',0,kd.expr||'smile');}}
@@ -2925,7 +2925,7 @@ function updateActorExpressions(){
     :(now-dialogueLineAt)<speakDur);
   const talkPhase=Math.floor(now/145)%4;
   for(const actor of sceneView.people){
-    if(!actor.person||actor.extra||actor.masked)continue;
+    if(!actor.person||actor.extra||actor.masked||actor.hidden)continue;
     let target='neutral';
     if(actor.pose==='thumb'||actor.pose==='wave')target='smile';
     if(activeLine&&actor.person===activeLine.speaker){
@@ -2956,6 +2956,7 @@ function updateActorExpressions(){
       const d=sceneView.props.portraitPhone;
       const aim=Math.atan2(d.x-actor.x,actor.z-d.z)-(actor.angle||0);
       targetHead=lerp(targetHead,clamp(Math.atan2(Math.sin(aim),Math.cos(aim)),-.72,.72),actor.phoneFocus);
+      if(!renderer?.isThree)targetHead=Math.round(targetHead*16)/16;
     }
     // Friendly waving greetings: Grandpa waves excitedly in street18 before giving album; 表妹 (child) waves happily when player approaches!
     if(!activeLine && !sceneView.ritual && modal!=='shutter' && !actor.seated){
@@ -2991,6 +2992,11 @@ function updateActorExpressions(){
 }
 function drawScene() {
   if(!renderer||!sceneView)return;
+  const family=activeShot?.family;
+  if(family){
+    Object.assign(camera,familyFraming(family,family.zoom));
+    family.refresh?.();
+  }
   moveResidents(sceneView,camera);updateTelevision(sceneView,performance.now());
   updateActorExpressions();
   renderer.frame(sceneView,camera);
@@ -3355,6 +3361,9 @@ function houseGeometry(g,spec,view) {
   // Room furniture persists through dialogue, the shutter, and the saved photo.
   const elder=(spec.actors||[]).find(a=>a.person==='grandpa'&&a.seated);
   const chairs=[[elder?.x??-2.65,elder?.z??6.42,elder?.angle??PI/2]];
+  if(spec.id==='back21')for(const relative of spec.actors){
+    const seat=familySeat(relative);chairs.push([seat.x,seat.z,seat.angle]);
+  }
   if(spec.id==='home21')chairs.push([-1.93,6.57,0]);
   const aunt=(spec.actors||[]).find(a=>a.person==='aunt'&&a.seated);
   if(aunt)chairs.push([aunt.x,aunt.z,aunt.angle??0]);

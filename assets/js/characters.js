@@ -381,9 +381,12 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   }
 
   if (person === 'player') {
-    const pattern=geom();travelPack(pattern,true);
-    const pack=renderer.mesh(pattern).group;
-    pack.rotation.y=Math.PI;pack.scale.setScalar(.92);pack.position.set(0,.009,-.209);
+    if(pose!=='sharePhone'){
+      const pattern=geom();travelPack(pattern,true);
+      const pack=renderer.mesh(pattern).group;
+      pack.rotation.y=Math.PI;pack.scale.setScalar(.92);pack.position.set(0,.009,-.209);
+      torsoGroup.add(pack);
+    }
     const camBody = new THREE.Mesh(sharedShape('Box',0.130, 0.088, 0.064), mat('#242b30', 0.28, 0.65));
     camBody.position.set(0.03, 0.19, 0.195);
     const camTop = new THREE.Mesh(sharedShape('Box',0.130, 0.024, 0.064), mat('#dce3e6', 0.22, 0.85));
@@ -392,7 +395,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
     lens.rotation.x = PI / 2; lens.position.set(0.03, 0.19, 0.240);
     const ring = new THREE.Mesh(sharedShape('Cylinder',0.036, 0.036, 0.010, 14), mat('#eef3f6', 0.2, 0.9));
     ring.rotation.x = PI / 2; ring.position.set(0.03, 0.19, 0.258);
-    torsoGroup.add(pack, camBody, camTop, lens, ring);
+    torsoGroup.add(camBody,camTop,lens,ring);
   } else if (person === 'aunt' || (person === 'extra' && extraStyle % 4 === 2)) {
     const bag = new THREE.Mesh(sharedShape('Box',0.078, 0.135, 0.165), mat('#784836', 0.48));
     bag.position.set(0.205, 0.07, 0.02);
@@ -887,6 +890,52 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   setExpression(expr, headTurn);
 
   const phaseSeed = (variantIdx * 1.37 + person.charCodeAt(0) * 0.73) % 6.28;
+  // Convert the handset's two ends into the player's shoulder space each frame.
+  // Both sleeves bend at a real elbow. The thumb wraps over the bezel.
+  let fitPhone;
+  if(pose==='sharePhone'){
+    const V=THREE.Vector3,up=new V(0,1,0),zero=new V(),dir=new V(),joint=new V(),wrist=new V();
+    const orientation=new THREE.Euler(0,0,0,'YZX'),inverse=new THREE.Quaternion();
+    const center=new V(),local=new THREE.Quaternion(),turn=new THREE.Quaternion();
+    const arms=armPivots.map((arm,i)=>{
+      const [upper,fore,palm,thumb]=arm.children;
+      const elbow=new THREE.Mesh(sharedShape('Sphere',.047,10,8),shirtMat);
+      const cuff=new THREE.Mesh(sharedShape('Cylinder',.045,.048,1,12),innerMat);
+      upper.geometry=sharedShape('Cylinder',.047,.055,1,12);
+      fore.geometry=sharedShape('Cylinder',.042,.047,1,12);
+      arm.add(elbow,cuff);
+      return {s:i?1:-1,arm,upper,fore,palm,thumb,elbow,cuff};
+    });
+    function span(node,a,b){
+      node.position.addVectors(a,b).multiplyScalar(.5);
+      node.scale.y=dir.subVectors(b,a).length();
+      node.quaternion.setFromUnitVectors(up,dir.normalize());
+    }
+    fitPhone=actor=>{
+      const d=actor.heldScreen;
+      if(!d)return;
+      turn.setFromAxisAngle(up,-actor.angle);
+      inverse.copy(torsoGroup.quaternion).invert();
+      center.set(d.x-actor.x,d.y,actor.z-d.z).applyQuaternion(turn)
+        .sub(torsoGroup.position).applyQuaternion(inverse);
+      local.setFromEuler(orientation.set(-d.pitch,d.angle,d.tilt,'YZX')).premultiply(turn).premultiply(inverse);
+      for(const {s,arm,upper,fore,palm,thumb,elbow,cuff} of arms){
+        arm.rotation.set(0,0,0);
+        function gripAt(out,w,h,z){
+          return out.set(-s*w,h,z).applyQuaternion(local).add(center).sub(arm.position);
+        }
+        const hand=gripAt(palm.position,.178,-.009,.024);
+        gripAt(thumb.position,.145,.021,.019);
+        const bend=clamp(.186-.2*hand.length(),.046,.14);
+        elbow.position.copy(hand).multiplyScalar(.48);
+        elbow.position.y-=bend;elbow.position.x+=s*.043;
+        span(upper,zero,elbow.position);span(fore,elbow.position,hand);
+        joint.lerpVectors(elbow.position,hand,.74);
+        span(cuff,joint,wrist.lerpVectors(joint,hand,.38));
+      }
+      headGroup.rotation.x=.31-.095*(actor.phoneFocus||0);
+    };
+  }
   return {
     isThree: true,
     isThreeHuman: true,
@@ -1003,6 +1052,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
         const attention=actor.phoneFocus||0;
         headGroup.rotation.x=-(P.hunched||0)*.8+attention*(.165+(settings.reduced?0:.012*Math.sin(t*2)));
       }
+      if(fitPhone)fitPhone(actor);
       if(this.rainHandle){
         const lift=settings.reduced?0:Math.sin(phaseSeed+t*1.6)*.018;
         armPivots[1].rotation.set(-1.344,0,0);
@@ -1094,6 +1144,7 @@ function humanMesh(person,masked,ageBand,seated=false,shirtOverride,pose='rest',
     rod(g,[-.11,neck,.005],[-.133,hip,-.067],.023,'#c6c991',4);
   }
   for(const s of [-1,1]) {
+    if(pose==='sharePhone')continue;
     const raised=(pose==='thumb'||pose==='wave')&&s===-1;
     const hand=raised?[s*.29,neck+.025,-.23]:pose==='holdBook'?[s*.18,hip+.24,-.29]:pose==='holdArt'?[s*.165,hip+.24,-.25]:(pose==='drive'||pose==='push'||(pose==='selfie'&&s===-1))?[s*.20,neck-(pose==='push'?.24:.14),-.43]:pose==='cook'?[s*.18,hip+.19,-.27]:[s*.25,hip+.053,seated?-.24:-.04];
     const elbow=raised?[s*.34,neck-.21,-.12]:[s*.259,(neck+hand[1])*.50,hand[2]*.48];

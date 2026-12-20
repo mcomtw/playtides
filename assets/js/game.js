@@ -359,7 +359,7 @@ function lockPointer(silent=false,allowTransition=false){
   try{world.requestPointerLock()?.catch?.(lockRejected)}
   catch{lockRejected()}
 }
-function isPlaying(){return mode==='play'&&!modal&&!transitioning&&!fadeBusy&&sceneView;}
+function isPlaying(){return !(lostGraphics&&renderer?.isThree)&&mode==='play'&&!modal&&!transitioning&&!fadeBusy&&sceneView;}
 function clearSceneUi(){
   $('hud').hidden=true;$('tags').hidden=true;$('touch-controls').hidden=true;$('interaction').hidden=true;$('retarget').hidden=true;$('compass-tip').hidden=true;
   clearArchiveCue();
@@ -734,13 +734,7 @@ let dialogueLineAt=0;
 // The interaction marker is not necessarily the person speaking.
 function frameSpeaker(d,line){
   if(line.device||!sceneView.people||!current||!['player','grandpa','aunt','mother','crew','craft','guide','kid','child'].includes(line.speaker))return;
-  if(current.id==='back21'){
-    if(line.voice==='S108'||line.voice==='S111')return;
-    if(line.voice==='S109'||line.voice==='S112'){
-      const gp=sceneView.people.find(a=>a.person==='grandpa');
-      if(gp){Object.assign(camera,shotCamera(gp.x+.83,1.165,gp.z-1.16,gp.x,.964,gp.z));return}
-    }
-  }
+  if(current.id==='back21'&&activeShot?.family)return;
   const self=line.speaker==='player';
   const cast=sceneView.people;
   const find=k=>cast.find(p=>!p.hidden&&p.person===k)||(['mother','aunt'].includes(k)?cast.find(p=>!p.hidden&&['mother','aunt'].includes(p.person)):null);
@@ -852,6 +846,7 @@ function renderDialogue(){
   dialogueCue(line,d.lines[d.index-1]);
   if(line&&sceneView&&mode==='play')frameSpeaker(d,line);
   if(line?.text.includes('比個讚')){const a=sceneView?.people.find(p=>p.person==='grandpa');if(a){a.pose='thumb';a.mesh=humanMesh('grandpa',a.masked,a.ageBand,true,null,'thumb');}}
+  if(activeShot?.family)familyInsert(p);
   const label=el('div',undefined,'dialog-label');
   label.append(el('b',line ? (line.memory?'阿公留下的話':actors[line.speaker]||line.speaker) : actors.player),el('span',`${current?.year || 2018}  ·  ${current?.title || '前往東港'}`));
   p.append(label);
@@ -1204,25 +1199,67 @@ async function downloadCard(){
 
 function beginEpilogue(){sceneChange(()=>showbeginEpilogue());}
 function showbeginEpilogue(){
-  closeCinema();
-  mode='epilogue';game.segment='epilogue';save();clearSceneUi();soundscape('none');
-  const p=modalOpen('epilogue');header(p,'2024年10月5日','相冊的最後 1 頁',false);
-  memoryGrid(p);
-  p.append(el('h3','王船的拼圖'));fragmentBoard(p);
-  p.append(el('p','留一句想寫在照片旁邊的話。'));
-  const input=el('textarea');input.maxLength=80;input.placeholder='寫給下一次回到東港的自己';input.value=game.lastLine||'';input.setAttribute('aria-label','相冊最後一句話');
-  const choices=el('div',undefined,'buttonline');
-  farewellNotes.forEach(line=>choices.append(btn(line,()=>{input.value=HarborText.text(line);input.focus();},'small')));
-  const buttons=el('div',undefined,'buttonline');
-  buttons.append(btn('收好相冊，踏上回程',()=>{game.lastLine=input.value.trim()||farewellNotes[0];game.closingPage=0;startClosing();},'primary'));
-  p.append(input,choices,buttons);
+  closeCinema();mode='epilogue';parkFamilyScene();game.segment='epilogue';recoverFragments(game);
+  clearSceneUi();soundscape('none');syncScore();save();
+  if(game.albumPage==='note'){notePage();return;}
+  puzzlePage();
+}
+function albumPanel(label){
+  const p=modalOpen('epilogue');
+  $('overlay').classList.add('tide-overlay');p.setAttribute('aria-label',label);
+  return p;
+}
+function puzzlePage(){
+  game.albumPage='puzzle';save();
+  const p=albumPanel(hintCopy('王船的拼圖','王船的拼图','The King Boat Puzzle'));
+  fragmentBoard(p,notePage);
+}
+function notePage(){
+  game.albumPage='note';save();
+  const tx=hintCopy,title=tx('想在照片旁寫下哪句話？','想在照片旁写下哪句话？','What would you write beside the photo?');
+  const p=albumPanel(title),sheet=el('section',undefined,'tide-note');
+  p.append(sheet);
+  const back=btn(tx('‹　回看拼圖','‹　回看拼图','‹  View puzzle'),puzzlePage,'small tide-back');
+  const head=el('div',undefined,'tide-note-head');
+  head.append(el('small',tx('相冊的最後一頁','相册的最后一页','THE LAST PAGE')),back);
+  sheet.append(head,el('h2',title));
+  const choices=el('div',undefined,'tide-lines'),options=[];
+  const input=el('textarea',undefined,'tide-input');input.rows=3;input.maxLength=80;
+  input.placeholder=tx('寫給下一次回到東港的自己','写给下一次回到东港的自己','Write to your future self');
+  input.setAttribute('aria-label',input.placeholder);
+  const lines=farewellNotes.map(l=>HarborText.text(l));
+  let selected=game.noteSelection??lines.indexOf(game.lastLine);
+  input.value=game.noteDraft??(selected<0?game.lastLine:'');
+  if(selected<0&&input.value)selected=lines.length;
+  const custom=el('div',undefined,'tide-custom'),length=el('small');
+  custom.append(input,length);
+  const value=()=>selected===lines.length?input.value.trim():lines[selected]||'';
+  const done=btn(tx('收好相冊，踏上回程','收好相册，踏上回程','Close the album and head home'),()=>{
+    if(!value()||fadeBusy)return;
+    game.lastLine=value();game.closingPage=0;game.closingReply=false;delete game.albumPage;save();startClosing();
+  },'primary tide-depart');
+  function mark(){
+    options.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+    custom.hidden=selected!==lines.length;
+    length.textContent=input.value.length+' / 80';done.disabled=!value();
+    game.noteSelection=selected;game.noteDraft=input.value;save();
+  }
+  [...lines,tx('自己寫一句','自己写一句','Write my own')].forEach((line,i)=>{
+    const b=btn('',()=>{
+      selected=i;mark();
+      if(i===lines.length){input.focus();input.scrollIntoView({block:'nearest'})}
+    },'tide-line');
+    b.append(el('i',undefined,'tide-tick'),el('span',line));options.push(b);choices.append(b);
+  });
+  input.addEventListener('input',mark);
+  sheet.append(choices,custom,done);mark();
 }
 const closingPages=["回到臺北之後，把鑰匙放好，我就拿起手機。手指在阿公兩個字上面，停了好一會兒。", "你到了，記得打給我。我知道後面沒了，卻還是把手機貼在耳邊，多等了一下。", "過了一下，換我打給姑姑。「我到了啦。」她那邊傳來鍋蓋碰到灶臺的聲音。", "「有吃沒？飯湯放你袋子最底下，拿出來熱喔。」", "我蹲下來翻背包。還真的有，還用橡皮筋繞了兩圈。", "我把湯倒進鍋裡，把我們的合照靠在桌邊。阿公，我到了。這一次，我說完，坐下來把飯給吃了。"];
 function startClosing(){
   sceneChange(()=>{
     if(modal)closeOverlay();
     closeCinema();clearSceneUi();soundscape('none');
-    mode='closing';game.segment='closing';prepareFilm();
+    mode='closing';finalRenderer();game.segment='closing';prepareFilm();
     let index=Number.isInteger(game.closingPage)?clamp(game.closingPage,0,4):0;
     if(index===4)index=5;else if(index===3&&game.closingReply)index=4;
     const root=cinema('chapterFilm closingFilm');
@@ -1513,7 +1550,7 @@ function stopRocketThrust(){
 function startSpaceEasterEgg(){sceneChange(()=>showSpaceEasterEgg());}
 function showSpaceEasterEgg(){
   closeCinema();if(modal)closeOverlay();stopRocketThrust();
-  mode='easter';clearSceneUi();resetInput();unlockPointer();soundscape('sea');
+  mode='easter';finalRenderer();clearSceneUi();resetInput();unlockPointer();soundscape('sea');
   const root=cinema('easterCinema');root.setAttribute('aria-label','片尾彩蛋：2026年7月7日王爺公搭SpaceX升空');
   const shotFade=el('div',undefined,'easterShotFade');
   const topBar=el('div',undefined,'letterboxBar top');
@@ -1679,7 +1716,7 @@ function drawEasterEgg(now){
 
 function endingRail(){sceneChange(()=>showendingRail());}
 function showendingRail(){
-  mode='ending';syncScore();clearSceneUi();setView({zone:'rail',style:'train',year:2024,spawn:[.88,.71,.85,-.04,1.48]});
+  mode='ending';finalRenderer();syncScore();clearSceneUi();setView({zone:'rail',style:'train',year:2024,spawn:[.88,.71,.85,-.04,1.48]});
   const root=cinema('glass');const body=el('div',undefined,'cinema-bottom');
   body.append(el('span','回程留影','kicker'),el('h2','下一次，你會想和誰一起走？'),el('p',game.lastLine));
   const row=el('div',undefined,'row');row.append(btn('查看相冊',()=>journal(),'primary'),btn('下載紀念卡',downloadCard),btn('重看太空彩蛋',startSpaceEasterEgg),btn('重看相冊與片尾',()=>albumFilm(beginEpilogue)),btn('回到首頁',()=>sceneChange(()=>toTitle(true))));body.append(row);root.append(body);
@@ -1700,6 +1737,7 @@ function showTitleButtons(){
   }
 }
 function toTitle(audio=false){
+  finalRenderer();
   if(modal){conversation=null;closeOverlay();}
   clearTimeout(dateTimer);$('date-card').hidden=true;
   closeCinema();clearSceneUi();resetInput();unlockPointer();
@@ -1709,7 +1747,7 @@ function toTitle(audio=false){
   if(audio&&audioCtx)soundscape('sea');else silence();
 }
 function showRenderError(){
-  const p=modalOpen('error');header(p,'3D 場景','這個瀏覽器無法啟用 WebGL');
+  const p=modalOpen('error');header(p,'3D 場景',hintCopy('遊戲畫面無法啟動','游戏画面无法启动','The game view could not start'));
   p.append(el('p','請用支援 WebGL 的 Chrome、Edge、Firefox 或 Safari 開啟，並允許圖形加速。'));
   p.append(btn('重新載入',()=>location.reload(),'primary'));
 }
@@ -1735,7 +1773,7 @@ function profileForm(continuation){
   start.type='submit';form.append(n,start);p.append(form);
   form.onsubmit=e=>{
     e.preventDefault();if(!name.value.trim()){name.focus();return;}
-    closeOverlay();if(!editing){game=emptyGame();}
+    closeOverlay();if(!editing){game={...emptyGame(),printIndex:drawPrint(game.printIndex)};}
     game.profile={name:name.value.trim()};save();soundInit();
     if(editing){continuation();return;}
     openControlsGuide({isFirstTime:true,onContinue:()=>{afterLoss=false;intro();}});
@@ -1813,10 +1851,10 @@ function startChapter(year){
   });
 }
 function resume(){
-  if(!renderer){showRenderError();return;}
+  if(!renderer&&!savedFinale()){showRenderError();return;}
   soundInit();prepareProfile(()=>{
   $('title').hidden=true;
-  if(['album','epilogue','closing','credits','finished'].includes(game.segment)&&!yearsReady.get(2024)?.finished){
+  if(savedFinale()&&!yearsReady.get(2024)?.finished){
     mode='chapter';cinema('chapterFilm').append(el('p','正在準備這一年的旅程…','mediaWait'));
     ensureYear(2024).then(()=>{if(mode==='chapter')({album:()=>albumFilm(beginEpilogue),closing:startClosing,credits:startCredits,finished:endingRail,epilogue:beginEpilogue})[game.segment]()});return;
   }
@@ -1911,7 +1949,7 @@ async function cachePicture(url,report){
  catch(e){URL.revokeObjectURL(mediaURLs.get(url));mediaURLs.delete(url);throw e}
 }
 function chapterList(year){
- const pics=new Set([PUZZLE_ART]),music=new Set(),scenes=story.filter(s=>s.year===year);
+ const pics=new Set([puzzlePrints[game.printIndex??0][0]]),music=new Set(),scenes=story.filter(s=>s.year===year);
  const add=id=>{const src=ARCHIVE_PHOTOS[id]?.src;if(src)pics.add(src)};
  for(const s of scenes){
   music.add(cueByScene[s.id]||'launch');
@@ -2292,7 +2330,7 @@ function showmemorial(next){
 }
 function albumFilm(next){sceneChange(()=>showalbumFilm(next))}
 function showalbumFilm(next){
-  mode='album';game.segment='album';syncScore();save();clearSceneUi();soundscape('none');
+  mode='album';parkFamilyScene();game.segment='album';syncScore();save();clearSceneUi();soundscape('none');
   const root=cinema('film albumFilm');root.setAttribute('aria-label','翻閱林予安的家庭相冊');
   const book=el('div',undefined,'album-book');root.append(book);
   const types=[
@@ -2856,7 +2894,7 @@ function handleItem(id,to,{half=.16,both=true,release=false,lift=.04,ms=650,afte
   },()=>{place(item,dest);if(release)letGo();after?.(item);done();});
 }
 function endShot(){
-  const s=activeShot;restoreFaces();letGo();
+  const s=activeShot;leaveFamilyShot();restoreFaces();letGo();
   if(s&&s.view===sceneView){
     if(seatedAtTable){Object.assign(camera,seatView());camera.baseY=camera.y;}
     else if(s.changed)Object.assign(camera,s.origin);
@@ -2893,13 +2931,12 @@ function stageView(type){
     case 'drawing':return shotCamera(-4.85,1.22,32.55,-6.65,.78,36.2);
     case 'bag':return shotCamera(.78,.93,1.38,.56,.41,2.03);
     case 'blackboard':return shotCamera(-.83,1.04,4.43,.36,.84,5.81);
-    case 'grandpaPhone':return shotCamera(-1.42,1.22,5.12,-1.35,.696,6.07);
-    case 'auntPhone':return shotCamera(1.82,1.19,4.00,1.81,.56,4.63);
     default:return null;
   }
 }
 function runAction(name,complete){
-  const p=handsForView(),here=sceneView;
+  const here=sceneView;
+  const p=here.id==='back21'?here.props:handsForView();
   if(!activeShot||activeShot.view!==here)activeShot={view:here,origin:{...camera},changed:false};
   const entry=actionSequence(name,p);if(!entry){complete();return;}
   activeShot.changed=true;
@@ -2928,77 +2965,99 @@ function runAction(name,complete){
   const goal=stageView(entry.shot);if(goal)cameraMove(goal,startAuto,320);else startAuto();
 }
 function stepAction(){}
-// Work relative to the seated viewer. The real screen turns toward the viewer,
-// then a shoulder shot looks at that same screen from just beside their head.
-function familyPhonePose(who){
-  const person=sceneView.people.find(a=>a.person===who);
-  const side=who==='grandpa'?-1:1;
-  const x=person.x-side*.54,z=person.z-.26;
-  const held={x,y:.935,z,angle:side*1.46,pitch:-1.225,tilt:0};
-  const over=shotCamera(person.x-side*.105,1.135,person.z-.392,x,.892,z);
-  return {person,side,held,over};
+// The two chairs and the two-shot use the same marks in house coordinates.
+function familySeat(person){
+  const dir=person.person==='grandpa'?1:-1;
+  return {dir,x:person.x+dir*.135,z:person.z-.76,angle:dir*2.13};
 }
-function familyPhoneHands(p,item,reach=1){
-  // The thumb pads touch the short edges, keeping faces in the photo clear.
-  const yaw=item.angle+PI,cs=Math.cos(yaw),sn=Math.sin(yaw);
-  const flat=clamp(1+item.pitch/.88,0,1);
-  for(const side of [-1,1]){
-    const hand=side<0?p.leftHand:p.rightHand;
-    const w=side*(.255+.08*(1-reach));
-    const away=.002+.23*(1-reach);
-    hand.hidden=reach<=0;
-    Object.assign(hand,{x:item.x+w*cs-away*sn,z:item.z+w*sn+away*cs,
-      y:item.y-.059+.114*flat+.039*(1-reach),angle:yaw+side*.07,
-      tilt:side*.055,pitch:flat*.66-.105});
+function familyFraming(pair,t){
+  const {person,hero,dir}=pair,aspect=drawWidth/drawHeight;
+  const midZ=(person.z+hero.z)/2,midX=(person.x+hero.x)/2;
+  const wide=clamp((aspect-1.5)/.2,0,1),heightShift=renderer.isThree?0:.245;
+  const distance=lerp(1.70,1.34,wide)+.17*(1-t);
+  const middle=clamp(Math.min((aspect-.69)/.25,(1.74-aspect)/.24),0,1);
+  const height=lerp(.753,.686,wide)+.045*middle+heightShift;
+  return shotCamera(midX+dir*(distance+.115*middle),1.17+.085*(1-t)+heightShift,midZ-.18+.24*t,
+                    midX+dir*.11,height,midZ+.015);
+}
+function poseFamilyPhone(pair,k){
+  const {person,hero,dir,d}=pair;
+  const lift=clamp(k*1.24,0,1),give=k*k*(3-2*k);
+  d.x=hero.x+dir*(.262+.115*lift+.039*Math.sin(PI*k));
+  d.y=.508+.286*lift+.029*Math.sin(PI*k);
+  d.z=hero.z+.102+.184*give;
+  d.angle=dir*(-1.985+.568*give);
+  d.pitch=-.49-.395*lift;
+  d.tilt=.052*dir*Math.sin(PI*k);
+  person.phoneFocus=give;hero.phoneFocus=.74+.26*give;
+  // The software renderer uses a taller character model and world-space rods.
+  if(!renderer.isThree){
+    d.y+=.245;
+    if(!pair.arms){pair.arms={id:'sharingArms'};sceneView.customDraws.push(pair.arms)}
+    const g=geom();
+    for(const side of [-1,1]){
+      const a=hero.angle,b=d.angle;
+      const shoulder=[hero.x+side*.17*Math.cos(a),1.055,hero.z+side*.17*Math.sin(a)];
+      const hand=[d.x-side*.177*Math.cos(b),d.y-.017,d.z-side*.177*Math.sin(b)];
+      const elbow=shoulder.map((q,i)=>(q+hand[i])*.5);elbow[1]-=.10;
+      rod(g,shoulder,elbow,.068,'#405f75',9,.054);rod(g,elbow,hand,.055,'#405f75',9,.04);
+      softSolid(g,...hand,.054,.048,.05,'#d5a87e',10,6);
+    }
+    pair.arms.mesh=renderer.mesh(g);
   }
+  pair.zoom=k;
+  Object.assign(camera,familyFraming(pair,k));
 }
 function presentFamilyPhoto(p,who,end){
-  const d=p.portraitPhone,{person,side,held,over}=familyPhonePose(who);
-  const gp=who==='grandpa';
-  if(!gp)place(d,{x:1.81,y:.56,z:4.63,angle:1.21,pitch:-.36,tilt:0});
-  const from={...d},startCam={...camera};
-  d.hidden=false;
-  d.mesh.art?.present(who,0);
-  const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
-  frameMotion(gp?1140:920,(k,t)=>{
-    const reach=smooth(t/.21),lift=smooth((t-.12)/.47),give=smooth((t-.22)/.78);
-    const sway=Math.sin(PI*give);
-    d.x=lerp(from.x,held.x,give);d.z=lerp(from.z,held.z,give)-.056*sway;
-    d.y=lerp(from.y,held.y,lift)+.046*sway;
-    d.angle=lerp(from.angle,held.angle,give)-side*.19*sway;
-    d.pitch=lerp(from.pitch,held.pitch,smooth((t-.26)/.65));
-    d.tilt=side*.04*sway;
-    familyPhoneHands(p,d,reach);
-    person.phoneFocus=give;
-    // Pan from the pick-up to the face without moving through a chair or a head.
-    const track=smooth((t-.13)/.83);
-    const target=shotCamera(startCam.x,startCam.y,startCam.z,lerp(from.x,person.x,track),lerp(from.y,1.00,track),lerp(from.z,person.z,track));
-    camera.pitch=target.pitch;camera.yaw=target.yaw;
-  },()=>{
-    Object.assign(camera,over);
-    if(!gp){end();return}
-    frameMotion(485,k=>{
-      d.mesh.art?.present(who,k);
-      const small=Math.sin(k*PI);
-      d.tilt=.025*small;d.x=held.x+.012*small;
-      familyPhoneHands(p,d);
-    },end);
-  });
+  const person=sceneView.people.find(a=>a.person===who);
+  if(!person||!p.portraitPhone){end();return;}
+  const d=p.portraitPhone,seat=familySeat(person);
+  const hero=sceneView.familyHero ||= {person:'player',seated:true,ageBand:1,masked:false,
+    pose:'sharePhone',mesh:humanMesh('player',false,1,true,null,'sharePhone',0,'smile')};
+  Object.assign(hero,seat,{heldScreen:d,hidden:false});
+  if(!sceneView.people.includes(hero))sceneView.people.push(hero);
+  const pair=activeShot.family={person,hero,dir:seat.dir,d,zoom:0};
+  letGo();d.hidden=false;d.mesh.art?.present(who,0);
+  pair.hasTrip=who==='grandpa'&&game.extras.some(item=>item.year===2021&&item.image);
+  frameMotion(1070,k=>poseFamilyPhone(pair,k),end);
+}
+function leaveFamilyShot(){
+  const pair=activeShot?.family;
+  if(!pair)return;
+  pair.hero.hidden=true;pair.d.hidden=true;
+  if(pair.arms)activeShot.view.customDraws=activeShot.view.customDraws.filter(d=>d!==pair.arms);
+  delete pair.hero.heldScreen;delete pair.person.phoneFocus;delete activeShot.family;
 }
 function putFamilyPhoneAway(p,who,end){
-  const d=p.portraitPhone,{person,side}=familyPhonePose(who);
-  const from={...d};
-  frameMotion(540,(k,t)=>{
-    const mid=Math.sin(k*PI);
-    d.x=from.x-side*.23*k;d.z=from.z-.66*k;
-    d.y=from.y-.53*k+.06*mid;d.angle=from.angle-side*.43*k;
-    d.pitch=from.pitch-.22*mid;d.tilt=side*.095*mid;
-    person.phoneFocus=1-k;
-    familyPhoneHands(p,d);
-  },()=>{
-    d.hidden=true;letGo();delete person.phoneFocus;
-    end();
+  const pair=activeShot?.family;
+  if(!pair){end();return;}
+  frameMotion(710,k=>poseFamilyPhone(pair,1-k),()=>{
+    leaveFamilyShot();Object.assign(camera,activeShot.origin);end();
   });
+}
+// Show the actual screen as a readable insert without losing the two faces.
+function familyInsert(panel){
+  const pair=activeShot?.family,source=pair?.d.mesh.art;
+  if(!source)return;
+  const inset=el('canvas',undefined,'shared-photo');
+  inset.width=source.width;inset.height=source.height;
+  inset.setAttribute('role','img');
+  inset.setAttribute('aria-label',hintCopy('手機裡的照片','手机里的照片','Photo on the phone'));
+  const ctx=inset.getContext('2d');
+  function redraw(){ctx.drawImage(source,0,0);pair.revision=source.revision;}
+  if(pair.hasTrip&&pair.swipeAt==null)pair.swipeAt=performance.now()+(settings.reduced?0:680);
+  if(pair.hasShown)inset.style.animation='none';
+  pair.hasShown=true;
+  pair.refresh=()=>{
+    if(!inset.isConnected)return;
+    if(pair.hasTrip&&!pair.slid){
+      const u=settings.reduced?1:clamp((performance.now()-pair.swipeAt)/585,0,1);
+      if(u>0)source.present?.('grandpa',u*u*(3-2*u));
+      pair.d.tilt=.02*Math.sin(u*PI);pair.slid=u===1;
+    }
+    if(pair.revision!==source.revision)redraw();
+  };
+  redraw();panel.append(inset);
 }
 function actionSequence(name,p){
   const go=(id,to,opts)=>end=>handleItem(id,to,opts,end);
@@ -3060,18 +3119,16 @@ function actionSequence(name,p){
     case 'messages':return {title:'茶几上的手機',shot:'tea',steps:[['伸手拿起手機',go('phone',()=>held(0,.025,.36),{half:.071,both:false})]]};
     case 'pocket':return {title:'收好手機',steps:[['把手機放回口袋',go('phone',stow,{half:.073,both:false,release:true,after:hide})]]};
     case 'call':{Object.assign(p.phone,stow(),{hidden:false});return {title:'打給阿公',steps:[['從口袋拿出手機',go('phone',()=>held(.03,.05,.39),{half:.072,both:false})],['把手機貼到耳邊',go('phone',()=>eyePoint(.085,.02,.28),{half:.073,both:false,after:hide})]]};}
-    case 'showPhoneGrandpa':return {title:'拿手機給阿公看照片',shot:'grandpaPhone',
+    case 'showPhoneGrandpa':return {title:'拿手機給阿公看照片',
       steps:[['拿起手機遞到阿公面前',end=>presentFamilyPhoto(p,'grandpa',end)]]};
     case 'retractPhone':return {title:'把手機收回來',
       steps:[['阿公看完，把手機拿回來',end=>putFamilyPhoneAway(p,'grandpa',end)]]};
-    case 'print':return {title:'拿手機給姑姑挑照片',shot:'auntPhone',
+    case 'print':return {title:'拿手機給姑姑挑照片',
       steps:[['拿起手機給姑姑看自拍',end=>presentFamilyPhoto(p,'aunt',end)]]};
     case 'confirmPhoto':return {title:'傳送照片',steps:[['傳送照片',end=>{
-      Object.assign(camera,familyPhonePose('aunt').over);
       frameMotion(420,k=>p.portraitPhone.mesh.art?.present('aunt',0,k),end);
     }]]};
     case 'putAuntPhone':return {title:'把手機收回來',steps:[['收好手機',end=>{
-      Object.assign(camera,shotCamera(1.79,1.165,4.05,2.75,.97,5.25));
       putFamilyPhoneAway(p,'aunt',end);
     }]]};
     case 'window':return {title:'窗扇與窗扣',shot:'window',steps:[
@@ -3592,7 +3649,7 @@ addEventListener('keydown',event=>{
   }
   if(transitioning&&mode==='play')return;
   if(key==='escape'){
-    if(modal==='dialogue')return;
+    if(modal==='dialogue'||modal==='handling')return;
     if(modal==='epilogue')return;
     if(modal)modalClose();else if(mode==='play'&&(!sceneView?.ritual||sceneView.ritual.postview))pause();
     return;
@@ -3701,7 +3758,61 @@ $('vessel-open').addEventListener('click',()=>openVessel(2018));$('stand-seat').
 $('title-controls').addEventListener('click',()=>openControlsGuide());
 $('title-settings').addEventListener('click',Settings);
 $('start').addEventListener('click',startNew);$('resume').addEventListener('click',resume);
-world.addEventListener('webglcontextlost',event=>{event.preventDefault();clearSceneUi();silence();showRenderError();});
+// Treat a running context being suspended separately from initialisation failure.
+// A 2D page never loses its controls, voice or save because the GPU went away.
+let lostGraphics=false,pausedRenderer=null;
+const albumModes=new Set(['album','epilogue','closing','credits','ending','easter']);
+function savedFinale(){return ['album','epilogue','closing','credits','finished'].includes(game.segment)}
+function parkFamilyScene(){
+  $('scene-recovery')?.remove();
+  if(!sceneView)return;
+  ProcessionBand.stop();resetShot();
+  unloadView(sceneView);sceneView=null;
+  renderer?.park?.();
+  ink.clearRect(0,0,drawWidth,drawHeight);
+}
+function finalRenderer(){
+  $('scene-recovery')?.remove();
+  if(!renderer||(lostGraphics&&renderer.isThree)){
+    parkFamilyScene();
+    const fallback=createCanvasRenderer(true);
+    if(fallback){pausedRenderer=renderer;renderer=fallback;resize()}
+  }else if(!lostGraphics&&pausedRenderer){
+    parkFamilyScene();renderer.surface.remove();renderer=pausedRenderer;pausedRenderer=null;resize();
+  }
+}
+function warnIfInterrupted(){
+  if(!lostGraphics||!renderer?.isThree||albumModes.has(mode)||modal==='journal'||
+    (['title','chapter'].includes(mode)&&savedFinale()))return false;
+  if($('scene-recovery'))return true;
+  resetInput();unlockPointer();
+  const box=el('div',undefined,'scene-recovery');box.id='scene-recovery';box.setAttribute('role','alert');
+  box.append(el('p',hintCopy('3D 畫面暫時中斷，正在等候瀏覽器恢復。','3D 画面暂时中断，正在等候浏览器恢复。','3D rendering was interrupted. Waiting for your browser to restore it.')),
+   btn(hintCopy('重新載入遊戲','重新加载游戏','Reload game'),()=>location.reload(),'primary'));
+  document.body.append(box);return true;
+}
+world.addEventListener('webglcontextlost',event=>{
+  event.preventDefault();
+  if(!renderer?.isThree&&!pausedRenderer)return;
+  lostGraphics=true;
+  if(mode!=='title'&&game.profile)save();
+  if(['closing','easter','ending'].includes(mode)){
+    const shot=easterState?.shot;
+    finalRenderer();
+    if(mode==='closing')closingStill([0,1,2,game.closingReply?3:2,4][game.closingPage]??0);
+    if(mode==='easter'&&easterState)switchEasterShot(shot===4?3:shot);
+    if(mode==='ending')setView({zone:'rail',style:'train',year:2024,spawn:[.88,.71,.85,-.04,1.48]});
+  }
+  warnIfInterrupted();
+});
+world.addEventListener('webglcontextrestored',()=>{
+  lostGraphics=false;$('scene-recovery')?.remove();
+  if(pausedRenderer||!renderer?.isThree||['album','epilogue','credits'].includes(mode))return;
+  renderer.webgl.shadowMap.needsUpdate=true;resize();
+  if(vesselRoom)vesselRoom.dirty=true;
+  else if(sceneView)drawScene();
+});
+
 
 let lastFrame=0;
 let lastTag=0,lastPaintTime=0,wasModal='',wasMode='',lastSurface='';
@@ -3709,6 +3820,9 @@ let lastTag=0,lastPaintTime=0,wasModal='',wasMode='',lastSurface='';
 function loop(timestamp){
   requestAnimationFrame(loop);
   if(document.hidden){lastFrame=timestamp;return;}
+  if(lostGraphics&&renderer?.isThree&&mode==='title'&&savedFinale()){lastFrame=timestamp;return;}
+  if(lostGraphics&&warnIfInterrupted()){lastFrame=timestamp;return;}
+  if(mode==='epilogue'||modal==='journal'){lastFrame=timestamp;syncScore();return;}
   paceFrame(timestamp-(lastFrame||timestamp));
   const dt=Math.min(.05,(timestamp-(lastFrame||timestamp))/1000);
   lastFrame=timestamp;
@@ -3737,7 +3851,7 @@ function loop(timestamp){
   syncScore();
   if(mode==='credits'){drawCredits(timestamp);return;}
   if(mode==='easter'){drawEasterEgg(timestamp);}
-  if(['intro','chapter','closing','map','album','memorial'].includes(mode))return;
+  if(['intro','chapter','closing','map','album','epilogue','memorial'].includes(mode))return;
   // Text and overlay updates stay responsive when the background is still.
   const sizeKey=world.width+'x'+world.height,still=!handMotion&&!transitioning&&!gesture&&!activeShot;
   const idle=still&&(mode==='title'||['settings','pause','controls','sources','journal'].includes(modal));
@@ -3971,7 +4085,9 @@ async function bootGame(){
     ]},
     {date:'2026/12/20',items:[
       '新增簡體中文與英文，調整配音字幕、對話鏡頭和年份音訊預載。',
-      '重製彩蛋運鏡、調整北管與謝幕歌詞，簡化手機拼圖提示。'
+      '重製彩蛋運鏡、調整北管與謝幕歌詞，簡化手機拼圖提示。',
+      hintCopy('和阿公、姑姑一起看手機照片，角色名稱加上陰影。','和阿公、姑姑一起看手机照片，角色名称加上阴影。','Share the phone with Grandpa and Auntie. Improved name contrast.'),
+      hintCopy('三幅王船拼圖逐片揭曉，拼好後再翻頁留言。','三幅王船拼图逐片揭晓，拼好后再翻页留言。','Reveal one of three boat pictures, then turn the page to leave a note.')
     ]}
   ];
 

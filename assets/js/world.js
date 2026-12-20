@@ -1035,7 +1035,12 @@ function createRenderer() {
     const sh=sunLight.shadow;
     if(sh.mapSize.width!==size){sh.map?.dispose();sh.map=null;sh.mapSize.set(size,size);sh.needsUpdate=true;}
   }
-  return { isThree: true, webgl, mesh, frame, drop, quality, surface: world };
+  function park(){
+    dynamicRoot.clear();shadowView=null;shadowTime=-1;
+    if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null}
+    webgl.renderLists.dispose();webgl.shadowMap.needsUpdate=true;
+  }
+  return { isThree: true, webgl, mesh, frame, drop, quality, park, surface: world };
 }
 
 let renderer;
@@ -1077,9 +1082,9 @@ function cameraBasis(cam) {
   return {right:[c,0,-s],up:[-s*p,q,-c*p],forward:[s*q,p,c*q]};
 }
 
-function createCanvasRenderer() {
+function createCanvasRenderer(separate=false) {
   // Keep full perspective and collision behavior when graphics acceleration is unavailable.
-  const surface=gl?document.createElement('canvas'):world;
+  const surface=(separate||gl)?document.createElement('canvas'):world;
   const ctx=surface.getContext('2d',{alpha:false});
   if(!ctx)return null;
   if(surface!==world){surface.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';world.after(surface);document.body.append($('fx'),$('vignette'));}
@@ -1176,6 +1181,7 @@ function createCanvasRenderer() {
       }
     }
     for(const actor of view.people){
+      if(actor.hidden)continue;
       if(actor.mesh?.sprite){
         const foot=project(actor.x,0,actor.z,cam),head=project(actor.x,1.16,actor.z,cam);
         if(!foot||!head||foot.depth>far)continue;

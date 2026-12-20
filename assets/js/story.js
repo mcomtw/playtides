@@ -122,6 +122,7 @@ Object.assign(sourcesData,{
   }, {passive:false});
   let lastTouchEnd = 0;
   document.addEventListener('touchend', e => {
+    if(e.target?.closest?.('.tide-puzzle,.tide-note'))return;
     const now = Date.now();
     if (now - lastTouchEnd <= 300) e.preventDefault();
     lastTouchEnd = now;
@@ -2113,55 +2114,168 @@ const fragmentTrail=[
   ['sea24','send24','送王的清晨','海邊焚化王船，是恭送千歲爺回天庭。這次輪到表妹，跟表弟說船要去哪裡。'],
   ['home24','backpage','船邊的我們','相冊的左頁坐著我和阿公，右頁站著今年一起來的 4 個人。6 年前想拍清楚的船，原來一直有人陪我看。']
 ];
+const puzzlePrints=[
+  ['./assets/art/memory.webp','一起看船的人','一起看船的人','Together at Dawn'],
+  ['./assets/art/procession.webp','王船走過街口','王船走过街口','The Boat Comes Down Our Street'],
+  ['./assets/art/workshop.webp','一筆一畫的王船','一笔一画的王船','Painting the King Boat']
+];
+function drawPrint(previous){
+  const pool=puzzlePrints.map((_,i)=>i).filter(i=>i!==previous);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
 function recoverFragments(record){
-  const earned=new Set(record.fragments||[]);
+  const ids=fragmentTrail.map(f=>f[1]);
+  const earned=new Set(Array.isArray(record.fragments)?record.fragments:[]);
   for(const [scene,task] of fragmentTrail)if(record.done?.[scene]?.includes(task))earned.add(task);
-  record.fragments=[...earned];
-  record.fitted=(record.fitted||[]).filter(id=>earned.has(id));
+  // A legacy end save may predate collection. Restore the board without changing quest flags.
+  if(['epilogue','closing','credits','finished'].includes(record.segment))ids.forEach(id=>earned.add(id));
+  record.fragments=ids.filter(id=>earned.has(id));
+  record.fitted=record.fragments.filter(id=>Array.isArray(record.fitted)&&record.fitted.includes(id));
+  if(!Number.isInteger(record.printIndex)||!puzzlePrints[record.printIndex]){
+    record.printIndex=record.fitted.length===ids.length?0:drawPrint();
+  }
   return record;
 }
-function fragmentBoard(parent){
-  const n=fragmentTrail.length, fitted=new Set(game.fitted);
-  const section=el('section',undefined,'fragment-page');
+let boardNumber=0;
+function fragmentBoard(parent,proceed){
+  const finale=typeof proceed==='function',total=fragmentTrail.length,tx=hintCopy;
+  const earned=new Set(game.fragments),fitted=new Set(game.fitted);
+  const prefix='tide-'+(++boardNumber)+'-';
+  const section=el('section',undefined,'tide-puzzle');
+  const top=el('div',undefined,'tide-top'),caption=el('h2',tx('王船的拼圖','王船的拼图','The King Boat Puzzle'));
+  const counter=el('span','','tide-count'),line=el('p','','tide-guide'),track=el('div',undefined,'tide-track');
+  counter.setAttribute('aria-live','polite');line.setAttribute('role','status');
+  const label=el('div',undefined,'tide-label');
+  label.append(el('small',tx('東港手記　／　回程相冊','东港手记　／　回程相册','DONGGANG   /   ALBUM')),caption);
+  top.append(label,counter);section.append(top,track);
+  const frame=el('div',undefined,'tide-frame');
+  const whole=el('img',undefined,'tide-print');whole.alt='';whole.draggable=false;
+  const board=sElem('svg',{viewBox:'0 0 400 255',role:'group','aria-label':caption.textContent,class:'tide-board'});
+  const defs=sElem('defs',{}),paper=sElem('image',{id:prefix+'source',width:400,height:255,preserveAspectRatio:'xMidYMid slice'});
+  defs.append(paper);board.append(defs);
+  const pieces=[],footer=el('div',undefined,'tide-footer');
+  const action=btn('',automatic,'primary tide-action');
+  footer.append(line,action);frame.append(board,whole);section.append(frame,footer);
   parent.append(section);
-  let selected=game.fragments.find(id=>!fitted.has(id));
-  function render(){
-    section.replaceChildren();
-    const full=fitted.size===n;
-    const head=el('div',undefined,'fragment-head');
-    head.append(el('span','東港手記　／　拾起的話'),el('b',game.fragments.length+' / '+n+' 片'));
-    section.append(head);
-    if(full){
-      const picture=el('img',undefined,'puzzle-art');picture.alt='天快亮了，家人和鄉親在東港海邊目送升起帆的王船。';picture.src=localAsset(PUZZLE_ART);
-      const print=el('div',undefined,'puzzle-print');
-      const seams=sElem('svg',{viewBox:'0 0 400 255',preserveAspectRatio:'none','aria-hidden':'true'});
-      fragmentTrail.forEach((_,i)=>seams.append(sElem('path',{d:pieceShape(i),transform:'translate('+i%4*100+' '+Math.floor(i/4)*85+')'})));
-      print.append(picture,seams);section.append(print,el('p','〈一起看船的人〉　東港，天剛亮。','puzzle-caption'));
-    }else{
-      const board=sElem('svg',{viewBox:'-4 -4 408 263',class:'piece-board',role:'group','aria-label':'王船拼圖板'});
-      fragmentTrail.forEach(([scene,id,title],i)=>{
-        const x=i%4*100,y=Math.floor(i/4)*85,has=game.fragments.includes(id),placed=fitted.has(id);
-        const path=sElem('path',{d:pieceShape(i),transform:'translate('+x+' '+y+')',class:placed?'fitted':selected===id?'waiting':'socket',role:'button',tabindex:has?'0':'-1','aria-label':has?title+(placed?'，已嵌入':'，放入碎片'):'尚未取得的凹槽','aria-disabled':String(!has)});
-        function fit(){
-          if(!has)return;
-          selected=id;
-          if(!placed){fitted.add(id);game.fitted=[...fitted];save();ding();}
-          render();
-        }
-        path.addEventListener('click',fit);path.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fit();}});board.append(path);
-        if(has){const stamp=sElem('text',{x:x+50,y:y+47,'text-anchor':'middle','pointer-events':'none'},placed?'✿':'＋');board.append(stamp);}
-      });
-      section.append(board,el('p',game.fragments.some(id=>!fitted.has(id))?'點亮起的凹槽，把剛拾到的碎片嵌進去。':'每聽懂一件事，就多一片。圖案藏在拼圖的另一面。','puzzle-caption'));
-      if(game.fragments.length===n){section.append(btn('拼起剩下的碎片，翻到正面',()=>{game.fitted=fragmentTrail.map(f=>f[1]);save();ding();fragmentBoardReplace();},'primary'));}
+  let ready=false,busy=false,celebrating=false,failed=false;
+  const live=()=>section.isConnected;
+  const artTitle=()=>tx(...puzzlePrints[game.printIndex].slice(1));
+  const titleDone=()=>finale?tx('旅程通關','旅程通关','Journey complete'):tx('拼圖完成','拼图完成','Puzzle complete');
+  const nextLabel=tx('下一頁・留一句話','下一页・留一句话','Next · Leave a note');
+  const nextMissing=()=>pieces.find(a=>a.has&&!fitted.has(a.id));
+  function source(){
+    const asset=puzzlePrints[game.printIndex][0];
+    const src=localAsset(asset);
+    paper.setAttribute('href',src);
+    paper.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',src);
+    whole.src=src;
+  }
+  function refresh(){
+    const n=fitted.size,full=n===total;
+    counter.textContent=n+' / '+total;
+    track.style.setProperty('--amount',(n/total*100)+'%');
+    action.hidden=false;action.disabled=busy||celebrating||!ready;
+    if(failed){
+      line.textContent=tx('圖畫載入失敗，拼圖進度會保留。','图画加载失败，拼图进度会保留。','The picture could not load. Your progress is kept.');
+      action.textContent=tx('重新載入圖畫','重新加载图画','Retry picture');action.disabled=false;return;
     }
-    for(const [scene,id,title,note] of fragmentTrail){
-      if(!game.fragments.includes(id))continue;
-      const row=el('details',undefined,'fragment-note');
-      row.append(el('summary',title),el('p',note));section.append(row);
+    if(full&&ready){
+      section.classList.toggle('tide-complete',!celebrating);
+      caption.textContent=titleDone();
+      whole.alt=artTitle();
+      line.textContent=tx('〈'+artTitle()+'〉','〈'+artTitle()+'〉',artTitle());
+      action.hidden=!finale;action.textContent=nextLabel;return;
+    }
+    action.hidden=!nextMissing();
+    action.textContent=busy?tx('正在拼合…','正在拼合…','Assembling…'):tx('自動拼好剩下的碎片','自动拼好剩下的碎片','Fit remaining pieces');
+    line.textContent=!ready?tx('正在翻開手記…','正在翻开手记…','Opening the album…'):
+      busy?tx('看，王船慢慢出現了。','看，王船慢慢出现了。','Watch the boat take shape.'):
+      nextMissing()?tx('點一下「＋」，就能看見那一片的圖。','点一下「＋」，就能看见那一片的图。','Tap any + to reveal that piece.'):
+      tx('跟著故事收集碎片，再回來拼圖。','跟着故事收集碎片，再回来拼图。','Collect more pieces as the story unfolds.');
+    for(const a of pieces)a.group.classList.toggle('tide-suggest',!busy&&a===nextMissing());
+  }
+  function celebrate(){
+    if(celebrating)return;
+    busy=false;celebrating=true;section.classList.add('tide-joining');refresh();
+    if(finale){game.puzzleCleared=true;save()}
+    [392,493.88,587.33,784].forEach((f,i)=>tone(f,.57,.043,'sine',.11*i));
+    setTimeout(()=>{
+      if(!live())return;
+      celebrating=false;section.classList.remove('tide-joining');refresh();
+      if(finale&&section.contains(document.activeElement))action.focus({preventScroll:true});
+    },settings.reduced?70:1550);
+  }
+  function install(a,fromKey=false){
+    if(!ready||!live()||!a?.has||fitted.has(a.id))return;
+    fitted.add(a.id);game.fitted=[...fitted];save();
+    a.group.classList.add('tide-fitted','tide-enter');
+    a.hit.setAttribute('aria-disabled','true');a.hit.setAttribute('tabindex','-1');
+    a.hit.setAttribute('aria-label',a.title+tx('，已拼好','，已拼好',', fitted'));
+    if(fitted.size===total){celebrate();return;}
+    tone([392,440,493.88,587.33,659.25][(fitted.size-1)%5],.26,.036);
+    refresh();
+    if(fromKey)nextMissing()?.hit.focus({preventScroll:true});
+  }
+  function automatic(){
+    if(busy||celebrating||!live())return;
+    if(failed){failed=false;refresh();source();return;}
+    if(!ready)return;
+    if(fitted.size===total){proceed?.();return;}
+    busy=true;refresh();
+    function step(){
+      if(!live())return;
+      const a=nextMissing();if(!a){busy=false;refresh();return;}
+      install(a);
+      if(!celebrating)setTimeout(step,settings.reduced?0:135);
+    }
+    step();
+  }
+  fragmentTrail.forEach(([,id,title],i)=>{
+    const x=i%4*100,y=Math.floor(i/4)*85,has=earned.has(id),placed=fitted.has(id);
+    const shape={d:pieceShape(i),transform:'translate('+x+' '+y+')'};
+    const group=sElem('g',{class:'tide-piece'+(has?'':' tide-locked')+(placed?' tide-fitted':'')});
+    const clip=sElem('clipPath',{id:prefix+i,clipPathUnits:'userSpaceOnUse'});
+    clip.append(sElem('path',shape));defs.append(clip);
+    const tile=sElem('g',{'clip-path':'url(#'+prefix+i+')',class:'tide-tile'});
+    const use=sElem('use',{href:'#'+prefix+'source'});
+    use.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href','#'+prefix+'source');
+    tile.append(use);
+    const hit=sElem('path',{...shape,class:'tide-hit',role:'button',tabindex:has&&!placed?'0':'-1',
+      'aria-label':has?HarborText.text(title)+(placed?tx('，已拼好','，已拼好',', fitted'):tx('，點一下拼上','，点一下拼上',', tap to fit')):tx('尚未取得','尚未取得','Locked'),
+      'aria-disabled':String(!has||placed)});
+    const symbol=sElem('g',{'aria-hidden':'true',class:'tide-symbol',transform:'translate('+(x+50)+' '+(y+42.5)+')'});
+    if(has)symbol.append(sElem('circle',{r:14}),sElem('path',{d:'M-6 0H6 M0 -6V6'}));
+    else symbol.append(sElem('path',{d:'M-4 0L0 4L4 0L0 -4Z'}));
+    group.append(tile,hit,symbol);
+    group.style.setProperty('--dx',(x-150)*.105+'px');
+    group.style.setProperty('--dy',(y-85)*.135+'px');
+    group.style.setProperty('--delay',((i%4+Math.floor(i/4))*47)+'ms');
+    group.style.setProperty('--angle',i%2?'2deg':'-2deg');
+    group.style.transformOrigin=(x+50)+'px '+(y+42.5)+'px';
+    const a={group,hit,id,has,title:HarborText.text(title)};pieces.push(a);
+    hit.addEventListener('click',()=>{if(!busy)install(a)});
+    hit.addEventListener('keydown',e=>{if(!busy&&!e.repeat&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();install(a,true)}});
+    board.append(group);
+  });
+  if(!finale){
+    for(const [,id,title,note] of fragmentTrail)if(earned.has(id)){
+      const row=el('details',undefined,'fragment-note');row.append(el('summary',title),el('p',note));parent.append(row);
     }
   }
-  function fragmentBoardReplace(){section.remove();fragmentBoard(parent);}
-  render();
+  whole.onload=()=>{
+    if(!live())return;ready=true;failed=false;
+    if(fitted.size===total&&finale&&!game.puzzleCleared)celebrate();else refresh();
+  };
+  whole.onerror=()=>{
+    if(!live())return;
+    if(game.printIndex!==0){game.printIndex=0;save();source();return;}
+    failed=true;refresh();
+    if(finale&&!footer.querySelector('.tide-skip')){
+      const skip=btn(nextLabel,proceed,'small tide-skip');footer.append(skip);
+      whole.addEventListener('load',()=>skip.remove(),{once:true});
+    }
+  };
+  refresh();source();
 }
 function pieceShape(i){
   // Shared edges use opposite normals, so adjacent tabs and sockets meet exactly.
@@ -2177,7 +2291,7 @@ function pieceShape(i){
   edge(-100,0,row<2?sign(col,row):0);edge(0,-85,col?-sign(col-1,row):0);
   return d+' Z';
 }
-const PUZZLE_ART='./assets/art/memory.webp';
+
 // The three chapter introductions are presented before their playable scenes.
 
 

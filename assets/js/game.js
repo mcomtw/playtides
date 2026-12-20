@@ -3860,6 +3860,7 @@ let lastTag=0,lastPaintTime=0,wasModal='',wasMode='',lastSurface='';
 function loop(timestamp){
   requestAnimationFrame(loop);
   if(document.hidden){lastFrame=timestamp;return;}
+  if(typeof gameUpdate!=='undefined')gameUpdate.tick?.();
   if(lostGraphics&&renderer?.isThree&&mode==='title'&&savedFinale()){lastFrame=timestamp;return;}
   if(lostGraphics&&warnIfInterrupted()){lastFrame=timestamp;return;}
   if(mode==='credits'){lastFrame=timestamp;drawCredits(timestamp);syncScore();return;}
@@ -3967,173 +3968,53 @@ async function bootGame(){
 
 /* === 版本號與更新日誌模組 === */
 (function initVersionAndChangelog(){
-  const GAME_VERSION = '2026/12/20';
+  const GAME_VERSION = document.querySelector('meta[name=game-version]').content;
 
+  // Keep player-facing release notes brief. Use one to three summary lines per date.
+  const note={
+    plan:hintCopy('規劃遊戲架構。','规划游戏架构。','Planned the game structure.'),
+    story:hintCopy('調整劇情節奏。','调整剧情节奏。','Adjusted story pacing.'),
+    setup:hintCopy('規劃故事與角色。','规划故事与角色。','Developed the story and characters.'),
+    play:hintCopy('規劃探索與互動。','规划探索与互动。','Planned exploration and interactions.'),
+    base:hintCopy('建立基礎場景。','建立基础场景。','Built the initial scenes.'),
+    journey:hintCopy('完成主線劇情。','完成主线剧情。','Completed the main storyline.'),
+    scene:hintCopy('優化場景細節。','优化场景细节。','Refined scene details.'),
+    controls:hintCopy('優化操作體驗。','优化操作体验。','Improved controls.'),
+    guide:hintCopy('優化任務引導。','优化任务引导。','Improved task guidance.'),
+    cast:hintCopy('優化角色互動。','优化角色互动。','Improved character interactions.'),
+    content:hintCopy('擴充遊戲內容。','扩充游戏内容。','Added game content.'),
+    interface:hintCopy('優化介面顯示。','优化界面显示。','Refined the interface.'),
+    visuals:hintCopy('優化畫面表現。','优化画面表现。','Improved visuals.'),
+    devices:hintCopy('優化裝置體驗。','优化设备体验。','Improved device compatibility.'),
+    load:hintCopy('優化載入效率。','优化加载效率。','Improved loading performance.'),
+    voice:hintCopy('新增角色配音。','新增角色配音。','Added voice acting.'),
+    sounds:hintCopy('優化音效邏輯。','优化音效逻辑。','Improved sound effects.'),
+    language:hintCopy('新增多語言支援。','新增多语言支持。','Added language options.'),
+    updates:hintCopy('優化更新邏輯。','优化更新逻辑。','Improved game updates.'),
+    fixes:hintCopy('修復已知問題。','修复已知问题。','Fixed known issues.')
+  };
+  const log=(date,...items)=>({date,items});
   const CHANGELOG_DATA = [
-    {
-      date: '2026/11/11',
-      items: [
-        '確立以 2018、2021、2024 三屆迎王為遊戲時間軸。'
-      ]
-    },
-    {
-      date: '2026/11/12',
-      items: [
-        '規劃玩家從臺北前往東港、經林邊車站抵達祭典現場的旅程。',
-        '設定阿公、姑姑與地方人物，串起三個年份的連續故事。'
-      ]
-    },
-    {
-      date: '2026/11/13',
-      items: [
-        '規劃第一人稱探索、人物對話、任務引導與拍照紀錄。',
-        '整理住家、車站、街道、王船與海邊等主要場景。'
-      ]
-    },
-    {
-      date: '2026/11/14',
-      items: [
-        '建立三個年份的劇情與場景切換流程。',
-        '製作人物、王船、建築物及遊戲介面的初步版本。'
-      ]
-    },
-    {
-      date: '2026/11/15',
-      items: [
-        '完成 2018 → 2021 → 2024 的故事線。',
-        '完成人物、王船與建築物的基礎建模。',
-        '加入基礎遊戲介面及互動操作。',
-        '使用裝置語音技術播放列車廣播。',
-        '修正錯誤'
-      ]
-    },
-    {
-      date: '2026/11/16',
-      items: [
-        '調整場景探索、人物互動與任務推進的銜接。',
-        '加入目標提示，協助玩家辨認下一步的位置與人物。',
-        '修正錯誤'
-      ]
-    },
-    {
-      date: '2026/11/17',
-      items: [
-        '豐富住家、街道及祭典現場的場景配置。',
-        '調整角色站位、互動距離與合照呈現。',
-        '修正錯誤'
-      ]
-    },
-    {
-      date: '2026/11/18',
-      items: [
-        '優化阿公坐姿、手勢、住家家具、車輛及林邊車站辨識度。',
-        '加入玩家姓名與性別設定，讓合照中的主角外觀對應選擇。',
-        '製作臺灣地圖至林邊車站的穿梭過場，並加入阿公語音留言素材。',
-        '擴充手機訊息、電視新聞、疫情與颱風相關情節。',
-        '加入相冊、家祭與結尾謝幕等敘事畫面。'
-      ]
-    },
-    {
-      date: '2026/11/19',
-      items: [
-        '修順 2018、2021、2024 的人物台詞與場景動線。',
-        '更新任務提示、小地圖、電影式對話框、拍照介面與場景淡入淡出。',
-        '加入音樂、音效、環境音的獨立音量調整。',
-        '調整車窗外樹木移動、王船燃燒效果與前景人物遮擋。',
-        '優化相冊及謝幕音樂的情緒變化。',
-        '修正錯誤'
-      ]
-    },
-    {
-      date: '2026/11/20',
-      items: [
-        '調整介面的暖墨、檜木與香火金配色。',
-        '修正部分深藍底色與對話框邊框，使畫面風格一致。',
-        '調整拍立得相框內的照片比例，減少左右黑邊。'
-      ]
-    },
-    {
-      date: '2026/11/21',
-      items: [
-        '在相冊與謝幕之間加入黑底白字的故事結尾。',
-        '以阿公的留言呼應開場，讓阿公離開後的日常與主角的改變有完整收束。'
-      ]
-    },
-    {
-      date: '2026/11/22',
-      items: [
-        '檢查對話推進、拍照、相冊、場景轉換與音量設定。',
-        '調整容易讓玩家不清楚下一步的提示文字。',
-        '畫面優化，新增光影',
-        '修正錯誤'
-      ]
-    },
-    {
-      date: '2026/11/25',
-      items: [
-        '新增 12 片王船拼圖、人物心聲與生活對話。',
-        '擴增沿街走動的人潮，更新家中人物、座椅、晨光與電視節目。'
-      ]
-    },
-    {
-      date: '2026/12/01',
-      items: [
-        '優化整體劇情與角色互動細節。',
-        '新增王船展間角色解說與實景照片補充。',
-        '提升行動裝置與各裝置瀏覽操作體驗。',
-        '精緻化升級畫面呈現與場景細節，並修正已知問題。'
-      ]
-    },
-    {
-      date: '2026/12/15',
-      items: [
-        '依三科實船照片重繪船眼、雙龍前鏡和舷畫，補上船楣、儀仗和分節帆。',
-        '展間新增前鏡、舷畫視角。轉到喜歡的角度再換年份，能直接比對細節。',
-        '調整中文分行、畫質選項與海邊、街道的聲音。',
-        '加入王船自動巡覽、三段配樂、全螢幕與離線下載。',
-        '調整海面、天空、牌樓、街道與室內材質，改善人群繪製效率。',
-        '音樂、實景照片與南下影片分開載入。'
-      ]
-    },
-    {
-      date: '2026/12/16',
-      items: [
-        '更新主選單與操作說明，加入故事虛構聲明。',
-        '優化載入邏輯。',
-        '2024 年新增有細雨、雨傘與雨衣。',
-        '優化家庭相冊可雙頁翻閱。',
-        '提升衣服布紋、街屋細節。',
-        '介面UI更新。',
-        '正式命名遊戲名稱：火照歸港。'
-      ]
-    },
-    {
-      date: '2026/12/17',
-      items: [
-        '調整 2021 年自拍與戴口罩的順序，更新口罩、家祭照片和片尾回家鏡頭。',
-        '修正對話、選項、物件動作和拍照後的滑鼠視角控制。',
-        '新增片尾曲《星光守護》動畫與同步歌詞。通關後可在主選單重看謝幕 MV。',
-        '修正已知問題。',
-        '優化裝置體驗。'
-      ]
-    },
-    {date:'2026/12/19',items:[
-      '加入角色配音、章節旁白和王船展間導覽，依配音劇本更新字幕。',
-      '遷船隊伍加入彭致惟的北管〈千秋歲〉，樂聲隨你與嗩吶手的距離改變。',
-      '設定新增「人物音效」。切換台詞時，未播完的聲音會短暫淡出。',
-      '片尾彩蛋的字幕與運鏡跟隨錄音自動播放。'
-    ]},
-    {date:'2026/12/20',items:[
-      hintCopy('轉場時響起新鈴音。送王時鞭炮聲更輕，觀眾會從封鎖線外分批散場。','转场时响起新铃音。送王时鞭炮声更轻，观众会从封锁线外分批散场。','A new chime sounds as the scene fades. Firecrackers are quieter, and spectators leave in groups outside the cordon.'),
-      hintCopy('以程式重新合成八種音效，在遊戲中走到下一個地點時加入轉場音。','用程序重新合成八种音效，在游戏中走到下一个地点时加入转场音。','Synthesized eight new sounds, including a new cue when moving between locations during play.'),
-      hintCopy('更新按鈕、選項、訊息和拼圖的提示音，輕點換句時音效更短、更輕。','更新按钮、选项、消息和拼图的提示音，轻点换句时音效更短、更轻。','New sounds for buttons, choices, messages and puzzles. Dialogue now advances with a softer, shorter cue.'),
-      hintCopy('修正回程與謝幕銜接，更新載入人物介紹與手機首頁提示。','修正回程与谢幕衔接，更新载入人物介绍与手机首页提示。','Improved the transition to the credits, loading cards and mobile title screen.'),
-      hintCopy('重製互動與祭典音效，加入拼圖通關樂，調高太空彩蛋配樂。','重制互动与祭典音效，加入拼图通关乐，调高太空彩蛋配乐。','New interface and festival sounds, a puzzle fanfare and louder music in the space epilogue.'),
-      '新增簡體中文與英文，調整配音字幕、對話鏡頭和年份音訊預載。',
-      '重製彩蛋運鏡、調整北管與謝幕歌詞，簡化手機拼圖提示。',
-      hintCopy('和阿公、姑姑一起看手機照片，角色名稱加上陰影。','和阿公、姑姑一起看手机照片，角色名称加上阴影。','Share the phone with Grandpa and Auntie. Improved name contrast.'),
-      hintCopy('三幅王船拼圖逐片揭曉，拼好後再翻頁留言。','三幅王船拼图逐片揭晓，拼好后再翻页留言。','Reveal one of three boat pictures, then turn the page to leave a note.')
-    ]}
+    log('2026/11/11',note.plan),
+    log('2026/11/12',note.setup),
+    log('2026/11/13',note.play),
+    log('2026/11/14',note.base),
+    log('2026/11/15',note.journey,note.fixes),
+    log('2026/11/16',note.guide,note.fixes),
+    log('2026/11/17',note.scene,note.cast),
+    log('2026/11/18',note.content,note.visuals),
+    log('2026/11/19',note.interface,note.sounds,note.fixes),
+    log('2026/11/20',note.interface),
+    log('2026/11/21',note.story),
+    log('2026/11/22',note.guide,note.visuals,note.fixes),
+    log('2026/11/25',note.content,note.scene),
+    log('2026/12/01',note.cast,note.devices,note.fixes),
+    log('2026/12/15',note.visuals,note.load),
+    log('2026/12/16',note.interface,note.scene,note.load),
+    log('2026/12/17',note.controls,note.devices,note.fixes),
+    log('2026/12/19',note.voice,note.sounds),
+    log('2026/12/20',note.sounds,note.language,note.devices),
+    log(GAME_VERSION,note.updates,note.devices,note.fixes)
   ];
 
   const verBtn = $('version-btn');
@@ -4165,6 +4046,7 @@ async function bootGame(){
       }
       const ul = document.createElement('ul');
       ul.className = 'dg-log-items';
+      ul.dataset.verbatim = '1';
       entry.items.forEach(text => {
         const li = document.createElement('li');
         li.textContent = text;

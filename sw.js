@@ -1,7 +1,8 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261221-harbor-16';
-const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+VERSION;
+const VERSION='20261221-18';
+const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+'app:'+VERSION;
 const FILES=[
+  "assets/js/updates.js",
   "assets/js/language.js", "assets/css/december.css",
   "assets/audio/beiguan-qianqiusui.mp3",
   "assets/js/voice.js",
@@ -135,35 +136,122 @@ const FILES=[
   "assets/video/flight.webm"
 ];
 const at=p=>new URL(p,self.registration.scope).href;
-const notify=async n=>{
- const clients=await self.clients.matchAll({includeUncontrolled:true,type:'window'});
- for(const page of clients)if(page.url.startsWith(self.registration.scope))page.postMessage({type:'dg-copy',count:n,total:FILES.length})
-};
-self.addEventListener('install',e=>e.waitUntil((async()=>{
- const cache=await caches.open(NAME);
- let cursor=0,done=0;
+// Ship the app as one unit. Large media are independent and resumable.
+// For a changed media file, set its path to a new revision in MEDIA_REV.
+const MEDIA_REV={};
+const CORE=FILES.filter(p=>p==='index.html'||/^assets\/(js|css|vendor)\//.test(p));
+const MEDIA=FILES.filter(p=>!CORE.includes(p));
+const mediaKey=p=>at(p)+(MEDIA_REV[p]?'?rev='+encodeURIComponent(MEDIA_REV[p]):'');
+const paths=new Map(FILES.map(p=>[at(p),p]));
+const readyKey=at('ready.donggang'),pointer=at('media.donggang');
+async function download(cache,path,key,revision,timeout){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const url=new URL(at(path));url.searchParams.set('v',revision);
+  const res=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(res.status!==200||res.type==='opaque'||res.redirected||
+    (path!=='index.html'&&/text\/html/i.test(res.headers.get('Content-Type')||'')))throw Error(path);
+  if(path==='index.html'&&!(await res.clone().text()).includes('name="fireport-build" content="'+VERSION+'"'))throw Error('Release mismatch');
+  await cache.put(key,res);
+ }finally{clearTimeout(timer)}
+}
+async function pool(list,limit,work){
+ let next=0,failed;
  async function run(){
-  while(cursor<FILES.length){
-   const file=FILES[cursor++];
-   const res=await fetch(at(file),{cache:'reload'});
-   if(res.status!==200||res.type==='opaque'||(file!=='index.html'&&/text\/html/.test(res.headers.get('content-type')||'')))throw Error(file);
-   await cache.put(at(file),res);await notify(++done)
+  while(!failed&&next<list.length){
+   try{await work(list[next++])}catch(err){failed=err}
   }
  }
- try{
-  await Promise.all(Array.from({length:4},run));
-  await cache.put(at('ready.donggang'),new Response(VERSION));await self.skipWaiting()
- }catch(err){await caches.delete(NAME);throw err}
-})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{
- const names=await caches.keys();
- await Promise.all(names.filter(n=>n.startsWith(PREFIX)&&n!==NAME).map(n=>caches.delete(n)));
+ await Promise.all(Array.from({length:limit},run));
+ if(failed)throw failed;
+}
+async function getStore(){
+ const app=await caches.open(NAME);
+ const current=await app.match(pointer);
+ if(current){
+  const name=await current.text();
+  if(name.startsWith(PREFIX)&&!name.startsWith(PREFIX+'app:'))return name;
+ }
+ // Retain the original media cache in place. No second copy of the videos.
+ const names=(await caches.keys()).filter(n=>n.startsWith(PREFIX)&&!n.startsWith(PREFIX+'app:'));
+ for(const n of names.reverse()){
+  const old=await caches.open(n);
+  if(await old.match(readyKey)||await old.match(at('shared.donggang')))return n;
+ }
+ return PREFIX+'media';
+}
+let shared;
+function mediaStore(){return shared||(shared=getStore().then(n=>caches.open(n)).catch(e=>{shared=null;throw e}))}
+async function install(){
+ const app=await caches.open(NAME);
+ if(!await app.match(readyKey)){
+  try{
+   await pool(CORE,4,p=>download(app,p,at(p),VERSION,45000));
+   await app.put(pointer,new Response(await getStore()));
+   await app.put(readyKey,new Response(VERSION));
+  }catch(err){await caches.delete(NAME);throw err}
+ }
+ await self.skipWaiting();
+}
+self.addEventListener('install',e=>e.waitUntil(install()));
+async function activate(){
+ const keep=await getStore();
+ const media=await mediaStore();
+ await media.put(at('shared.donggang'),new Response('1'));
  await self.clients.claim();
-})()));
-async function respond(req,key){
- const cache=await caches.open(NAME);
- const stored=await cache.match(key);
- if(!stored)return fetch(req);
+ await notify({type:'dg-activated',version:VERSION});
+ // Only prune this game's previous code after the new core has installed.
+ const wanted=new Set(MEDIA.map(mediaKey));
+ for(const req of await media.keys()){
+  if(req.url!==at('shared.donggang')&&!wanted.has(req.url))await media.delete(req);
+ }
+ for(const n of await caches.keys()){
+  if(n.startsWith(PREFIX)&&n!==keep&&n!==NAME)await caches.delete(n);
+ }
+}
+self.addEventListener('activate',e=>e.waitUntil(activate().catch(console.warn)));
+async function status(){
+ const app=await caches.open(NAME),media=await mediaStore();
+ const keys=new Set((await app.keys()).concat(await media.keys()).map(r=>r.url));
+ const missing=CORE.filter(p=>!keys.has(at(p))).concat(MEDIA.filter(p=>!keys.has(mediaKey(p))));
+ return {version:VERSION,total:FILES.length,missing,coreReady:!missing.some(p=>CORE.includes(p))};
+}
+async function notify(data){
+ const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ for(const page of pages)if(page.url.startsWith(self.registration.scope))page.postMessage(data);
+}
+let copying;
+async function preload(){
+ const app=await caches.open(NAME),media=await mediaStore();
+ const {missing,total}=await status();
+ let done=total-missing.length;
+ const progress=()=>notify({type:'dg-copy',count:done,total});
+ await progress();
+ await pool(missing,3,async p=>{
+  const core=CORE.includes(p);
+  try{
+   await download(core?app:media,p,core?at(p):mediaKey(p),MEDIA_REV[p]||VERSION,180000);
+   done++;await progress();
+  }catch(err){console.warn('Preload incomplete',p,err)}
+ });
+ return status();
+}
+self.addEventListener('message',e=>{
+ const port=e.ports[0],type=e.data?.type;
+ if(!port||!['dg-status','dg-preload'].includes(type))return;
+ e.waitUntil((async()=>{
+  try{
+   if(type==='dg-preload'&&!copying)copying=preload().finally(()=>{copying=null});
+   port.postMessage(await (type==='dg-preload'?copying:status()));
+  }catch(err){port.postMessage({error:String(err)})}
+ })());
+});
+async function respond(req,path){
+ const core=CORE.includes(path);
+ const cache=core?await caches.open(NAME):await mediaStore();
+ const stored=await cache.match(core?at(path):mediaKey(path));
+ if(!stored)return fetch(req,{cache:'no-store'});
  const range=req.headers.get('Range');if(!range)return stored;
  const match=/^bytes=(\d*)-(\d*)$/i.exec(range);
  if(!match||(!match[1]&&!match[2]))return fetch(req);
@@ -176,10 +264,9 @@ async function respond(req,key){
   'Accept-Ranges':'bytes','Content-Range':'bytes '+start+'-'+end+'/'+size
  }})
 }
-const available=new Set(FILES.map(at));
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET')return;
  const u=new URL(e.request.url);u.search='';u.hash='';
- const key=u.href===self.registration.scope?at('index.html'):u.href;
- if(available.has(key))e.respondWith(respond(e.request,key))
+ const path=u.href===self.registration.scope?'index.html':paths.get(u.href);
+ if(path)e.respondWith(respond(e.request,path).catch(()=>fetch(e.request)));
 });

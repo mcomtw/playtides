@@ -226,3 +226,14 @@ body.reduced :is(.tide-puzzle,.tide-note,.tide-puzzle *,.tide-puzzle *::after){a
  #cinema.closingFilm .return-print{width:40vw;max-height:42vh;top:27%}
  #cinema.closingFilm .chapterPage{padding-bottom:4dvh}
 }
+
+/* Update actions stay in the title and settings, outside the playing field. */
+#title #apply-update:not([hidden]){
+ position:fixed;z-index:12;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ max-width:55vw;padding:.65em 1em;border:1px solid #dcb774;border-radius:1.5em;
+ background:#211b16f5;color:#ffe3aa;font:600 clamp(12px,1.7vw,15px)/1.35 system-ui;
+ box-shadow:0 4px 20px #140d0980;cursor:pointer;pointer-events:auto
+}
+#title #apply-update[hidden]{display:none!important}
+.preferences .view-options #cache-hint{flex:1 0 100%;overflow-wrap:anywhere;line-height:1.55;margin:.15rem 0}
+.preferences .view-options #check-game{color:#ffdf9f;border-color:#d4a968}

@@ -1,9 +1,138 @@
 "use strict";
-// Download only on request. No save slots, names or feedback are cached by the worker.
-let offlineBusy=false,offlineText='',availableOffline=false,autoUpdateRequested=false;
-const homeDir=new URL('./',location.href).href;
-const canOffline=window.isSecureContext&&'serviceWorker' in navigator&&'caches' in window&&/^https?:$/.test(location.protocol);
-const localPrefix='donggang:'+homeDir+':';
+// Only install an offline copy on request. Check existing installations at startup.
+const canOffline=!!window.FireportUpdates?.supported;
+const gameUpdate=(()=>{
+ const api=window.FireportUpdates;
+ const build=document.querySelector('meta[name="fireport-build"]')?.content||'legacy';
+ const tx=(tw,cn,en)=>document.documentElement.lang==='en'?en:document.documentElement.lang==='zh-Hans'?cn:tw;
+ let current=null,pending='',busy='',message='',lastCheck=0;
+ // Only the running page knows whether the player is at the menu.
+ const retryKey='fireport:auto:'+new URL('./',location.href).pathname;
+ let quietUntil=0,homeSince=null,notified=false,leaving=false,auto=false;
+ const touches=new Set();
+ const quiet=()=>{quietUntil=performance.now()+1500};
+ function safeMenu(){
+  return !document.hidden&&mode==='title'&&!modal&&!vesselRoom&&!transitioning&&!fadeBusy&&!lostGraphics&&
+   !$('title').hidden&&!$('boot-loader')&&$('overlay').hidden&&$('cinema').hidden&&
+   $('changelog-modal').hidden&&$('archive-lightbox').hidden&&!document.querySelector('dialog[open]')&&
+   !document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')&&
+   !touches.size&&!busy;
+ }
+ function tick(){
+  if(!pending||leaving)return;
+  if(!safeMenu()){
+   homeSince=null;
+   if(auto&&!notified&&mode==='play'&&!modal&&!transitioning&&!fadeBusy&&$('toast').hidden){
+    notified=true;
+    showToast(tx('新版已就緒，回首頁後會自動更新。','新版已就绪，回首页后会自动更新。','Update ready. It will load at the main menu.'));
+   }
+   return;
+  }
+  if(!auto)return;
+  const now=performance.now();
+  if(homeSince===null)homeSince=now;
+  if(now-homeSince<1800||now<quietUntil)return;
+  // Preserve the original launch URL and avoid repeated refreshes on a stale response.
+  try{sessionStorage.setItem(retryKey,pending)}catch{auto=false;show();return}
+  leaving=true;
+  location.reload();
+ }
+ function queue(version){
+  if(pending===version)return;
+  pending=version;homeSince=null;notified=false;
+  try{auto=sessionStorage.getItem(retryKey)!==version}catch{auto=false}
+ }
+ try{if(sessionStorage.getItem(retryKey)===build)sessionStorage.removeItem(retryKey)}catch{}
+ function show(){
+  const apply=document.getElementById('apply-update');
+  if(apply){
+   apply.hidden=!pending;
+   apply.textContent=auto?tx('新版已就緒，即將自動更新','新版已就绪，即将自动更新','Update ready · Reloading soon'):tx('新版已就緒，點此重新載入','新版已就绪，点此重新加载','Update ready · Reload');
+   apply.onclick=()=>api.enter(pending);
+  }
+  const b=document.getElementById('cache-game'),update=document.getElementById('check-game'),hint=document.getElementById('cache-hint');
+  if(!b||!hint||!update)return;
+  const complete=current?.missing?.length===0;
+  const some=current&&current.missing.length<current.total;
+  b.textContent=busy==='copy'?tx('正在預載…','正在预载…','Downloading…'):
+   complete?tx('已完成預載','已完成预载','Downloaded'):some?tx('補齊預載檔案','补齐预载文件','Resume download'):tx('預載所有內容','预载所有内容','Download all');
+  b.disabled=!!busy||complete||!!pending;
+  update.disabled=!!busy;
+  update.textContent=pending?tx('重新載入新版','重新加载新版','Reload update'):
+   busy==='check'?tx('檢查中…','检查中…','Checking…'):tx('檢查更新','检查更新','Check for updates');
+  const status=pending?tx('新版已就緒。重新載入會離開目前畫面。','新版已就绪。重新加载会离开当前画面。','An update is ready. Reloading leaves the current screen.'):
+   message||(!navigator.onLine?tx('目前離線，連線後可再檢查。','当前离线，联网后可再检查。','Offline. Check again when connected.'):
+   complete?tx('已可離線遊玩。','已可离线游玩。','Ready to play offline.'):
+   tx('預載會將遊戲、配音和影片儲存在這個瀏覽器。','预载会将游戏、配音和视频保存在这个浏览器。','Download the game, voices and films to this browser.'));
+  hint.textContent=status+(current&&!busy&&!complete&&!pending?'　'+(current.total-current.missing.length)+' / '+current.total:'');
+ }
+ function record(state){
+  if(!state?.version)return;
+  if(state.version!==build){
+   if(!/^\d{8}-\d+$/.test(state.version)||state.coreReady===false)return;
+   if(state.onlineOnly){pending=state.version;auto=false}
+   else if(state.coreReady===true&&navigator.serviceWorker.controller)queue(state.version);
+   else {pending=state.version;auto=false}
+  }
+  else if(!state.onlineOnly)current=state;
+  show();
+ }
+ async function inspect(){
+  try{const r=await api.registration();if(r?.active?.state==='activated')record(await api.ask(r.active))}catch{}
+  show();
+ }
+ async function check(manual=false){
+  if(busy||pending)return;
+  busy='check';lastCheck=Date.now();message='';show();
+  try{
+   if(!manual&&!await api.registration())return;
+   if(!navigator.onLine){await inspect();return}
+   record(await api.check());
+   if(manual)message=tx('目前是最新版本。','当前是最新版本。','You have the latest version.');
+  }catch{
+   await inspect();
+   message=tx('無法確認新版，請稍後重試。','无法确认新版，请稍后重试。','Update check failed. Try again later.');
+  }finally{busy='';show()}
+ }
+ async function preload(){
+  if(busy||pending)return;
+  busy='copy';message=tx('準備下載，請保持畫面開啟。','准备下载，请保持页面打开。','Keep this screen open while downloading.');show();
+  try{
+   const state=await api.check(true);
+   record(state);
+   if(pending)return;
+   const result=await api.ask(state.worker,'dg-preload');
+   record(result);
+   message=result.missing.length?tx('部分檔案未下載，可稍後補齊。','部分文件未下载，可稍后补齐。','Some files are missing. Resume later.')+' '+result.missing.slice(0,3).map(p=>p.split('/').pop()).join('、'):'';
+  }catch{
+   await inspect();
+   message=tx('未完成下載。請確認連線、可用空間後再試。','未完成下载。请确认连接、可用空间后再试。','Download incomplete. Check your connection and storage.');
+  }finally{busy='';show()}
+ }
+ if(canOffline){
+  document.addEventListener('pointerdown',e=>{touches.add(e.pointerId);quiet()},true);
+  for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,e=>{touches.delete(e.pointerId);quiet()},true);
+  document.addEventListener('keydown',quiet,true);
+  addEventListener('blur',()=>{touches.clear();homeSince=null});
+  document.addEventListener('visibilitychange',()=>{touches.clear();homeSince=null;quiet()});
+  navigator.serviceWorker.addEventListener('message',e=>{
+   if(e.data?.type==='dg-activated'&&e.source===navigator.serviceWorker.controller){
+    api.ask(e.source).then(record).catch(()=>{});return;
+   }
+   if(busy!=='copy'||e.data?.type!=='dg-copy')return;
+   message=tx('正在儲存遊戲檔案','正在保存游戏文件','Saving game files')+'　'+e.data.count+' / '+e.data.total;show();
+  });
+  navigator.serviceWorker.addEventListener('controllerchange',inspect);
+  addEventListener('online',()=>check());
+  addEventListener('pageshow',e=>{if(e.persisted)check()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastCheck>60000)check()});
+  check();
+ }
+ return {inspect,preload,show,tick,manual(){
+  if(!pending)return check(true);
+  if(!document.getElementById('title')?.hidden||confirm(tx('要離開目前畫面並載入新版嗎？尚未儲存的進度可能會遺失。','要离开当前画面并加载新版吗？尚未保存的进度可能丢失。','Reload now? Unsaved progress may be lost.')))api.enter(pending);
+ }};
+})();
 const hasFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 const fullAvailable=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 function fullscreenText(){
@@ -19,63 +148,18 @@ async function setFullscreen(){
  fullscreenText()
 }
 for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,fullscreenText);
-function syncCopyUI(){
- const b=document.getElementById('cache-game'),hint=document.getElementById('cache-hint');
- if(!b||!hint)return;
- b.textContent=offlineBusy?'正在預載…':availableOffline?'已完成預載':'預載所有內容';
- b.disabled=offlineBusy||availableOffline;
- hint.textContent=offlineText||(availableOffline?'預載完成。留在這個網址遊玩，斷網也能開啟。':'將遊戲、音樂與影片存於這個瀏覽器，同一網址直接遊玩。')
-}
-async function offlineState(){
- try{
-  const reg=await navigator.serviceWorker.getRegistration(homeDir);
-  const entries=(await caches.keys()).filter(n=>n.startsWith(localPrefix));
-  const ready=await caches.match(new URL('ready.donggang',homeDir));
-  const version=ready?await ready.text():'';
-  availableOffline=!!(reg?.active&&reg.scope===homeDir&&entries.length&&version==='20261221-harbor-16');
-  syncCopyUI();
-  if(reg?.active&&version&&!availableOffline&&navigator.onLine&&!autoUpdateRequested&&!offlineBusy){autoUpdateRequested=true;reg.update().catch(()=>{})}
- }catch{}
-}
-if(canOffline)navigator.serviceWorker.addEventListener('message',e=>{
- if(!offlineBusy||e.data?.type!=='dg-copy')return;
- 
- offlineText='正在儲存遊戲檔案　'+e.data.count+' / '+e.data.total;
- syncCopyUI()
-});
-async function cacheGame(){
- if(offlineBusy)return;
- offlineBusy=true;offlineText='準備中…';syncCopyUI();
- try{
-  if(availableOffline){offlineText='遊戲檔案已存入這個瀏覽器。';return
-  }else{
-   const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
-   const worker=reg.installing||reg.waiting||reg.active;
-   if(!worker)throw Error('worker');
-   if(worker.state!=='activated')await new Promise((ok,fail)=>{
-    const check=()=>{
-     if(worker.state==='activated')ok();
-     else if(worker.state==='redundant')fail(Error('incomplete'))
-    };
-    worker.addEventListener('statechange',check);check()
-   });
-   await offlineState();
-   if(!availableOffline)throw Error('storage');
-   offlineText=''
-  }
- }catch{offlineText='未完成下載。請檢查網路和瀏覽器儲存空間後再試。'}
- finally{offlineBusy=false;syncCopyUI()}
-}
 function screenSettings(panel){
  if(!fullAvailable&&!canOffline)return;
  const row=el('div',undefined,'view-options');
  if(fullAvailable)row.append(btn('全螢幕',setFullscreen,'small fullscreen-label'));
  if(canOffline){
-  const b=btn('預載所有內容',cacheGame,'small');b.id='cache-game';row.append(b);
+  const b=btn('預載所有內容',gameUpdate.preload,'small');b.id='cache-game';
+  const update=btn('檢查更新',gameUpdate.manual,'small');update.id='check-game';
+  b.dataset.verbatim=update.dataset.verbatim='1';row.append(b,update);
   const info=el('p','','smallnote');info.id='cache-hint';info.setAttribute('aria-live','polite');
-  row.append(info)
+  info.dataset.verbatim='1';row.append(info)
  }
- panel.append(row);fullscreenText();syncCopyUI();if(canOffline)offlineState()
+ panel.append(row);fullscreenText();gameUpdate.show();if(canOffline)gameUpdate.inspect()
 }
 function describeFailure(){
  const label=document.getElementById('boot-status');

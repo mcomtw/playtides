@@ -1621,6 +1621,65 @@ function startHouseWalk(actor,view,spec){
   actor.patrol={x0,z0,x1,z1,len,u,dir:1,wait:.6,dist:0,seed:1.4,speed:.43/len};
   actor.followTargets=spec.targets.filter(t=>t.person===actor.person);
 }
+// Beach exits share the same coordinates as the gaps between the seafront houses.
+// Move to the mouth, continue past the back wall, then turn out of sight.
+function walkFromShore(view,a,cam,dt){
+  const d=a.depart;
+  if(d.delay>0){d.delay-=dt;return}
+  const goalX=d.stage===2?d.behind:d.column,goalZ=[-10.4,-28.35,-28.75][d.stage];
+  const length=Math.hypot(goalX-a.x,goalZ-a.z);
+  if(length<.19){
+    if(++d.stage===3){a.hidden=true;a.walkPhase=0}
+    return;
+  }
+  let vx=(goalX-a.x)/length,vz=(goalZ-a.z)/length;
+  if(d.turn<1){
+    d.turn=Math.min(1,d.turn+dt/.72);
+    if(d.turn===1)a.behavior='depart';
+  }
+  let pace=1;
+  if(d.stage===0){
+    function steer(x,z,r,still){
+      const rx=x-a.x,rz=z-a.z;
+      if(Math.abs(rx)>r||Math.abs(rz)>r)return;
+      const dist=Math.hypot(rx,rz),front=rx*vx+rz*vz;
+      if(dist>=r||front<-.07)return;
+      const lateral=rx*(-vz)+rz*vx;
+      const side=Math.abs(lateral)<.06?d.side:-Math.sign(lateral);
+      const weight=(1-dist/r)*(still?2.35:1.6);
+      const v=vx;
+      vx-=vz*weight*side;vz+=v*weight*side;
+      if(dist<.95)pace=Math.min(pace,clamp((dist-.50)*2.7,.23,1));
+    }
+    steer(cam.x,cam.z,1.42,true);
+    for(const o of view.people){
+      if(o!==a&&!o.hidden&&!o.shoreDuty)steer(o.x,o.z,o.depart?1.02:1.26,!o.depart);
+    }
+    for(const tx of [-18.8,0,18.8])steer(tx,-7.8,2,true);
+    if(a.z<-4)vx+=(d.column-a.x)*.68;
+    if(a.z>goalZ+.06)vz=Math.min(-.12,vz);
+  }
+  const heading=Math.atan2(vx,-vz);
+  const diff=Math.atan2(Math.sin(heading-a.angle),Math.cos(heading-a.angle));
+  a.angle+=clamp(diff,-dt*5.3,dt*5.3);
+  // Plant the feet until the body has actually turned away from the boat.
+  const stride=Math.min(length,dt*d.speed*pace*clamp((d.turn-.48)/.52,0,1)*clamp(Math.cos(diff),0,1));
+  const norm=Math.hypot(vx,vz)||1;
+  let x=a.x+stride*vx/norm,z=a.z+stride*vz/norm;
+  if(d.stage===0){
+    x=clamp(x,-19.55,19.55);
+    z=Math.min(z,15.86);
+  }else if(d.stage===1){
+    x=clamp(x,d.column-.15,d.column+.15);
+    for(const o of view.people){
+      if(o===a||o.hidden||!o.depart||o.z>=a.z||Math.abs(x-o.x)>.65)continue;
+      z=Math.min(a.z,Math.max(z,o.z+.79));
+    }
+  }
+  const travelled=Math.hypot(a.x-x,a.z-z);
+  d.dist+=travelled;a.walkPhase=travelled>.0001?d.dist*5.4:0;
+  a.x=x;a.z=z;
+}
 function moveResidents(view,cam){
   const now=performance.now()/1000;
   const blocked=(x,z,templeCourt=false)=>{
@@ -1632,6 +1691,11 @@ function moveResidents(view,cam){
   const frameDt=clamp(now-(view._lastMoveT??now),0,.12);view._lastMoveT=now;
   for(const a of view.people){
     if(a.hidden)continue;
+    if(a.shoreDuty)continue;
+    if(a.watchYaw!=null&&!a.depart){
+      const dy=a.watchYaw-a.angle;
+      a.angle+=clamp(Math.atan2(Math.sin(dy),Math.cos(dy)),-frameDt*2.7,frameDt*2.7);
+    }
     // Apply physical knockback velocity when pushed by player (sliding cleanly without entering walls/blocks!)
     if(a.extra&&(Math.abs(a.pushVx||0)>0.02||Math.abs(a.pushVz||0)>0.02)){
       const nx=a.x+(a.pushVx||0)*frameDt, nz=a.z+(a.pushVz||0)*frameDt;
@@ -1651,43 +1715,8 @@ function moveResidents(view,cam){
       a.angle+=Math.atan2(Math.sin(look-a.angle),Math.cos(look-a.angle))*0.18;
       continue;
     }
-    // Post-burn beach crowd dispersal: strictly follow clear 3.2m alleyways between buildings -> past rear wall -> turn behind building & vanish!
     if(a.depart){
-      if(a.depart.delay>0){a.depart.delay-=frameDt;a.walkPhase=0;continue;}
-      const dp=a.depart;
-      // Stage 0: line up with alley entrance at z=-11.5; Stage 1: walk straight through 3.2m alley to z=-27.2; Stage 2: turn behind building & vanish!
-      const goalX=dp.stage<2?dp.alleyX:dp.hideX;
-      const goalZ=dp.stage===0?-11.5:dp.stage===1?-27.2:-28.0;
-      let vx=goalX-a.x, vz=goalZ-a.z;
-      const gDist=Math.hypot(vx,vz);
-      if(gDist<0.7){
-        if(dp.stage<2){dp.stage++;continue;}
-        else{a.hidden=true;a.walkPhase=0;continue;}
-      }
-      vx=(vx/gDist)*dp.speed; vz=(vz/gDist)*dp.speed;
-      // Steer cleanly around beach trees at z=-7.8, x=i*9.4 (stage 0 only; stage 1 is inside clear alley!)
-      if(dp.stage===0&&a.z>-11.0&&a.z<-4.0){
-        for(let ti=-6;ti<=6;ti+=2){
-          const tx=ti*9.4, tz=-7.8, td=Math.hypot(a.x-tx,a.z-tz);
-          if(td<1.85&&td>0.01){const tp=(1.85-td)/1.85;vx+=((a.x-tx)/td)*2.4*tp;vz+=((a.z-tz)/td)*1.0*tp;}
-        }
-      }
-      // Avoid player & other NPCs
-      const pd=Math.hypot(a.x-cam.x,a.z-cam.z);
-      if(pd<1.15&&pd>0.01){const pp=(1.15-pd)/1.15;vx+=((a.x-cam.x)/pd)*1.9*pp;vz+=((a.z-cam.z)/pd)*1.9*pp;}
-      for(const o of view.people){
-        if(o===a||o.hidden)continue;
-        const od=Math.hypot(a.x-o.x,a.z-o.z);
-        if(od<0.85&&od>0.01){const op=(0.85-od)/0.85;vx+=((a.x-o.x)/od)*1.6*op;vz+=((a.z-o.z)/od)*1.6*op;}
-      }
-      const vm=Math.hypot(vx,vz)||1;
-      const spd=Math.min(dp.speed*1.1,vm);
-      a.x+=(vx/vm)*spd*frameDt;
-      a.z+=(vz/vm)*spd*frameDt;
-      dp.dist=(dp.dist||0)+spd*frameDt;
-      a.walkPhase=dp.dist*5.4;
-      const heading=Math.atan2(vx,-vz);
-      a.angle+=Math.atan2(Math.sin(heading-a.angle),Math.cos(heading-a.angle))*Math.min(1,frameDt*6);
+      if(!modal&&mode==='play'&&view===sceneView)walkFromShore(view,a,cam,frameDt);
       continue;
     }
     const p=a.patrol;if(!p)continue;
@@ -2268,11 +2297,15 @@ function buildView(spec) {
     view.ship=buildBoat(y,false,false,spec.zone==='title');
     view.bounds=[-20,20,-6,16.10];
     if(spec.zone==='sea'){
+      shoreSalute.stands(g);
+      if(!renderer.isThree)view.salutePairs=shoreSalute.hits.map((h,i)=>{
+        const pair=geom();shoreSalute.pair(pair,h,i);const model=renderer.mesh(pair);model.shorePair=true;return model;
+      });
       // Police officers & temple crew human wall (警察 + 指揮科/七角頭轎班人牆) standing inside the yellow caution tape watching the crowd!
       const wallXs=[-16.5,-13.0,-9.5,-6.0,-2.6,0.8,4.2,7.6,11.0,14.5,17.2];
       wallXs.forEach((wx,idx)=>{
         const role = idx%3===0 ? 'police' : idx%3===1 ? 'yellowCrew' : 'pinkCrew';
-        view.people.push({x:wx,z:17.55,angle:0,walk:false,extra:true,templeGuest:true,behavior:'watch',mesh:humanMesh(role,y===2021,0,false,null,'rest')});
+        view.people.push({x:wx,z:17.55,angle:0,walk:false,extra:true,shoreDuty:role,templeGuest:true,behavior:'watch',mesh:humanMesh(role,y===2021,0,false,({police:'#27384d',yellowCrew:'#e8b63c',pinkCrew:'#f0a6b8'})[role],'rest')});
       });
     }
   } else {
@@ -2355,9 +2388,12 @@ function buildView(spec) {
         view.exitPos=[-5.1,Math.min(view.bounds[3]-2,maxTz+4.9)];
       }
     }
+    const priorVariant=extraVariantCursor;
+    if(spec.zone==='sea')extraVariantCursor=y%12;
     if(!isTitle)addFestivalWalkers(view,spec,tones,rand);
     const walkerRoutes=view.people.filter(a=>a.patrol).map(a=>a.patrol);
     const clearSpot=(x,z,minNpc=1.65,minAll=1.02)=>
+      (spec.zone!=='sea'||z<=15.72)&&
       !view.blocks.some(([l,r,n,f])=>x>l-.34&&x<r+.34&&z>n-.34&&z<f+.34)&&
       !walkerRoutes.some(p=>routeDistance(x,z,p)<.75)&&
       !(spec.spawn&&Math.hypot(spec.spawn[0]-x,spec.spawn[1]-z)<1.75)&&
@@ -2460,6 +2496,13 @@ function buildView(spec) {
         mesh:humanMesh('extra',mask,0,false,tones[i%tones.length],ps)
       });
     }
+    if(spec.zone==='sea'){
+      extraVariantCursor=priorVariant;
+      let id=0;
+      for(const a of view.people)if(a.extra&&!a.shoreDuty&&a.z<16.1){
+        a.shoreWatcher=true;a.shoreId=id++;
+      }
+    }
   }
   dressRooms(view,spec);furnishStory(view,spec);
   addSceneSigns(view,spec);
@@ -2484,6 +2527,7 @@ function unloadView(view) {
   if(view.sky)renderer.drop(view.sky);
   if(view.travel)renderer.drop(view.travel);
   if(view.roadside)for(const mesh of view.roadside)renderer.drop(mesh);
+  if(view.salutePairs)for(const mesh of view.salutePairs)renderer.drop(mesh);
   if(view.ship)for(const mesh of Object.values(view.ship))renderer.drop(mesh);
   if(view.customDraws)for(const d of view.customDraws)if(d.mesh)renderer.drop(d.mesh);
 }
@@ -2815,7 +2859,7 @@ function paintFx(view,cam) {
       }
     }
   }
-  if(!(renderer&&renderer.isThree)&&(view.name==='title'||(view.name==='sea'&&view.ritual?.elapsed>=5.3)))maskRitual(view,cam);
+  if(!(renderer&&renderer.isThree)&&(view.name==='title'||(view.name==='sea'&&view.ritual?.elapsed>=4.39)))maskRitual(view,cam);
   // Render floating angry speech bubbles when player bumps into crowd NPCs
   for(const a of view.people||[]){
     if(!a.angryUntil||visualTime>=a.angryUntil||!a.angryText)continue;
@@ -2874,13 +2918,38 @@ function paintFx(view,cam) {
   }
   paintWorldSigns(view,cam,ink);paintGuidance(view,cam,ink);
 }
+// Software renderer uses the same event clock and projected world positions.
+function paintShoreCrackers(view,cam,sec){
+  if(sec<4.39||sec>10.2)return;
+  const projectHit=(x,y,z)=>project(x+view.shipX,y,z+view.shipZ-29.6,cam);
+  const scale=drawHeight*lensScale()[1]*.5;
+  ink.save();
+  shoreSalute.paint(sec,{
+    flare(x,y,z,d,a,warm){
+      const p=projectHit(x,y,z);if(!p)return;
+      const r=d*.5*scale/p.depth;
+      const light=ink.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+      light.addColorStop(0,warm?'#ffb246':'#fff7c7');light.addColorStop(1,'rgba(255,116,36,0)');
+      ink.globalAlpha=clamp(a,0,1);ink.fillStyle=light;ink.fillRect(p.x-r,p.y-r,r*2,r*2);
+    },
+    cloud(x,y,z,d,a,r){
+      const p=projectHit(x,y,z);if(!p)return;
+      const size=scale*d/p.depth;
+      ink.save();ink.translate(p.x,p.y);ink.rotate(-r);ink.globalAlpha=a;
+      ink.drawImage(shoreSalute.vapor(),-size*.5,-size*.5,size,size);ink.restore();
+    },
+    strip(x,y,z,dx,dy,dz,w,kind){
+      const a=projectHit(x,y,z),b=projectHit(x-dx,y-dy,z-dz);if(!a||!b)return;
+      ink.globalAlpha=1;ink.lineWidth=Math.max(.65,w*scale/a.depth);ink.strokeStyle=shoreSalute.colors[kind];
+      ink.beginPath();ink.moveTo(a.x,a.y);ink.lineTo(b.x,b.y);ink.stroke();
+    }
+  },true,settings.reduced);
+  ink.restore();
+}
 function fireLayer(view,cam){
   const ritual = view.ritual?.elapsed ?? 0;
   const isTitle = view.name==='title';
-  if(!isTitle&&ritual>=5.3&&ritual<6.7&&!settings.reduced){
-    const f=project(view.shipX-2.4,.75,view.shipZ-1.9,cam),pulse=Math.max(0,1-Math.abs(ritual-5.70)/.23);
-    if(f&&pulse){const r=drawHeight*.050,light=ink.createRadialGradient(f.x,f.y,0,f.x,f.y,r);light.addColorStop(0,'rgba(255,224,153,'+pulse*.85+')');light.addColorStop(1,'transparent');ink.fillStyle=light;ink.fillRect(f.x-r,f.y-r,r*2,r*2);}
-  }
+  if(view.name==='sea')paintShoreCrackers(view,cam,ritual);
   if(!isTitle&&ritual>=7)drawBoatSmoke(view,cam,ritual);
   if(!isTitle && (ritual < 7||ritual>=25.4))return;
   const strength=isTitle ? .57 : ritualHeat(ritual);

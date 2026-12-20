@@ -408,6 +408,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
   const shortSleeve = ['grandpa', 'kid', 'crew', 'craft'].includes(person) || (person === 'extra' && extraStyle % 2 === 0);
   const foreMat = shortSleeve ? skinMat : (person === 'guide' ? innerMat : shirtMat);
   const armPivots = [];
+  let spectatorPhone=null;
 
   for (const s of [-1, 1]) {
     const arm = new THREE.Group();
@@ -553,7 +554,7 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
       const lens = new THREE.Mesh(sharedShape('Cylinder',0.010, 0.010, 0.008, 8), mat('#11161a', 0.15, 0.9));
       lens.rotation.x = PI / 2; lens.position.set(isScroll ? 0.016 : 0.036, isScroll ? 0.038 : 0.016, 0.008);
       phone.add(body, screen, lens);
-      arm.add(phone);
+      arm.add(phone);spectatorPhone=phone;
     }
   }
 
@@ -1046,6 +1047,18 @@ function createThreeACNHHuman(person, masked, ageBand, seated = false, shirtOver
         } else if (pose === 'rest') {
           armPivots[0].rotation.x *= 0.85;
           armPivots[1].rotation.x *= 0.85;
+        }
+      }
+      if(actor?.depart?.turn>0){
+        const t=actor.depart.turn,down=t*t*(3-2*t);
+        headGroup.rotation.x*=1-down;headGroup.rotation.y*=1-down;
+        if(spectatorPhone){
+          // Both hands descend together, phone stays in the hand until waist height.
+          const swing=(pose==='extraPhoto'?1.39:1.04)*down;
+          const rock=walkPhase?Math.sin(walkPhase)*.14:0;
+          armPivots[0].rotation.x=swing-rock;
+          armPivots[1].rotation.x=swing+rock;
+          spectatorPhone.visible=down<.91;
         }
       }
       if(actor?.person==='grandpa'||actor?.person==='aunt'){

@@ -2074,11 +2074,13 @@ function preloadOpening(){
    })
  }
 }
-function sceneChange(swap){
- if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap);return}
+function sceneChange(swap,transfer=false){
+ if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap,transfer);return}
  fadeBusy=true;resetInput();
  const veil=$('scene-fade'),out=settings.reduced?45:310,inside=settings.reduced?65:415;
  veil.classList.add('busy');veil.style.transition='opacity '+out+'ms ease-in-out';veil.style.opacity='1';
+ // Cue at the leading edge of the blackout, before loading or a chapter card.
+ if(transfer)HarborFoley.play('portal',1,settings.reduced?.78:1);
  setTimeout(async()=>{
    changingScene=true;
    try{
@@ -2161,18 +2163,18 @@ function showChapterCard(year,after){
   return page;
 }
 function intro(){sceneChange(()=>chapterFilm(2018,openingMessage));}
-function enterScene(index,announce,fromZone=null){
+function enterScene(index,announce,transfer=false){
   const scene=story[index],year=scene.year;
   const cards=scene.id==='home21'||scene.id==='street24'||(scene.id==='street18'&&game.replayYear===2018);
   sceneChange(()=>{
-    if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce,fromZone);});
-    else if(yearsReady.get(year)?.finished)openScene(index,announce,fromZone);
+    if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce);});
+    else if(yearsReady.get(year)?.finished)openScene(index,announce);
     else {
       mode='chapter';clearSceneUi();$('title').hidden=true;
       cinema('chapterFilm').append(el('p','正在準備這一年的旅程…','mediaWait'));
-      ensureYear(year).then(()=>{if(mode==='chapter')openScene(index,announce,fromZone)})
+      ensureYear(year).then(()=>{if(mode==='chapter')openScene(index,announce)})
     }
-  });
+  },transfer);
 }
 function turnToTV(target,ready){
   const view=sceneView,start={...camera},goal={...camera};
@@ -2487,7 +2489,7 @@ function updateVisibility(){
   $('state-chip').textContent=can&&current?.year===2021&&(current.zone!=='house'||(current.id==='home21'&&done('mask')))?'已戴口罩　·　備用口罩在背包':'';
   if($('esc-hint'))$('esc-hint').hidden=!(!isTouch&&can&&escHintVisible&&document.pointerLockElement!==world);
 }
-function openScene(index,announce,fromZone=null){
+function openScene(index,announce){
   if(!renderer){showRenderError();return;}
   if(modal){conversation=null;closeOverlay();}
   closeCinema();clearSceneUi();resetInput();clearTimeout(dateTimer);
@@ -2502,11 +2504,8 @@ function openScene(index,announce,fromZone=null){
   syncScore();setView(current);
   Voice.warm(...[...current.entry||[],...current.targets.flatMap(t=>t.lines||[])].map(dialogueVoice).filter(Boolean).slice(0,2));
   const ritual=current.targets.find(t=>t.ritual&&done(t.id));
-  if(ritual){faceBoat(sceneView);sceneView.style='dawn';sceneView.ritual={elapsed:26,postview:true};}
+  if(ritual){faceBoat(sceneView);sceneView.style='dawn';sceneView.ritual={elapsed:26,postview:true};startBeachDispersal(sceneView,true);}
   save();soundscape('auto');updateTasks();updateVisibility();
-  // Only a confirmed exit from a playable location can supply fromZone. Play once
-  // when the new scene is mounted, even if a chapter card or preloading intervened.
-  if(fromZone&&fromZone!==current.zone)HarborFoley.play('portal',1,settings.reduced?.68:1);
   const launch=()=>{
     transitioning=false;$('date-card').hidden=true;updateVisibility();
     if(current.entry?.length&&!game.viewed.includes(current.id)){
@@ -2631,9 +2630,9 @@ function advance(){
       delete game.replayYear;game.segment='finished';save();endingRail();return;
     }
     if(!next){albumFilm(beginEpilogue);return;}
-    const fromZone=current.zone,nextIndex=game.index+1;
-    if(next.year===2024&&current.year===2021){sceneChange(()=>chapterFilm(2023,()=>showmemorial(()=>enterScene(nextIndex,true,fromZone))));return;}
-    enterScene(nextIndex,next.date!==current.date||next.zone!==fromZone,fromZone);
+    const transfer=next.zone!==current.zone,nextIndex=game.index+1;
+    if(next.year===2024&&current.year===2021){sceneChange(()=>chapterFilm(2023,()=>showmemorial(()=>enterScene(nextIndex,true))),transfer);return;}
+    enterScene(nextIndex,next.date!==current.date||transfer,transfer);
   };
   if(current.end?.length&&!game.viewed.includes(`${current.id}:out`))beginDialogue(current.end,{archiveId:current.id+':out',then:()=>{endShot();game.viewed.push(`${current.id}:out`);move();}});
   else move();
@@ -2734,39 +2733,37 @@ function alignTags(){
 }
 
 function faceBoat(view){
-  let idx=0;
   for(const a of view.people){
-    a.angle=Math.atan2(view.shipX-a.x,a.z-view.shipZ);a.walk=false;
-    if(a.extra&&a.behavior!=='photo'&&(idx++%4!==0)){
-      a.behavior='photo';
-      a.mesh=humanMesh('extra',view.year===2021,0,false,null,'extraPhoto');
-    }
+    // Keep the original rig, including uniform, hairstyle, shirt and phone.
+    if(a.shoreDuty || a.hidden)continue;
+    a.watchYaw=Math.atan2(view.shipX-a.x,a.z-view.shipZ);
+    a.walk=false;a.walkPhase=0;a.pushVx=a.pushVz=0;
+    if(a.shoreWatcher && a.behavior!=='photo' && a.behavior!=='phoneScroll')a.behavior='watch';
   }
 }
-function startBeachDispersal(view){
+function startBeachDispersal(view,restored=false){
   if(!view||view._dispersed||view.name!=='sea')return;
   view._dispersed=true;
-  const alleys=[-14.1,-4.7,4.7,14.1];
-  let k=0;
+  const lanes=[-14.1,-4.7,4.7,14.1],stream=randomer(703+view.year);
+  const queues=lanes.map(()=>[0,0,0]);
   for(const a of view.people){
-    if(!a.extra||a.hidden)continue;
-    if((k++%3)===0)continue; // ~67% of beach spectators quietly depart toward town buildings
-    let bestAlley=alleys[0], bestD=999;
-    for(const ax of alleys){const d=Math.abs(a.x-ax);if(d<bestD){bestD=d;bestAlley=ax;}}
+    if(!a.shoreWatcher||a.hidden||a.shoreDuty||a.z>16.1)continue;
+    if(a.shoreId%3===0)continue;
+    if(restored){a.hidden=true;continue}
+    const lane=lanes.reduce((best,x,i)=>Math.abs(x-a.x)<Math.abs(lanes[best]-a.x)?i:best,0);
+    const slot=queues[lane].indexOf(Math.min(...queues[lane]));
+    const aisle=lanes[lane],column=aisle+(slot-1)*.82+(stream()-.5)*.1;
+    const n=queues[lane][slot]++;
+    // Town-side rows go first. No change to position or costume during the wait.
     a.patrol=null;
-    a.behavior='depart';
-    a.mesh=humanMesh('extra',view.year===2021,0,false,null,'rest');
-    a.depart={
-      stage:0,
-      alleyX:bestAlley+(Math.random()-.5)*0.55,
-      hideX:bestAlley+(bestAlley>=0?4.8:-4.8),
-      speed:1.15+Math.random()*0.45,
-      delay:0.25+Math.random()*3.8,
-      dist:0
-    };
+    a.depart={stage:0,dist:0,turn:0,delay:.24+.126*(a.z-3)+stream()*.98+n*.26,
+      speed:1.02+stream()*.34,side:slot===0?-1:slot===2?1:stream()>.5?1:-1,
+      column,behind:aisle+Math.sign(aisle)*4.65};
   }
 }
-function beginRitual(target){if(current?.id==='sea24'&&sceneView?.people){sceneView.people=sceneView.people.filter(p=>p.person!=='mother');}gong();
+function beginRitual(target){
+  gong();
+  if(activeShot)activeShot.changed=false;
   ritualSkipHold=0;ritualSkipKeyDown=false;ritualSkipTouch=false;
   faceBoat(sceneView);ritualTarget=target;
   sceneView.ritual={elapsed:0,postview:false,event:0};
@@ -2810,12 +2807,22 @@ function ritualLoop(dt){
     }
   }
   const was=r.event;
+  // Audio runs on its own clock on slow phones. Do not drift behind the sequence.
+  const audioAge=r.crackerClock!=null&&audioCtx?.state==='running'?audioCtx.currentTime-r.crackerClock:null;
+  if(audioAge!=null&&r.elapsed<7.1&&audioAge<3.1&&HarborFoley.active('crackers')){
+    dt=Math.max(dt,Math.min(.30,4.55+audioAge-r.elapsed));
+  }
   r.elapsed=Math.min(26,r.elapsed+dt);
   const t=r.elapsed;updateBurn(t);
+  // Look over the human cordon while the strings burn, then ease back down.
+  const lift=settings.reduced?1:clamp(Math.min((t-.35)/2.55,(25.5-t)/4.5),0,1);
+  camera.y=(camera.baseY??1.06)+1.18*lift*lift*(3-2*lift);
+  if(sceneView.shipZ!=null)aimAt(sceneView.shipX,3.8,sceneView.shipZ);
   // One stereo take, matching the accelerating flashes from 4.55s to 6.96s.
   if(t>=4.55&&t<7&&!r.crackersPlayed){
     r.crackersPlayed=true;
-    HarborFoley.play('crackers',1,.83,Math.max(0,t-4.55-dt));
+    HarborFoley.play('crackers',1,settings.reduced?.28:.38,Math.max(0,t-4.55-dt));
+    if(audioCtx?.state==='running')r.crackerClock=audioCtx.currentTime-(t-4.55);
   }
   const milestones=[0,3.8,4.55,7,12,18,22,25.5];
   for(let i=milestones.length-1;i>=0;i--)if(t>=milestones[i]){r.event=i;break;}
@@ -2851,7 +2858,14 @@ function finishRitual(){
   const target=ritualTarget;ritualTarget=null;
   sceneView.ritual.postview=true;sceneView.ritual.elapsed=26;sceneView.style='dawn';startBeachDispersal(sceneView);
   if(autoRelock&&!isTouch)lockPointer(true,true);
-  closeCinema();finishTarget(target);focusTarget(exitTarget());
+  closeCinema();finishTarget(target);
+  const exit=exitTarget();
+  if(!exit)return;
+  if(settings.reduced){camera.y=camera.baseY??1.06;focusTarget(exit);return}
+  const view=shotCamera(camera.x,camera.baseY??1.06,camera.z,exit.x,exit.y,exit.z);
+  const delta=view.yaw-camera.yaw;
+  sceneView.returnLook={time:0,yaw:camera.yaw,pitch:camera.pitch,to:view.pitch,delta:Math.atan2(Math.sin(delta),Math.cos(delta))};
+  markTime=visualTime+5.5;
 }
 
 let activeShot=null,gesture=null,handMotion=null,seatedAtTable=false,vesselRoom=null;
@@ -3481,6 +3495,7 @@ function photoReader(year,back=false){
 }
 
 function turn(dx,dy){
+  if(sceneView?.returnLook&&(dx||dy))sceneView.returnLook=null;
   if(sceneView?.ritual&&!sceneView.ritual.postview)return;
   if(sceneView?.look){
     const look=sceneView.look;
@@ -3503,6 +3518,17 @@ function movePlayer(dt){
   if(keys.has('arrowdown'))turn(0,-dt*.93);
   if(seatedAtTable){if(Math.hypot(x,z)>.06)standFromTable();else{camera.y=camera.baseY;return;}}
   const baseEye=camera.baseY??1.06;
+  if(sceneView.returnLook){
+    const pan=sceneView.returnLook;
+    if(x||z)sceneView.returnLook=null;
+    else{
+      pan.time=Math.min(1,pan.time+dt/1.22);
+      const k=pan.time*pan.time*(3-2*pan.time);
+      camera.yaw=pan.yaw+k*pan.delta;
+      camera.pitch=lerp(pan.pitch,pan.to,k);
+      if(pan.time===1)sceneView.returnLook=null;
+    }
+  }
   if(sceneView.ritual&&!sceneView.ritual.postview){
     walkBobAmp=0;camera.y=baseEye;return;
   }
@@ -4098,6 +4124,7 @@ async function bootGame(){
       '片尾彩蛋的字幕與運鏡跟隨錄音自動播放。'
     ]},
     {date:'2026/12/20',items:[
+      hintCopy('轉場時響起新鈴音。送王時鞭炮聲更輕，觀眾會從封鎖線外分批散場。','转场时响起新铃音。送王时鞭炮声更轻，观众会从封锁线外分批散场。','A new chime sounds as the scene fades. Firecrackers are quieter, and spectators leave in groups outside the cordon.'),
       hintCopy('以程式重新合成八種音效，在遊戲中走到下一個地點時加入轉場音。','用程序重新合成八种音效，在游戏中走到下一个地点时加入转场音。','Synthesized eight new sounds, including a new cue when moving between locations during play.'),
       hintCopy('更新按鈕、選項、訊息和拼圖的提示音，輕點換句時音效更短、更輕。','更新按钮、选项、消息和拼图的提示音，轻点换句时音效更短、更轻。','New sounds for buttons, choices, messages and puzzles. Dialogue now advances with a softer, shorter cue.'),
       hintCopy('修正回程與謝幕銜接，更新載入人物介紹與手機首頁提示。','修正回程与谢幕衔接，更新载入人物介绍与手机首页提示。','Improved the transition to the credits, loading cards and mobile title screen.'),

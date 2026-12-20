@@ -43,6 +43,113 @@ function ritualHeat(seconds){
   const pulse=settings.reduced?1:1+.055*Math.sin(seconds*5.3)+.032*Math.sin(seconds*9.7);
   return (.12+.88*ease((seconds-7)/4.25))*(1-ease((seconds-17.65)/7.75))*pulse;
 }
+// Times are the 32 main transients of the in-game stereo firecracker cue.
+// Each string burns from bottom to top. Share the same hinges, clock and
+// debris trajectories between the depth-tested scene and the canvas renderer.
+const shoreSalute=(()=>{
+  const marks=[4.55,4.66,4.78,4.88,5.02,5.11,5.19,5.30,5.38,5.46,5.55,5.62,5.70,5.77,5.85,5.92,
+               5.99,6.06,6.13,6.20,6.27,6.33,6.40,6.46,6.52,6.58,6.64,6.70,6.76,6.82,6.89,6.96];
+  const hits=marks.map((time,i)=>{
+    const side=i%2?1:-1,row=i>>1;
+    return {time,side,x:side*3.86+Math.sin(row*.6)*.04,y:.73+.176*row,z:23.76+.08*side,
+      big:[0,3,7,13,19,24,29,31].includes(i)}
+  });
+  function stands(g){
+    for(const side of [-1,1]){
+      const x=side*3.86,s=x+side*.77,z=23.76+.08*side;
+      cyl(g,s,-.08,z,.052,4.13,'#a9793a',7,.038);
+      for(const k of [-1,1])rod(g,[s,.99,z],[s+side*.32,.01,z+k*.7],.026,'#795631',6);
+      for(let j=0;j<7;j++)cyl(g,s,.22+j*.588,z,.056,.028,'#53412b',6);
+      rod(g,[x-side*.11,3.81,z],[s+side*.19,3.88,z],.041,'#bd8742',7);
+      rod(g,[s,3.35,z],[s-side*.38,3.84,z],.029,'#997438',6);
+      cyl(g,s,3.77,z,.079,.18,'#971c16',8);
+      cyl(g,x,3.44,z,.016,.41,'#8b482b',6);
+      cyl(g,x,3.44,z,.117,.23,'#c82b17',8,.112,.18);
+      for(const h of [3.46,3.64])cyl(g,x,h,z,.12,.026,'#f4c64e',8,.12,.28);
+    }
+  }
+  function pair(g,h,i){
+    const {x,y,z}=h;
+    rod(g,[x,y-.138,z],[hits[i+2]?.x??3.86*h.side,y+.175,z],.024,'#8e231c',5);
+    for(const side of [-1,1]){
+      const point=u=>[x+side*(.035+.201*u),y+.077-.239*u,z-.061*u+(side>0?.023:-.023)];
+      const color=(i+side)%3?'#ed341c':'#bf1b11';
+      rod(g,point(0),point(1),.070,color,8,.073);
+      for(const t of [.095,.78])rod(g,point(t),point(t+.105),.075,'#ffbd44',8,.075);
+      rod(g,point(.992),point(1.034),.056,'#64231a',7);
+    }
+  }
+  function paint(sec,brush,low,calm){
+    let left=0,right=0;
+    for(let i=0;i<hits.length;i++){
+      const h=hits[i],t=sec-h.time,{x,y,z,big,side}=h;
+      if(t<-.15)break;
+      if(t<0){
+        const u=1+t/.15;
+        brush.flare(x,y-.19+u*.18,z-.11,.13+.10*u,.78,false);
+        continue;
+      }
+      const strength=big?1:.73;
+      if(t<.19){
+        const a=strength*Math.exp(-t/.072);
+        if(side<0)left=Math.max(left,a);else right=Math.max(right,a);
+        if(!calm)brush.flare(x,y,z-.15,1.85*strength+2.1*t,a*1.16,true);
+        brush.flare(x,y,z-.18,.32+strength*.50,calm?.19:a*1.52,false);
+      }
+      if(t<2.72&&(!low||i%4<2)){
+        const u=t/2.72,scale=(.54+1.82*Math.sqrt(t)+.56*t)*strength;
+        const alpha=Math.min(1,t*17)*Math.pow(1-u,1.72)*(low?.66:.42);
+        const drift=.58*t*t+side*Math.sin(i*4.32)*t*.75;
+        brush.cloud(x+drift,y+.87*t+.33*Math.sin(t*2.7+i)*t,z-.18-.42*t,
+                    scale,alpha,i*2.31+side*.65*t,t<.16&&!calm);
+      }
+      if(!calm&&t<.36){
+        const count=low?5:big?14:9;
+        for(let k=0;k<count;k++){
+          const a=2.39996*k+3.52*i,ttl=.125+.033*((k+3*i)%8);
+          if(t>=ttl)continue;
+          const v=(3+((k+7*i)%6)*.8)*strength;
+          const vx=v*Math.cos(a),vy=v*Math.sin(a)+.42,vz=Math.sin(4*i+1.71*k)*2.7;
+          const px=x+vx*t,py=y+vy*t-5.8*t*t,pz=z-.095+vz*t;
+          if(py<.09)continue;
+          const l=(.048+.015*(k%4))*(1-t/ttl);
+          brush.strip(px,py,pz,vx*l,(vy-11.6*t)*l,vz*l,.016+.011*(1-t/ttl),t<ttl*.45?0:1);
+        }
+      }
+      // Curling paper first tumbles, then settles flat on the sand.
+      const scraps=calm?2:low?3:7;
+      for(let k=0;k<scraps;k++){
+        const n=7*i+k,vx=Math.cos(n*2.39)*(.8+n%5*.61),vy=.63+Math.sin(n*4.13)*2.63;
+        const vz=-.18+1.67*Math.sin(n*2.7),land=(vy+Math.sqrt(vy*vy+10.8*(y+.062)))/5.4;
+        const u=Math.min(t,land),fall=u<land;
+        const drift=(1-Math.exp(-u*1.95))*.51;
+        const px=x+vx*drift+.37*u,py=y+vy*u-2.7*u*u,pz=z+vz*drift-.18;
+        const a=n*2.41+u*(8+n%11),size=.072+(n%4)*.022;
+        brush.strip(px,py,pz,size*Math.cos(a),fall?size*Math.sin(a):0,fall?.036*Math.cos(2*a):size*Math.sin(a),.044+.027*Math.cos(a*2),2+n%4);
+      }
+    }
+    return {left,right};
+  }
+  let smoke;
+  function vapor(){
+    if(smoke)return smoke;
+    const c=document.createElement('canvas');c.width=c.height=192;
+    const ctx=c.getContext('2d'),rand=randomer(19243);
+    for(let j=0;j<170;j++){
+      const angle=rand()*Math.PI*2,r=Math.sqrt(rand())*66,sz=6+rand()*24+(66-r)*.24;
+      const cx=96+Math.cos(angle)*r,cy=96+Math.sin(angle)*r*.87;
+      const gradient=ctx.createRadialGradient(cx,cy,0,cx,cy,sz);
+      const light=Math.floor(223-rand()*41-(cy-96)*.56);
+      gradient.addColorStop(0,'rgba('+light+','+(light+1)+','+(light+6)+',.41)');
+      gradient.addColorStop(1,'rgba(208,212,222,0)');
+      ctx.fillStyle=gradient;ctx.fillRect(cx-sz,cy-sz,sz*2,sz*2);
+    }
+    smoke=c;return c;
+  }
+  const colors=['#fff3ae','#ff991f','#da2614','#861b11','#ff5632','#edb947'];
+  return {hits,stands,pair,paint,vapor,colors};
+})();
+
 function createRenderer() {
   if (typeof THREE === 'undefined') return null;
   let webgl;
@@ -208,27 +315,98 @@ function createRenderer() {
     emberSprites.push(sp);
   }
 
-  // Multi-wave firecracker burst flash sprites around the King Boat
-  const crackerSprites = [];
-  const CRACKER_COUNT = useLowQuality ? 8 : 14;
-  for (let i = 0; i < CRACKER_COUNT; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: glowTex, transparent: true, opacity: 0.95,
-      color: new THREE.Color(i % 3 === 0 ? 0xff4d2a : i % 3 === 1 ? 0xffcf54 : 0xff8a30),
-      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
-    }));
-    sp.visible = false;
-    boatFxGroup.add(sp);
-    crackerSprites.push(sp);
+  // Build the red cases once. Advancing the draw range consumes each pair.
+  function makeSalute(){
+    const node=new THREE.Group();
+    node.name='shore-salute';scene.add(node);
+    const g=geom(),begin=[];
+    shoreSalute.hits.forEach((h,i)=>{begin.push(g.data.length/7);shoreSalute.pair(g,h,i)});
+    const count=g.data.length/7;
+    begin.push(count);
+    const pos=[],col=[];
+    for(let j=0;j<g.data.length;j+=7){
+      pos.push(g.data[j],g.data[j+1],-g.data[j+2]);
+      for(let k=3;k<=5;k++)col.push(Math.pow(g.data[j+k],2.2));
+    }
+    const cases=buildBufferGeo(pos,col);
+    const shell=new THREE.Mesh(cases,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false}));
+    shell.name='paper-cases';node.add(shell);
+    const vapor=new THREE.CanvasTexture(shoreSalute.vapor());vapor.encoding=THREE.sRGBEncoding;
+    const puffs=[],flashes=[];
+    function sprite(pool,index,smoke){
+      if(pool[index])return pool[index];
+      const obj=new THREE.Sprite(new THREE.SpriteMaterial({
+        map:smoke?vapor:glowTex,transparent:true,depthTest:true,depthWrite:false,
+        fog:false,toneMapped:false,blending:smoke?THREE.NormalBlending:THREE.AdditiveBlending
+      }));
+      obj.renderOrder=smoke?4:6;node.add(obj);pool.push(obj);return obj;
+    }
+    // One dynamic mesh for the spark streaks and folded paper. Depth testing
+    // keeps the cordon, onlookers and other foreground objects in front.
+    const ribbons=new THREE.BufferGeometry(),points=new THREE.BufferAttribute(new Float32Array(384*18),3),
+      shades=new THREE.BufferAttribute(new Float32Array(384*18),3);
+    points.setUsage(THREE.DynamicDrawUsage);shades.setUsage(THREE.DynamicDrawUsage);
+    ribbons.setAttribute('position',points);ribbons.setAttribute('color',shades);
+    const streaks=new THREE.Mesh(ribbons,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true,toneMapped:false}));
+    streaks.frustumCulled=false;streaks.name='sparks-paper';node.add(streaks);
+    const inks=shoreSalute.colors.map(c=>new THREE.Color(c).convertSRGBToLinear());
+    let hot=0,haze=0,n=0;
+    const brush={
+      cloud(x,y,z,d,a,r,lit){
+        const puff=sprite(puffs,haze++,true);
+        puff.visible=true;puff.position.set(x,y,-z);puff.scale.set(d*1.15,d,1);
+        puff.material.rotation=r;puff.material.opacity=a;
+        puff.material.color.setHex(lit?0xffc487:0xe6ebff);
+      },
+      flare(x,y,z,d,a,warm){
+        const flash=sprite(flashes,hot++,false);
+        flash.visible=true;flash.position.set(x,y,-z);flash.scale.set(d,d,1);
+        flash.material.map=warm?glowTex:emberTex;
+        flash.material.opacity=Math.min(1,a);flash.material.color.setHex(warm?0xffb454:0xffffff);
+      },
+      strip(x,y,z,dx,dy,dz,w,kind){
+        const color=inks[kind],ground=y<-.05;
+        const scale=w*.5/Math.max(.0001,Math.hypot(dx,ground?dz:dy));
+        const sx=-(ground?dz:dy)*scale,sy=ground?0:dx*scale,sz=ground?dx*scale:0;
+        for(let v=0;v<6;v++){
+          const side=(v===0||v===3||v===5)?-1:1,end=v===2||v>=4?1:0;
+          points.setXYZ(n,x+sx*side-dx*end,y+sy*side-dy*end,-z-sz*side+dz*end);
+          shades.setXYZ(n++,color.r,color.g,color.b);
+        }
+      }
+    };
+    return (view,time)=>{
+      node.visible=view.name==='sea';
+      if(!node.visible)return;
+      node.position.set(view.shipX,0,29.6-view.shipZ);
+      let index=0;
+      while(index<shoreSalute.hits.length&&time>=shoreSalute.hits[index].time)index++;
+      cases.setDrawRange(begin[index],count-begin[index]);shell.visible=index<begin.length-1;
+      for(const sp of flashes)sp.visible=false;
+      for(const sp of puffs)sp.visible=false;
+      n=hot=haze=0;
+      if(time>=4.39&&time<10.2){
+        const {left,right}=shoreSalute.paint(time,brush,useLowQuality,settings.reduced);
+        if(time<7&&!settings.reduced){
+          fireLight.position.set(-3.86,1.07+(time-4.55),-23.8);
+          fireLight2.position.set(3.86,1.07+(time-4.55),-23.8);
+          fireLight.intensity=left*3.35;fireLight2.intensity=right*3.35;
+        }
+      }
+      if(time>=10.2&&index){
+        if(!node.userData.landed){
+          shoreSalute.paint(10.2,brush,useLowQuality,settings.reduced);
+          node.userData.landed=n;
+        }else return;
+      }else node.userData.landed=0;
+      streaks.visible=n!==0;ribbons.setDrawRange(0,n);
+      if(n){
+        points.updateRange.count=shades.updateRange.count=n*3;
+        points.needsUpdate=shades.needsUpdate=true;
+      }
+    }
   }
-  const CRACKER_BURSTS = Array.from({ length: 30 }, (_, i) => {
-    const u = i / 29;
-    const time = 4.55 + u * 2.38 + Math.sin(i * 3.7) * 0.04;
-    const xOff = -5.8 + ((i * 7.3) % 11.6);
-    const zOff = -2.1 + Math.sin(i * 2.13) * 1.45;
-    const yOff = 0.45 + (i % 5) * 0.24;
-    return { time, xOff, yOff, zOff, big: i % 6 === 5 || i >= 27 };
-  });
+  let tickSalute=null;
 
   // All ritual effects use the boat's own coordinates. No screen-space overlay.
   function buildBurn(){
@@ -421,7 +599,9 @@ function createRenderer() {
     animateBurn(view);
     const ritual = view.ritual?.elapsed ?? 0;
     const isTitle = view.name === 'title';
-    const isSeaBurn = view.name === 'sea' && ritual >= 4.45 && ritual < 25.4;
+    if(view.name==='sea'&&!tickSalute)tickSalute=makeSalute();
+    if(tickSalute)tickSalute(view,ritual);
+    const isSeaBurn = view.name === 'sea' && ritual >= 7 && ritual < 25.4;
     if (!isTitle && !isSeaBurn) {
       boatFxGroup.visible = false;
       return;
@@ -430,70 +610,6 @@ function createRenderer() {
     const sx = view.shipX || 0;
     const sz = view.shipZ || 29.6;
     const t = visualTime;
-
-    // Multi-wave firecracker barrage (4.45..7.25) leading up to full ignition at 7.0
-    for (const sp of crackerSprites) sp.visible = false;
-    if (!isTitle && ritual >= 4.45 && ritual < 7.35) {
-      let activeIdx = 0, maxFlash = 0;
-      for (const b of CRACKER_BURSTS) {
-        const dtB = ritual - b.time;
-        if (dtB >= 0 && dtB < 0.34 && activeIdx < CRACKER_COUNT) {
-          const env = Math.sin((dtB / 0.34) * Math.PI);
-          const sp = crackerSprites[activeIdx++];
-          sp.visible = true;
-          sp.position.set(sx + b.xOff, b.yOff + dtB * 1.4, -(sz + b.zOff));
-          const sc = (b.big ? 2.6 : 1.55) * (0.45 + env * 0.95);
-          sp.scale.set(sc, sc, 1);
-          sp.material.opacity = clamp(env * 0.96, 0, 1);
-          maxFlash = Math.max(maxFlash, env * (b.big ? 1.0 : 0.7));
-        }
-      }
-      if (ritual < 7) {
-        const preGlow = clamp((ritual - 6.3) / 0.7, 0, 0.55) + maxFlash * 0.55;
-        glowSprite.visible = preGlow > 0.02;
-        glowSprite.position.set(sx, 1.35, -(sz - 1.1));
-        glowSprite.scale.set(6.5 * Math.max(0.3, preGlow), 4.5 * Math.max(0.3, preGlow), 1);
-        glowSprite.material.opacity = clamp(preGlow * 0.75, 0, 0.9);
-        for (const sp of flameSprites) sp.visible = false;
-        // White-gray firecracker smoke puffs rising around the hull
-        const crackerProg = clamp((ritual - 4.5) / 2.5, 0, 1);
-        for (let i = 0; i < SMOKE_COUNT; i++) {
-          const sp = smokeSprites[i];
-          if (i >= Math.floor(SMOKE_COUNT * 0.65)) { sp.visible = false; continue; }
-          const p = (i * 0.37 + ritual * 0.55) % 1;
-          sp.visible = crackerProg > 0.04;
-          const px = sx - 5.2 + (i / (SMOKE_COUNT * 0.65)) * 10.4 + Math.sin(t * 2 + i) * 0.4;
-          const py = 0.65 + p * 3.8;
-          const pz = sz - 1.6 + Math.cos(i * 1.9) * 0.9;
-          const sc = 1.1 + p * 2.8;
-          sp.position.set(px, py, -pz);
-          sp.scale.set(sc, sc * 0.85, 1);
-          sp.material.opacity = crackerProg * Math.sin(p * Math.PI) * 0.34;
-          sp.material.color.setHex(0xd8d5ce);
-        }
-        // Flying red-gold firecracker sparks
-        for (let i = 0; i < EMBER_COUNT; i++) {
-          const sp = emberSprites[i];
-          const b = CRACKER_BURSTS[i % CRACKER_BURSTS.length];
-          const dtB = ritual - b.time;
-          if (dtB >= 0 && dtB < 0.75) {
-            sp.visible = true;
-            const ang = i * 2.399;
-            const spd = 1.6 + (i % 4) * 0.75;
-            const px = sx + b.xOff + Math.cos(ang) * spd * dtB;
-            const py = b.yOff + (2.6 + (i % 3) * 0.9) * dtB - 3.6 * dtB * dtB;
-            const pz = sz + b.zOff + Math.sin(ang) * spd * 0.6 * dtB;
-            const es = (0.16 + 0.18 * (1 - dtB / 0.75));
-            sp.position.set(px, Math.max(0.12, py), -pz);
-            sp.scale.set(es, es, 1);
-            sp.material.opacity = (1 - dtB / 0.75) * 0.95;
-          } else {
-            sp.visible = false;
-          }
-        }
-        return;
-      }
-    }
 
     if(isSeaBurn){
       // Preserve the title treatment. At the beach keep the foreground depth-tested.
@@ -1136,7 +1252,7 @@ function createCanvasRenderer(separate=false) {
     function append(model,mx=0,my=0,mz=0,angle=0,lean=0,unfold=1,pitch=0,scale=1){
       if(!model)return;
       const c=Math.cos(angle),s=Math.sin(angle),k=Math.cos(lean),j=Math.sin(lean);
-      if(model!==view.fixed){
+      if(model!==view.fixed&&!model.shorePair){
         const d1=mx-cam.x,d2=mz-cam.z;
         if(d1*b.forward[0]+d2*b.forward[2]<-13||Math.hypot(d1,d2)>far+6)return;
       }
@@ -1171,6 +1287,9 @@ function createCanvasRenderer(separate=false) {
       }
     }
     append(view.fixed);
+    if(view.salutePairs)for(let i=0;i<view.salutePairs.length;i++){
+      if(elapsed<shoreSalute.hits[i].time)append(view.salutePairs[i]);
+    }
     if(view.ship){
       const z=view.shipZ-(view.shipRolling?clamp((now-view.shipRolling)/1000,0,3)*.72:0);
       append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,0,z,view.shipAngle);

@@ -190,3 +190,29 @@ body.reduced :is(.tide-puzzle,.tide-note,.tide-puzzle *,.tide-puzzle *::after){a
 @media(max-aspect-ratio:9/10) and (min-aspect-ratio:7/10){
  #overlay.dialogue #panel .shared-photo{width:min(46vw,26dvh);top:max(6dvh,env(safe-area-inset-top))}
 }
+
+/* Keep the recommendation in the same stack as the primary action. */
+#title .desktop-tip{
+ display:flex;align-items:center;justify-content:center;gap:.65em;margin:0 0 .26em;
+ pointer-events:none;color:#ffe8bb;text-shadow:0 1px 4px #040911,0 1px 9px #050902;
+ background:linear-gradient(90deg,transparent,#0b1623b3 18% 82%,transparent);padding:.32em 1.3em;
+ font:500 clamp(13px,3.6vw,16px)/1.4 var(--serif);letter-spacing:.08em
+}
+#title .desktop-tip::before,#title .desktop-tip::after{
+ content:'';width:.32em;height:.32em;transform:rotate(45deg);background:#dfbc81
+}
+@media(max-height:530px) and (orientation:landscape){
+ #title .desktop-tip{position:fixed;right:max(3vw,env(safe-area-inset-right));bottom:18%;font-size:12px}
+}
+#cinema.closingFilm .return-print{
+ position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) rotate(-2deg);
+ width:min(76vw,66dvh,680px);aspect-ratio:1.65;border:clamp(4px,1vmin,10px) solid #f7e8cb;
+ background:#342922;box-shadow:0 12px 52px #05091199;object-fit:cover;pointer-events:none
+}
+#cinema.closingFilm.paper-return{background:radial-gradient(ellipse at 46% 27%,#384e52,#172c31 55%,#0d191f)}
+#cinema.closingFilm .chapterPage{z-index:1;min-height:100%;color:#fff8e7}
+#cinema.closingFilm .chapterPage i{padding:0;max-width:100%;color:#ffe3ad}
+@media(max-height:530px) and (orientation:landscape){
+ #cinema.closingFilm .return-print{width:40vw;max-height:42vh;top:27%}
+ #cinema.closingFilm .chapterPage{padding-bottom:4dvh}
+}

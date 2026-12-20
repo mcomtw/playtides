@@ -75,7 +75,7 @@ function showFragmentBanner(title,count){
   }
   document.body.appendChild(box);
   requestAnimationFrame(()=>box.classList.add('show'));
-  ding();tone(880,.28,.045,'sine',.18);
+  HarborFoley.play('collect');
   fragBannerTimer=setTimeout(()=>{box.classList.remove('show');setTimeout(()=>box.remove(),380);},isTouch?1850:3200);
 }
 function save(){
@@ -124,7 +124,7 @@ function soundInit(){
     if(!audioCtx){
       audioCtx=new Context();
       buses={cast:bus(channelVolume('cast')),ambience:bus(channelVolume('ambience')),effects:bus(channelVolume('effects')),music:bus(channelVolume('music'))};
-      HarborFoley.warm('wood','choice','paper','sip','crackers');
+      HarborFoley.warm('press','choice','next','collect','inbox','send','portal','sip','crackers');
       noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*3,audioCtx.sampleRate);
       const samples=noiseBuffer.getChannelData(0),rng=randomer(66);
       for(let i=0;i<samples.length;i++)samples[i]=rng()*2-1;
@@ -186,9 +186,8 @@ function gong(level=1){
     osc.connect(amp);amp.connect(buses.effects);osc.start(time);osc.stop(time+length+.05);
   }
 }
-function phoneCue(outgoing){
-  if(outgoing){tone(715,.11,.025,'sine');tone(495,.15,.023,'sine',.078);}
-  else{tone(705,.14,.032,'sine');tone(1018,.27,.023,'sine',.095);}
+function phoneCue(outgoing,gain=1){
+  HarborFoley.play(outgoing?'send':'inbox',1,gain);
 }
 function dialogueCue(line){
   if(line?.device==='phone'||line?.speaker==='phone')phoneCue(line.speaker==='player');
@@ -200,10 +199,10 @@ document.addEventListener('click',event=>{
   if(!audioCtx||audioCtx.state!=='running')soundInit();
   if(event.isTrusted)document.querySelector('.tour-sound')?.remove();
   // Dialogue progression and answers also accept keys or a tap outside the button.
-  if(target.closest('#dialog-actions')||target.classList.contains('dialog-choice'))return;
+  if(target.closest('#dialog-actions')||target.matches('.dialog-choice,.lineStickerBtn,.take-button,.reply-by-phone'))return;
   if(target.matches('.tide-line,[aria-pressed],.tide-depart'))HarborFoley.play('choice');
-  else if(target.matches('.chapterPage,.album-controls button'))HarborFoley.play('paper',.98+Math.random()*.06);
-  else HarborFoley.play('wood',.965+Math.random()*.07,.85);
+  else if(target.matches('.chapterPage,.album-controls button'))HarborFoley.play('next');
+  else HarborFoley.play('press');
 },true);
 
 function silence(duration=.38){
@@ -293,7 +292,6 @@ function tone(freq,duration,volume,type='sine',delay=0){
   gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.019);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);
   osc.connect(gain);gain.connect(buses.effects);osc.start(start);osc.stop(start+duration+.04);
 }
-function ding(){tone(532,.34,.055,'sine');tone(704,.36,.039,'sine',.15);}
 let autoRelock=true,wasPointerLocked=false,escHintVisible=false;
 let lockPending=false,unlockPending=false,restoreCamera=false,freeCursor=false;
 // Dialogues with selectable options, archive viewers and menus own the mouse.
@@ -452,7 +450,7 @@ function dialogNext(){
   const c=conversation;
   if(c.index<c.lines.length){
     const next=c.lines[c.index+1];
-    if(next?.device!=='phone'&&next?.speaker!=='phone')HarborFoley.play('paper',.955+Math.random()*.09,.9);
+    if(next?.device!=='phone'&&next?.speaker!=='phone')HarborFoley.play('next');
     stopVoice();c.index++;renderDialogue();
   }
 }
@@ -926,12 +924,12 @@ function appendMixer(p,key,label){
     if(!audioCtx||audioCtx.state!=='running')soundInit();
     applyChannelVolume(key);display();persistPreferences();
   });
-  range.addEventListener('change',()=>{if(key==='effects'&&settings.effects)phoneCue(false);});
+  range.addEventListener('change',()=>{if(key==='effects'&&settings.effects)HarborFoley.play('press');});
   check.addEventListener('change',()=>{
     settings[key]=check.checked;
     if(check.checked)soundInit();
     setMix();persistPreferences();display();
-    if(key==='effects'&&check.checked)HarborFoley.play('wood');
+    if(key!=='effects'||check.checked)HarborFoley.play('press');
   });
   display();head.append(title,switchLabel);track.append(range,value);row.append(head,track);p.append(row);
 }
@@ -951,12 +949,12 @@ function Settings(){
     const option=el('option',label);option.value=value;select.append(option)
   }
   select.value=settings.low?'lite':settings.exhibit?'high':'normal';
-  select.onchange=()=>{settings.low=select.value==='lite';settings.exhibit=select.value==='high';applySettings()};
+  select.onchange=()=>{HarborFoley.play('choice');settings.low=select.value==='lite';settings.exhibit=select.value==='high';applySettings()};
   quality.append(select);display.append(quality);
   display.append(el('p','高畫質可看清舷畫、反光與陰影。轉動視角時若有停頓，可改選標準或流暢。','smallnote'));
   for(const [key,label] of [['reduced','減少動畫'],['touch','顯示觸控搖桿']]){
     const holder=el('label',label,'setting');const check=el('input');check.type='checkbox';check.checked=settings[key];
-    check.addEventListener('change',()=>{settings[key]=check.checked;applySettings();});
+    check.addEventListener('change',()=>{settings[key]=check.checked;HarborFoley.play('press');applySettings();});
     holder.append(check);display.append(holder);
   }
   screenSettings(display);
@@ -2163,16 +2161,16 @@ function showChapterCard(year,after){
   return page;
 }
 function intro(){sceneChange(()=>chapterFilm(2018,openingMessage));}
-function enterScene(index,announce){
+function enterScene(index,announce,fromZone=null){
   const scene=story[index],year=scene.year;
   const cards=scene.id==='home21'||scene.id==='street24'||(scene.id==='street18'&&game.replayYear===2018);
   sceneChange(()=>{
-    if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce);});
-    else if(yearsReady.get(year)?.finished)openScene(index,announce);
+    if(cards&&!game.viewed.includes(scene.id+':card'))chapterFilm(year,()=>{game.viewed.push(scene.id+':card');openScene(index,announce,fromZone);});
+    else if(yearsReady.get(year)?.finished)openScene(index,announce,fromZone);
     else {
       mode='chapter';clearSceneUi();$('title').hidden=true;
       cinema('chapterFilm').append(el('p','正在準備這一年的旅程…','mediaWait'));
-      ensureYear(year).then(()=>{if(mode==='chapter')openScene(index,announce)})
+      ensureYear(year).then(()=>{if(mode==='chapter')openScene(index,announce,fromZone)})
     }
   });
 }
@@ -2279,6 +2277,8 @@ function openingMessage(){
     setTimeout(()=>{if(mode==='intro')sceneChange(taiwanMap);},1100);
   });
 
+  // The notification belongs to delivery, never to a replay of Grandpa's message.
+  phoneCue(false,.62);
   startVoicePlayback();
 }
 
@@ -2453,6 +2453,7 @@ function showtrainRide(){
   const tp=el('p','聽到廣播，我將放在腳邊的背包抱在懷裡。\n窗外的風景緩緩掠過，離東港又近了一點。');tp.style.whiteSpace='pre-line';body.append(el('span','南下自強號　／　到站廣播','kicker'),el('h2',words),tp);
   const row=el('div',undefined,'row');
   const ack=btn('傳訊息：即將到站',()=>{ack.disabled=true;ack.textContent='已回覆姑姑';chat('我快到了，看到站牌再跟妳說。',true);ack.classList.remove('primary');bag.classList.add('primary');bag.disabled=false;},'primary');
+  ack.classList.add('reply-by-phone');
   const bag=btn('拿起背包',()=>{bag.disabled=true;r.hidden=true;runAction('bag',()=>{endShot();r.hidden=false;bag.textContent='已背好背包';bag.classList.remove('primary');drop.classList.add('primary');drop.disabled=false;drop.focus();});});bag.disabled=true;
   const drop=btn('準備下車',station);drop.disabled=true;
   row.append(ack,bag,drop);
@@ -2486,7 +2487,7 @@ function updateVisibility(){
   $('state-chip').textContent=can&&current?.year===2021&&(current.zone!=='house'||(current.id==='home21'&&done('mask')))?'已戴口罩　·　備用口罩在背包':'';
   if($('esc-hint'))$('esc-hint').hidden=!(!isTouch&&can&&escHintVisible&&document.pointerLockElement!==world);
 }
-function openScene(index,announce){
+function openScene(index,announce,fromZone=null){
   if(!renderer){showRenderError();return;}
   if(modal){conversation=null;closeOverlay();}
   closeCinema();clearSceneUi();resetInput();clearTimeout(dateTimer);
@@ -2503,6 +2504,9 @@ function openScene(index,announce){
   const ritual=current.targets.find(t=>t.ritual&&done(t.id));
   if(ritual){faceBoat(sceneView);sceneView.style='dawn';sceneView.ritual={elapsed:26,postview:true};}
   save();soundscape('auto');updateTasks();updateVisibility();
+  // Only a confirmed exit from a playable location can supply fromZone. Play once
+  // when the new scene is mounted, even if a chapter card or preloading intervened.
+  if(fromZone&&fromZone!==current.zone)HarborFoley.play('portal',1,settings.reduced?.68:1);
   const launch=()=>{
     transitioning=false;$('date-card').hidden=true;updateVisibility();
     if(current.entry?.length&&!game.viewed.includes(current.id)){
@@ -2627,8 +2631,9 @@ function advance(){
       delete game.replayYear;game.segment='finished';save();endingRail();return;
     }
     if(!next){albumFilm(beginEpilogue);return;}
-    if(next.year===2024&&current.year===2021){sceneChange(()=>chapterFilm(2023,()=>showmemorial(()=>enterScene(game.index+1,true))));return;}
-    enterScene(game.index+1,next.date!==current.date||next.zone!==current.zone);
+    const fromZone=current.zone,nextIndex=game.index+1;
+    if(next.year===2024&&current.year===2021){sceneChange(()=>chapterFilm(2023,()=>showmemorial(()=>enterScene(nextIndex,true,fromZone))));return;}
+    enterScene(nextIndex,next.date!==current.date||next.zone!==fromZone,fromZone);
   };
   if(current.end?.length&&!game.viewed.includes(`${current.id}:out`))beginDialogue(current.end,{archiveId:current.id+':out',then:()=>{endShot();game.viewed.push(`${current.id}:out`);move();}});
   else move();
@@ -4093,6 +4098,8 @@ async function bootGame(){
       '片尾彩蛋的字幕與運鏡跟隨錄音自動播放。'
     ]},
     {date:'2026/12/20',items:[
+      hintCopy('以程式重新合成八種音效，在遊戲中走到下一個地點時加入轉場音。','用程序重新合成八种音效，在游戏中走到下一个地点时加入转场音。','Synthesized eight new sounds, including a new cue when moving between locations during play.'),
+      hintCopy('更新按鈕、選項、訊息和拼圖的提示音，輕點換句時音效更短、更輕。','更新按钮、选项、消息和拼图的提示音，轻点换句时音效更短、更轻。','New sounds for buttons, choices, messages and puzzles. Dialogue now advances with a softer, shorter cue.'),
       hintCopy('修正回程與謝幕銜接，更新載入人物介紹與手機首頁提示。','修正回程与谢幕衔接，更新载入人物介绍与手机首页提示。','Improved the transition to the credits, loading cards and mobile title screen.'),
       hintCopy('重製互動與祭典音效，加入拼圖通關樂，調高太空彩蛋配樂。','重制互动与祭典音效，加入拼图通关乐，调高太空彩蛋配乐。','New interface and festival sounds, a puzzle fanfare and louder music in the space epilogue.'),
       '新增簡體中文與英文，調整配音字幕、對話鏡頭和年份音訊預載。',

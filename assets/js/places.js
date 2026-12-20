@@ -361,8 +361,13 @@ function shoreOfferings(ash=false){
       if(r>1)continue;
       const h=.16+1.02*Math.pow(1-r, .65)+rnd()*.109;
       if(ash){
-        box(g,x,h*.37-.04,z,.62,h*.74,.66,['#514639','#776b5a','#372f2d','#675849'][Math.floor(rnd()*4)]);
-        if(rnd()>.43)box(g,x,h*.74-.032,z,.36,.028,.26,'#a69a84');
+        // A bank of coals follows the keel, curving up under both ends.
+        const end=x<0?5.80:5.34, t=Math.min(1,Math.abs(x)/end);
+        const bank=clamp((end+.75-Math.abs(x))/.75,0,1)*clamp((1.53-Math.abs(z))/.78,0,1);
+        const top=Math.max(h*.65-.04,bank*(.48+.23*t**3+.05*rnd()));
+        const coal=bank>.6?['#312827','#493a32','#261f1d']:['#514639','#776b5a','#372f2d','#675849'];
+        box(g,x,(top-.08)*.5,z,.62,top+.08,.66,coal[Math.floor(rnd()*coal.length)]);
+        if(rnd()>.43)box(g,x,top+.008,z,.36,.028,.26,bank>.6?'#57463e':'#a69a84');
         continue;
       }
       if(h>.48)box(g,x,(h-.33)*.5-.05,z,.598,h-.23,.63,'#af7335',.055);

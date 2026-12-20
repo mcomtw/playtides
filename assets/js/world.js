@@ -37,6 +37,13 @@ function rgb(hex) {
 // Real-time PCFSoftShadowMap, ACESFilmicToneMapping, Night Lantern PointLights,
 // Soft Fog, & 3D Hardware Depth-Tested King Boat Fire/Smoke (Zero Layer Glitch!)
 // ============================================================================
+// Settle the keel into the spent offerings while the flames still cover it.
+function shoreHullHeight(view,seconds){
+  if(view.name==='title')return .68;
+  if(view.name!=='sea'&&view.name!=='easter_beach')return 0;
+  const u=view.name==='easter_beach'?1:clamp((seconds-17.6)/4.4,0,1);
+  return lerp(.68,-.10,u*u*(3-2*u));
+}
 function ritualHeat(seconds){
   if(seconds<7||seconds>=25.4)return 0;
   const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -1044,7 +1051,7 @@ function createRenderer() {
       const moving = view.shipRolling ? clamp((performance.now() - view.shipRolling) / 1000, 0, 3.0) * 0.72 : 0;
       const lowering = view.ritual ? clamp((elapsed - 20.2) / 1.8, 0, 1) : 0;
       const rolledZ = view.shipZ - moving;
-      const shipY = (view.name === 'sea' || view.name === 'title' || view.name === 'easter_beach') ? 0.68 : 0;
+      const shipY = shoreHullHeight(view,elapsed);
       draw(elapsed >= 22 ? view.ship.charred : view.ship.body, view.shipX, shipY, rolledZ, view.shipAngle);
       if (!view.street && (view.name === 'title' || view.name === 'gallery' || (view.ritual && elapsed >= 1.5))) {
         const rise = !view.ritual ? 1 : clamp((elapsed - 1.5) / 2.5, 0, 1);
@@ -1319,11 +1326,12 @@ function createCanvasRenderer(separate=false) {
     }
     if(view.ship){
       const z=view.shipZ-(view.shipRolling?clamp((now-view.shipRolling)/1000,0,3)*.72:0);
-      append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,view.treasury?.68:0,z,view.shipAngle);
+      const shipY=shoreHullHeight(view,elapsed);
+      append(elapsed>=22?view.ship.charred:view.ship.body,view.shipX,shipY,z,view.shipAngle);
       if(!view.street&&(view.name==='title'||view.name==='gallery'||(view.ritual&&elapsed>=1.5))&&elapsed<22){
         const rise=!view.ritual?1:clamp((elapsed-1.5)/2.5,0,1);
         const lowering=view.ritual?clamp((elapsed-20.2)/1.8,0,1):0;
-        append(elapsed>=12?view.ship.darkSails:view.ship.sails,view.shipX,view.treasury?.68:0,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
+        append(elapsed>=12?view.ship.darkSails:view.ship.sails,view.shipX,shipY,z,view.shipAngle,0,Math.max(.03,rise*(1-lowering)));
       }
     }
     for(const actor of view.people){

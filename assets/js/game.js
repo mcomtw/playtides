@@ -2080,7 +2080,7 @@ function sceneChange(swap,transfer=false){
  const veil=$('scene-fade'),out=settings.reduced?45:310,inside=settings.reduced?65:415;
  veil.classList.add('busy');veil.style.transition='opacity '+out+'ms ease-in-out';veil.style.opacity='1';
  // Cue at the leading edge of the blackout, before loading or a chapter card.
- if(transfer)HarborFoley.play('portal',1,settings.reduced?.78:1);
+ if(transfer)HarborFoley.play('portal',1,settings.reduced ? .39 : .5);
  setTimeout(async()=>{
    changingScene=true;
    try{

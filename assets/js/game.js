@@ -1308,22 +1308,9 @@ function paintReturn(shot){
   root.classList.toggle('paper-return',!ok);
   photo.hidden=ok||!!(photo.complete&&photo.naturalWidth===0);
 }
-const CREDITS_DURATION_MS=102000;
+const CREDITS_DURATION_MS=91000;
 const CREDITS_SRT='./assets/audio/starlight.srt';
-const CREDITS_LYRICS=[
-  [14000,20400,'以為拍張照 能鎖住時光'],
-  [20400,26940,'把你的笑容 留在了相框'],
-  [26940,33340,'你總叮嚀 我到了記得講'],
-  [33340,39120,'我卻把牽掛 當成了平常'],
-  [39120,45680,'我好想你 當夜色漸漸微亮'],
-  [45680,52320,'想起你總是 留著那盞燈光'],
-  [52320,59400,'原來最痛的 不是你不在身旁'],
-  [59400,65379,'是長大才懂 你的溫柔多燙'],
-  [65379,72060,'抬頭看星空 你已化作星光'],
-  [72060,78620,'依然像從前 默默守護在身旁'],
-  [78620,86080,'手裡那相片 成為了過往'],
-  [86080,93660,'我會繼續向前 不讓你失望']
-];
+const CREDITS_LYRICS=[[19990, 23880, "以前總以為　拍張照就能鎖住時光"], [23880, 27240, "把你的笑容　好好收在相框裡"], [27240, 30690, "每次出門你總叮嚀　到了記得跟我講"], [30690, 35490, "那時候只覺得平常　沒想過會來不及"], [36430, 39620, "現在我已經到了"], [39740, 44910, "卻不知道　要跟誰說"], [44910, 48280, "我好想你　當夜色漸漸微涼"], [48280, 51560, "想起你總是　留著那盞燈光"], [51560, 55190, "原來最痛的　不是你不在身旁"], [55190, 58460, "是長大才懂　你的溫柔多燙"], [58460, 62140, "抬頭看夜空　你已經化作星光"], [62140, 65440, "依然像從前　守護在我身旁"], [65440, 71310, "放心吧　我會繼續往前走"], [71310, 74630, "不讓你失望"]];
 let activeCreditsLyrics=CREDITS_LYRICS;
 function parseSrtTime(ts){
   const m=/(\d+):(\d+):(\d+)[,.](\d+)/.exec(ts||'');
@@ -1469,93 +1456,27 @@ function showstartCredits(replay=false){
   creditElapsed=0;creditLast=null;
   creditDuration=CREDITS_DURATION_MS;
   try{loadCreditsLyrics()}catch(e){console.warn('沿用內建歌詞',e)}
-  const root=cinema('endCredits');root.setAttribute('aria-label','遊戲製作團隊與片尾曲《星光守護》');
-  const logos=el('div',undefined,'creditLogos'),pair=el('div',undefined,'logoPair');
-  const university=el('img');university.src=localAsset(NTNU_LOGO);university.alt='國立臺灣師範大學';university.className='schoolMark';
-  const identity=el('span',undefined,'digiWindow'),dh=el('img');dh.src=localAsset(DIGI_LOGO);dh.alt='DigiHumanity 數位人文計畫';identity.append(dh);
-  pair.append(university,identity);logos.append(pair);
-  const stage=el('div',undefined,'creditStage'),roll=el('article',undefined,'creditRoll');
-  const lyricsWrap=el('aside',undefined,'creditLyrics');lyricsWrap.setAttribute('aria-label','歌詞');
-  const lyricText=el('p','','lyricText');lyricsWrap.append(lyricText);
-  const reduced=settings.reduced&&typeof creditPages==='function';
-  if(!reduced)roll.append(creditsHeader(),...CREDIT_SECTIONS.map(renderCreditSection));
-  else roll.classList.add('creditCards');
-  const lane=el('div',undefined,'creditLane');
-  // Install the credit roll independently of the optional video decoder.
-  let film={localTime:()=>null,paint(){},dispose(){}};
-  try{film=createCreditFilm(stage,reduced)}catch(e){console.warn('略過片尾影片',e)}
-  logos.style.opacity=pair.style.opacity='1';stage.hidden=true;
-  lane.append(roll);stage.append(lane,lyricsWrap);root.append(logos,stage);
-  creditView={film,lane,replay,lastMusic:-1,pages:reduced?creditPages():null,logos,pair,stage,roll,reduced,card:-1,lyricsWrap,lyricText,lyricIdx:-1};
+  const root=cinema('musical2026');
+  root.setAttribute('aria-label','遊戲製作團隊與片尾曲《你的溫柔》');
+  const film=createCreditFilm(root,settings.reduced);
+  creditView={film,replay,lastMusic:-1};
   drawCredits(performance.now());
   try{parkFamilyScene()}catch(e){console.warn('片尾場景清理',e)}
   syncScore();
 }
 function drawCredits(now){
   if(mode!=='credits'||!creditView)return;
-  const delta=creditLast===null?0:Math.max(0,now-creditLast);
+  const delta=creditLast===null?0:Math.min(200,Math.max(0,now-creditLast));
   creditLast=now;
+  if(document.hidden)return;
   const musicTime=musicPlayback?.key==='credits'&&audioCtx?.state==='running'
     ? (audioCtx.currentTime-musicPlayback.began+musicPlayback.offset)*1000 : creditView.film.localTime();
-  // Use a visible-page clock. Follow a running audio clock, never wait on a stalled one.
-  const advance=creditElapsed+delta;
-  const moving=Number.isFinite(musicTime)&&musicTime>creditView.lastMusic;
+  if(Number.isFinite(musicTime)&&musicTime>creditView.lastMusic){
+    creditElapsed=Math.max(0,musicTime);
+  }else if(!creditView.film.waiting())creditElapsed+=delta;
   creditView.lastMusic=Number.isFinite(musicTime)?musicTime:-1;
-  creditElapsed=moving&&musicTime>=creditElapsed ? musicTime : advance;
-  const {logos,pair,stage,roll,reduced,lyricsWrap,lyricText}=creditView,t=creditElapsed;
-  const clamp01=x=>Math.min(1,Math.max(0,x));
-  const fade=(a,b,x)=>clamp01((x-a)/(b-a));
-  if(!creditView.filmFault){
-    try{creditView.film.paint(t)}catch(e){creditView.filmFault=true;console.warn('片尾背景',e)}
-  }
-  const logoEnd=3250;
-  logos.style.opacity=String(1-fade(2820,logoEnd,t));
-  pair.style.opacity=String(1-fade(2600,3060,t));
-  logos.hidden=t>=logoEnd;stage.hidden=t<logoEnd;
-  if(t>=logoEnd){
-    const thanksAt=creditDuration-5800;
-    const travel=clamp01((t-logoEnd)/(thanksAt-logoEnd));
-    const closing=1-fade(creditDuration-1400,creditDuration,t);
-    stage.style.opacity=String(Math.min(fade(logoEnd,logoEnd+900,t),closing));
-    if(reduced){
-      const total=creditView.pages.length;
-      const u=travel*(total-1),i=Math.min(total-1,Math.floor(u));
-      if(creditView.card!==i){
-        creditView.card=i;
-        roll.replaceChildren(creditView.pages[i]);
-      }
-      if(creditView.lastWidth!==innerWidth||creditView.lastHeight!==innerHeight||creditView.lastPage!==i){
-        creditView.lastWidth=innerWidth;creditView.lastHeight=innerHeight;creditView.lastPage=i;
-        const scale=Math.min(1,creditView.lane.clientHeight*.91/roll.offsetHeight);
-        roll.style.transform='translateY(-50%) scale('+scale+')';
-      }
-      const last=i===total-1,within=last?clamp01((t-thanksAt)/600):u-i;
-      roll.style.opacity=String(last?Math.min(within,closing):Math.min(fade(0,.08,within),1-fade(.92,1,within)));
-    }else{
-      const height=creditView.lane.clientHeight,last=roll.lastElementChild?.offsetHeight||0;
-      const start=height*.52,end=height*.5-roll.offsetHeight+last*.5;
-      roll.style.transform='translate3d(0,'+((1-travel)*start+travel*end)+'px,0)';
-      roll.style.opacity='1';
-    }
-    let activeIdx=-1,lyricOp=0,lyricShift=0;
-    const cues=activeCreditsLyrics;
-    for(let k=0;k<cues.length;k++){
-      const [s,e]=cues[k];
-      if(t>=s&&(k===cues.length-1?t<=e:t<e)){
-        activeIdx=k;
-        const fi=fade(s,s+680,t),fo=1-fade(e-680,e,t);
-        lyricOp=Math.min(fi,fo);
-        lyricShift=reduced?0:(1-fi)*6-(1-fo)*4;
-        break;
-      }
-    }
-    if(activeIdx!==creditView.lyricIdx){
-      creditView.lyricIdx=activeIdx;
-      lyricText.textContent=activeIdx>=0?cues[activeIdx][2]:'';
-    }
-    lyricsWrap.style.opacity=String(lyricOp);
-    lyricsWrap.style.transform=`translate3d(0,${lyricShift.toFixed(1)}px,0)`;
-  }
+  creditView.film.paint(creditElapsed);
+  const t=creditElapsed;
   if(t>=creditDuration){
     const replay=creditView.replay;
     creditView.film.dispose();creditView=null;creditLast=null;
@@ -4014,7 +3935,8 @@ async function bootGame(){
     log('2026/12/17',note.controls,note.devices,note.fixes),
     log('2026/12/19',note.voice,note.sounds),
     log('2026/12/20',note.sounds,note.language,note.devices),
-    log(GAME_VERSION,note.updates,note.devices,note.fixes)
+    log('2026/12/21',note.updates,note.devices,note.fixes),
+    log(GAME_VERSION,hintCopy('重製《你的溫柔》音樂劇舞台、燈光與運鏡，更新網頁謝幕名單與同步歌詞。','重制《你的温柔》音乐剧舞台、灯光与运镜，更新网页谢幕名单与同步歌词。','New stage production of Your Tenderness with live credits and timed lyrics.'))
   ];
 
   const verBtn = $('version-btn');

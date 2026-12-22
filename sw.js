@@ -1,9 +1,9 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261221-18';
+const VERSION='20261223-20';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+'app:'+VERSION;
 const FILES=[
   "assets/js/updates.js",
-  "assets/js/language.js", "assets/css/december.css",
+  "assets/js/language.js", "assets/css/december.css", "assets/css/musical.css",
   "assets/audio/beiguan-qianqiusui.mp3",
   "assets/js/voice.js",
   "assets/voice/intro.js",
@@ -57,6 +57,21 @@ const FILES=[
   "assets/video/memory-14.webp",
   "assets/video/memory-15.webp",
   "assets/video/memory-16.webp",
+  "assets/video/memory-17.webp",
+  "assets/video/memory-18.webp",
+  "assets/video/memory-19.webp",
+  "assets/video/memory-20.webp",
+  "assets/video/memory-21.webp",
+  "assets/video/memory-22.webp",
+  "assets/video/memory-23.webp",
+  "assets/video/memory-24.webp",
+  "assets/video/memory-25.webp",
+  "assets/video/memory-26.webp",
+  "assets/video/memory-27.webp",
+  "assets/video/memory-28.webp",
+  "assets/video/memory-29.webp",
+  "assets/video/memory-30.webp",
+  "assets/video/memory-31.webp",
 
   "index.html",
   "manifest.webmanifest",
@@ -138,7 +153,7 @@ const FILES=[
 const at=p=>new URL(p,self.registration.scope).href;
 // Ship the app as one unit. Large media are independent and resumable.
 // For a changed media file, set its path to a new revision in MEDIA_REV.
-const MEDIA_REV={};
+const MEDIA_REV=Object.fromEntries(FILES.filter(p=>p.includes('/starlight.')||p.startsWith('assets/video/memory-')).map(p=>[p,'20261223-20']));
 const CORE=FILES.filter(p=>p==='index.html'||/^assets\/(js|css|vendor)\//.test(p));
 const MEDIA=FILES.filter(p=>!CORE.includes(p));
 const mediaKey=p=>at(p)+(MEDIA_REV[p]?'?rev='+encodeURIComponent(MEDIA_REV[p]):'');

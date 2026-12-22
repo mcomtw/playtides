@@ -1,0 +1,127 @@
+/* 2026 — production titles and caption track. Keep selectors local to the finale. */
+#cinema.musical2026 {
+ --stage-font:"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+ --gold:#f0cf98;
+ --surface: min(1vw,1.777778vh);
+ --surface: min(1vw,1.777778dvh);
+ --type: var(--surface);
+ font-family:var(--stage-font);
+ color:#f8f5ee;
+ isolation:isolate;
+}
+#cinema.musical2026 [hidden]{display:none!important}
+#cinema.musical2026 .creditLogos{z-index:4}
+#cinema.musical2026 .musicalFrame,#cinema.musical2026 .stagePicture{
+ position:absolute; margin:auto; inset:0;
+ width:calc(100 * var(--surface))!important;
+ height:calc(56.25 * var(--surface))!important;
+ pointer-events:none;
+}
+#cinema.musical2026 .stagePicture{transform-origin:100% 0%;display:block}
+#cinema.musical2026.withNames .stagePicture{transform:scale(.908)}
+#cinema.musical2026 .musicalFrame{z-index:2}
+.musicalFrame>*{position:absolute}
+.stageShade{
+ inset:0;
+ background:linear-gradient(90deg,#04060b 0%,#05070b 9.2%,#060913de 18%,#070915b0 27%,#07091559 34%,transparent 44%);
+}
+.stageIntro{inset:0;display:grid;place-items:center;text-align:center}
+.stageIntro>*{grid-area:1 / 1}
+#cinema .stageIntro p,#cinema .stageTitle h2,#cinema .stageLyric p{
+ padding:0;margin:0;font-family:var(--stage-font);font-style:normal;
+ color:#fffbf4;line-height:1.7;font-size:calc(2.13 * var(--type));
+ font-weight:500;letter-spacing:.096em;text-indent:.096em;
+ text-shadow:0 1px 4px #0009,0 .06em .45em #000;
+}
+.stageDate,.stageKicker{display:block;font:500 calc(1.25 * var(--type))/1.65 var(--stage-font);color:var(--gold);letter-spacing:.19em;margin-bottom:1.15em}
+.stageTitle{top:40%;left:5.6%;text-align:left;text-shadow:0 1px 6px #000}
+#cinema .stageTitle h2{font-size:calc(4.02 * var(--type));letter-spacing:.135em;text-indent:0;line-height:1.4;font-weight:550}
+.stageTitle .stageKicker{font-size:calc(1.29 * var(--type));letter-spacing:.095em;margin-bottom:.42em}
+.stageTitle::after,.stageRoll .creditSectionHead::before{
+ content:"";display:block;margin-top:calc(1.14 * var(--type));width:calc(3.15 * var(--type));height:max(1px,calc(.092 * var(--type)));
+ background:linear-gradient(90deg,#fbe2ac,#bc8e5a);
+}
+#cinema .stageLyric{
+ display:grid;align-items:center;justify-items:center;
+ left:30%;width:69%;bottom:0;height:9.2%;text-align:center;
+}
+#cinema .stageLyric .stageLine{
+ font-size:calc(2.11 * var(--type));font-weight:500;line-height:1.33;
+ letter-spacing:.071em;text-indent:.071em;color:#fffaf1;
+ word-spacing:.23em;white-space:pre-wrap;text-wrap:balance;
+ text-shadow:0 .045em .13em #000c,0 0 .5em #0c0e1b;
+}
+#cinema.musical2026:not(.withNames) .stageLyric {left:0;width:100%;bottom:3.2%;background:radial-gradient(ellipse 34% 69%,#0809118c 0%,transparent 100%)}
+html[lang=en] #cinema .stageLyric .stageLine{font-size:calc(1.85 * var(--type));letter-spacing:.012em;word-spacing:normal}
+html[lang=en] #cinema .stageTitle h2{font-size:calc(2.8 * var(--type));letter-spacing:.005em}
+.stageNames{
+ left:3.85%;width:28.4%;top:0;height:99%;overflow:hidden;
+ -webkit-mask-image:linear-gradient(180deg,transparent,#000 10%,#000 88%,transparent);
+ mask-image:linear-gradient(180deg,transparent,#000 10%,#000 88%,transparent);
+}
+#cinema .stageRoll,#cinema .stageRoll *{
+ box-sizing:border-box;text-shadow:0 1px 6px #05050b8c;
+ text-align:left;position:static;border:0;padding:0;margin:0;
+ font-family:var(--stage-font);color:inherit;font-style:normal;
+ text-wrap:pretty;list-style:none;line-height:1.54;letter-spacing:.02em;
+}
+#cinema .stageRoll{
+ position:absolute;inset:0 0 auto;width:100%;overflow-wrap:anywhere;
+ font-size:calc(1.31 * var(--type));font-weight:450;
+ will-change:transform;transform-origin:50% 50%;
+}
+#cinema .stageRoll .creditTitle,#cinema .stageRoll .creditFinalTitle{
+ font-size:1.77em;line-height:1.5;font-weight:560;letter-spacing:.13em;color:#ffebc7;
+}
+#cinema .stageRoll .creditTitle{margin-bottom:1.9em}
+#cinema .stageRoll :is(.creditTitle,.creditFinalTitle) span{
+ display:block;font:500 .49em/1.6 var(--stage-font);letter-spacing:.17em;text-transform:uppercase;color:var(--gold);margin-top:.39em;
+}
+#cinema .stageRoll .creditSection{display:flow-root;margin-bottom:3.1em}
+#cinema .stageRoll .creditSectionHead{margin-bottom:1.22em}
+#cinema .stageRoll .creditSectionHead::before{margin:0 0 .69em;width:2.43em}
+#cinema .stageRoll .creditSectionHead h2{font-size:1.42em;letter-spacing:.108em;font-weight:560;color:#ffdc9e}
+#cinema .stageRoll .creditSectionHead>span{
+ font-size:.76em;letter-spacing:.13em;line-height:1.36;color:#dabd8f;font-weight:500;
+}
+#cinema .stageRoll .creditGroup{margin-bottom:1.32em}
+#cinema .stageRoll .creditGroup h3{font-size:.96em;color:var(--gold);font-weight:550;letter-spacing:.052em;margin-bottom:.21em}
+#cinema .stageRoll .creditGroup h3 span{white-space:normal;font-size:.85em;font-weight:400;letter-spacing:.018em;color:#decaad}
+#cinema .stageRoll :is(.creditStack,.creditNotices,.creditCastList){display:block}
+#cinema .stageRoll .creditStack li,#cinema .stageRoll .creditCastItem strong{
+ font-size:1.025em;line-height:1.68;font-weight:500;color:#fff8ef;
+}
+#cinema .stageRoll .creditCastItem{display:block;margin-bottom:.84em}
+#cinema .stageRoll :is(.creditCastItem span,.creditSectionNote){display:block;font-size:.865em;line-height:1.45;color:#efcf9c}
+#cinema .stageRoll .creditSectionNote{margin-bottom:1.1em}
+#cinema .stageRoll .creditNotices p{font-size:.89em;line-height:1.6;color:#f2e8db;margin-bottom:.82em}
+#cinema .stageRoll .creditFinal{margin:0}
+#cinema .stageRoll:not(.stageCards) .creditFinal{padding-top:calc(22 * var(--type))}
+#cinema .stageRoll.stageCards{top:50%}
+#cinema .stageRoll.stageCards :is(.creditTitle,.creditSection,.creditGroup:last-child){margin-bottom:0}
+#cinema.musical2026 .creditAudio{z-index:6}
+@media (max-aspect-ratio:1/1){
+ #cinema.musical2026{--type:min(2.55vw,1.62vh);--type:min(2.55vw,1.62dvh)}
+ #cinema.musical2026.withNames .stagePicture{
+   top:max(3dvh,env(safe-area-inset-top))!important;bottom:auto!important;transform:none;
+ }
+ #cinema.musical2026 .musicalFrame{width:100%!important;height:100%!important}
+ .stageShade{display:none}
+ .stageNames{
+   inset:calc(56.25vw + 13dvh) 8% max(3dvh,env(safe-area-inset-bottom));
+   width:auto;height:auto;
+ }
+ #cinema.musical2026.withNames .stageLyric{
+   top:calc(56.25vw + max(3dvh,env(safe-area-inset-top)));bottom:auto;
+   height:9.5dvh;left:3%;width:94%;
+ }
+ #cinema .stageLyric .stageLine{font-size:min(4.59vw,3.38dvh);letter-spacing:.029em;text-indent:0}
+ #cinema.musical2026:not(.withNames) .stageLyric{top:calc(50% + 28.125vw);height:10dvh;bottom:auto}
+ #cinema .stageTitle{top:calc(50% + 31vw);width:100%;left:0;text-align:center}
+ #cinema .stageTitle::after{margin-inline:auto}
+ #cinema .stageTitle h2{font-size:calc(2.9 * var(--type))}
+ #cinema .stageIntro p{font-size:min(4.7vw,3.5dvh);letter-spacing:.04em}
+ html[lang=en] #cinema .stageIntro{padding-inline:6%}
+ html[lang=en] #cinema .stageLyric .stageLine{font-size:min(4.25vw,3.1dvh)}
+ #cinema .stageRoll{font-size:calc(1.56 * var(--type))}
+}

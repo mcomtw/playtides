@@ -1,0 +1,71 @@
+你的溫柔　2026 年音樂劇舞台版
+
+Original song supplied by the production team.
+Recorded sound sources used for the stage mix
+
+Wood steps 1 & 2 by Kenney, Impact Sounds, CC0 1.0
+Celebration applause big & small by Wyzowl, SFX Kit, CC0 1.0
+
+# earshot sounds
+
+Sounds created by **Leon Lin** in [earshot](https://github.com/Leonxlnx/earshot)
+(MIT, <https://leonxlnx.github.io/earshot-site/>). This credit covers every
+sound in this folder.
+
+The `.mp3` files in this folder are the sounds of earshot 1.0.0 as the
+project's site publishes them (<https://leonxlnx.github.io/earshot-site/>,
+`data/sounds.json` and `sounds/<id>.mp3`), rendered by earshot from their ids.
+Every sound is brought to one loudness (-21 LUFS integrated, EBU R128, never
+above a -1 dBFS true peak) and encoded as MP3 (LAME VBR 4), with no metadata.
+
+Some sounds are made from recordings in the public domain (CC0 1.0, or an
+explicit dedication): earshot keeps each recording as numbers and renders a
+new take, so no recording ships here. Who recorded them is in
+`CREDITS-RECORDINGS.md`, and on each sound as data (`credits`).
+
+`scripts/extract/extract-earshot.ts` brings the folder up to the version the
+site publishes now, keeping every sound already here:
+`pnpm --filter @storytype/sounds-earshot extract:earshot --cache <folder>`.
+
+## The earshot licence
+
+MIT License
+
+Copyright (c) 2026 Leon Lin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+- "Pages that Turn #9" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-9-s2216.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
+- "Pages that Turn #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-5-s2212.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
+- "Pages that turn #6" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/pages-that-turn-6-s2213.html>: `next/page`, `back/turn`, `back/leaf`, `flick/paper`, `slide/paper`, `page/turn`
+- VCSL by Versilian Studios (CC0 1.0), <https://github.com/sgossner/VCSL>: `success/rise`, `success/fifth`, `success/triad`, `success/done`, `like/twinkle`, `error/fall`, `error/double`, `warning/pulse`, `delete/drop`, `notify/pair`, `notify/lift`, `notify/motif`, `notify/single`, `timer/done`, `send/lift`, `receive/drop`, `toggle/up`, `toggle/down`, `open/lift`, `close/drop`, `next/step`, `back/step`, `tap/tone`, `hover/tone`, `purchase/chime`, `thump/appear`, `boom/wide`, `rise/tension`, `stop/tape`, `stop/roll`, `swell/cymbal`, `swell/gong`, `roll/timpani`, `roll/drum`, `thump/soft`, `braam/brass`, `logo/duo`, `logo/motif`, `startup/rise`, `shutdown/fall`, `shine/air`, `anvil/strike`, `brake_drum/hit`, `level_up/fanfare`, `win/fanfare`, `coin/soft`, `power_up/rise`, `power_down/fall`, `secret/reveal`, `menu/move`, `menu/select`, `menu/back`, `lose/descend`, `heal/chime`, `checkpoint/chime`, `tom/floor`, `hat/closed`, `shaker/tick`, `snare/fat`, `rim/shot`, `tom/high`, `hat/pedal`, `tambourine/hit`, `tambourine/shake`, `conga/muted`, `bongo/high`, `bongo/low`, `darbuka/hit`, `frame_drum/deep`, `clave/click`, `cabasa/hit`, `slapstick/crack`, `timpani/hit`, `gong/hit`, `cymbal/orchestral`, `rim/click`, `hat/open`, `crash/bright`, `clap/group`, `conga/open`, `cajon/bass`, `shaker/roll`, `note/marimba`, `note/harp`
+- "rpg-audio/dropLeather" by Kenney (kenney.nl) (CC0 1.0), <https://kenney.nl/assets/rpg-audio>: `hit/drop`, `title/bag`, `title/door`, `impact/car`, `impact/slam`, `logo/bag`, `drop/sack`, `boom/deep`, `boom/short`, `slam/title`, `impact/suck`, `sting/reveal`, `cloth/rustle`, `belt/buckle`, `door/creak`, `lock/latch`, `book/place`, `leather/grab`, `bag/drop`, `knife/slice`, `pot/clang`
+- "Man Footsteps on the Wooden Floor" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/man-footsteps-on-the-wooden-floor-s0165.html>: `step/floorboard`
+- "feet (slipper on floor)" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/feet-slipper-on-floor-s0373.html>: `step/floorboard`
+- "Breathless Man" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/breathless-man-s1103.html>: `breath/pant`
+- "Breathless Woman" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/breathless-woman-s1345.html>: `breath/pant`
+- "Applause concert bar #5" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/applause-concert-bar-5-s2483.html>: `applause/audience`
+- "Applause Concert Bar #4" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/applause-concert-bar-4-s2482.html>: `applause/audience`
+- "Applause concert bar #3" by BigSoundBank (bigsoundbank.com) (CC0 1.0), <https://bigsoundbank.com/applause-concert-bar-3-s2481.html>: `applause/audience`
+- "Male Gasp 1.wav" by jawbutch (CC0 1.0), <https://freesound.org/people/jawbutch/sounds/344407/>: `gasp/breath`
+- "Male Gasp 4.wav" by jawbutch (CC0 1.0), <https://freesound.org/people/jawbutch/sounds/344415/>: `gasp/breath`
+- "Gasp 4.wav" by jayfrosting (CC0 1.0), <https://freesound.org/people/jayfrosting/sounds/333396/>: `gasp/breath`
+- "Apartment Closed Window" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/apartment-closed-window-s2387.html>: `room_tone/quiet`
+- "Small Waves, Froth and Beach" by Joseph Sardin (BigSoundBank.com) (CC0 1.0), <https://bigsoundbank.com/small-waves-froth-and-beach-s1447.html>: `waves/sand`

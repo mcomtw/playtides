@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261223-21';
+const VERSION='20261223-22';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+'app:'+VERSION;
 const FILES=[
   "assets/js/updates.js",
@@ -154,7 +154,7 @@ const FILES=[
 const at=p=>new URL(p,self.registration.scope).href;
 // Ship the app as one unit. Large media are independent and resumable.
 // For a changed media file, set its path to a new revision in MEDIA_REV.
-const MEDIA_REV=Object.fromEntries(FILES.filter(p=>p.includes('/tenderness-')).map(p=>[p,VERSION]));
+const MEDIA_REV=Object.fromEntries(FILES.filter(p=>p.includes('/tenderness-')).map(p=>[p,'20261223-21']));
 const CORE=FILES.filter(p=>p==='index.html'||/^assets\/(js|css|vendor)\//.test(p));
 const MEDIA=FILES.filter(p=>!CORE.includes(p));
 const mediaKey=p=>at(p)+(MEDIA_REV[p]?'?rev='+encodeURIComponent(MEDIA_REV[p]):'');

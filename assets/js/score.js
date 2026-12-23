@@ -6,7 +6,7 @@ const cueByScene={
  home21:'still',flow21:'mist',people21:'mist',sea21:'sea',back21:'still',
  street24:'gale',storm24:'gale',update24:'march',march24:'march',sea24:'sea',home24:'bowl'
 };
-const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'credits',credits:'bowl'};
+const future={launch:'lanes',lanes:'table',table:'sea',still:'mist',mist:'sea',empty:'gale',gale:'march',march:'sea',bowl:'album',album:'bowl'};
 let cardYear=2018,nextPrepared='',retryScoreAt=0;
 function remember(map,key,value,cap){
  map.delete(key);map.set(key,value);
@@ -41,13 +41,16 @@ function planNext(key){
  nextPrepared=id;
  setTimeout(()=>{if(musicKey===key&&settings.music)prepareCue(next)},620)
 }
+function hasProcessionBand(){
+ return mode==='play'&&!vesselRoom&&!!sceneView?.suonaPlayers?.length;
+}
 function trackForScene(){
  if(modal==='vessel'&&vesselRoom)return 'tide';
  if(mode==='title')return previewFromDisk?'':'launch';
  if(mode==='chapter')return ({2018:'launch',2021:'still',2023:'empty',2024:'gale'})[cardYear]||'launch';
  if(mode==='memorial')return 'empty';
  if(mode==='ending')return 'bowl';
- if(mode==='credits')return location.protocol==='file:'?'':'credits';
+ if(mode==='credits'||hasProcessionBand())return '';
  if(['album','epilogue','closing'].includes(mode))return 'album';
  if(mode==='play'&&current){
    if(afterLoss&&current.year===2021)return 'empty';
@@ -68,17 +71,21 @@ function fadeScore(previous,delay=.48){
 function syncScore(){
  if(!audioCtx||audioCtx.state!=='running')return;
  const key=settings.music?trackForScene():'';
+ // Silence even the tail of an earlier crossfade while this scene owns the sound.
+ const gate=buses.score.gain;
+ const exclusive=mode==='credits'||hasProcessionBand();
+ const target=exclusive?0:1;
+ if(gate.value!==target)gate.value=target;
  if(key!==musicKey){
    musicKey=key;musicSerial++;musicRequest=0;retryScoreAt=0;
-   if(!key){fadeScore(musicPlayback,.22);musicPlayback=null;musicDuck=-1;nextPrepared='';return}
+   if(!key){fadeScore(musicPlayback,exclusive?.012:.22);musicPlayback=null;musicDuck=-1;nextPrepared='';return}
  }
  if(key&&key!==musicPlayback?.key&&!musicRequest&&performance.now()>=retryScoreAt){
    const ticket=++musicSerial;musicRequest=ticket;
    readTrack(key).then(buffer=>{
      if(ticket!==musicSerial||musicKey!==key)return;
-     const credits=key==='credits'&&mode==='credits',old=musicPlayback;
-     const offset=credits?Math.max(0,creditElapsed/1000):0;
-     const newTrack=startScoreBuffer(key,buffer,offset,audioCtx.currentTime+.015,!credits);
+     const old=musicPlayback;
+     const newTrack=startScoreBuffer(key,buffer,0,audioCtx.currentTime+.015,true);
      musicRequest=0;musicPlayback=newTrack;musicDuck=-1;
      updateScoreLevel(old ? .55 : .35);
      if(old)fadeScore(old,.48);
@@ -95,7 +102,7 @@ function updateScoreLevel(timeConstant){
  const volume=mode==='easter'?(speaking?.255:.49):
   (mode==='epilogue'&&HarborFoley.active('victory'))?.24:speaking?.095:modal==='vessel'?.55:mode==='intro'?.22:mode==='rail'?.31:mode==='title'?.42:
   quiet?(sceneView.ritual.elapsed>15?.46:.21):modal==='dialogue'?.34:mode==='memorial'?.39:
-  (musicKey==='album'||musicKey==='credits')?.78:current?.style==='storm'?.43:.57;
+  musicKey==='album'?.78:current?.style==='storm'?.43:.57;
  if(volume===musicDuck)return;
  musicDuck=volume;
  musicPlayback.level.gain.setTargetAtTime(volume,Math.max(audioCtx.currentTime,musicPlayback.began),timeConstant||(mode==='easter'?(speaking?.09:.55):speaking?.054:modal==='dialogue'?.10:.26))
@@ -261,7 +268,7 @@ const ProcessionBand=(()=>{
     }
   }
   function update(){
-    const view=mode==='play'&&!vesselRoom&&sceneView?.suonaPlayers?.length?sceneView:null;
+    const view=hasProcessionBand()?sceneView:null;
     if(live&&view!==live.view)stop();
     if(!view||!audioCtx||audioCtx.state!=='running'||document.hidden)return;
     if(!live&&channelVolume('effects')&&performance.now()>=nextRetry)begin(view);

@@ -124,6 +124,8 @@ function soundInit(){
     if(!audioCtx){
       audioCtx=new Context();
       buses={cast:bus(channelVolume('cast')),ambience:bus(channelVolume('ambience')),effects:bus(channelVolume('effects')),music:bus(channelVolume('music'))};
+      // Only the score uses this fader. Keep the band, voice and film on their own paths.
+      buses.score=audioCtx.createGain();buses.score.connect(buses.music);
       HarborFoley.warm('press','choice','next','collect','inbox','send','portal','sip','crackers');
       noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*3,audioCtx.sampleRate);
       const samples=noiseBuffer.getChannelData(0),rng=randomer(66);
@@ -144,7 +146,7 @@ function setMix(){
 function startScoreBuffer(key,buffer,offset,when,loop){
   const src=audioCtx.createBufferSource(),level=audioCtx.createGain();
   src.buffer=buffer;src.loop=loop;
-  level.gain.setValueAtTime(0,when);src.connect(level);level.connect(buses.music);
+  level.gain.setValueAtTime(0,when);src.connect(level);level.connect(buses.score);
   src.onended=()=>{src.disconnect();level.disconnect();};
   src.start(when,Math.min(Math.max(0,offset),Math.max(0,buffer.duration-.025)));
   return {key,src,level,offset,began:when,duration:buffer.duration};
@@ -1269,7 +1271,7 @@ function startClosing(){
     const root=cinema('chapterFilm closingFilm paper-return');
     const photo=el('img',undefined,'return-print');photo.alt='';
     photo.onerror=()=>{photo.hidden=true};
-    photo.src=game.memories[2024]?.image||game.memories[2021]?.image||'./assets/video/memory-0.webp';
+    photo.src=game.memories[2024]?.image||game.memories[2021]?.image||'./assets/video/tenderness-v21-0.webp';
     root.append(photo);
     const page=btn('',next,'chapterPage');root.append(page);
     function render(){
@@ -1309,7 +1311,7 @@ function paintReturn(shot){
   photo.hidden=ok||!!(photo.complete&&photo.naturalWidth===0);
 }
 const CREDITS_DURATION_MS=91000;
-const CREDITS_SRT='./assets/audio/starlight.srt';
+const CREDITS_SRT='./assets/audio/tenderness-v21.srt';
 const CREDITS_LYRICS=[[19990, 23880, "以前總以為　拍張照就能鎖住時光"], [23880, 27240, "把你的笑容　好好收在相框裡"], [27240, 30690, "每次出門你總叮嚀　到了記得跟我講"], [30690, 35490, "那時候只覺得平常　沒想過會來不及"], [36430, 39620, "現在我已經到了"], [39740, 44910, "卻不知道　要跟誰說"], [44910, 48280, "我好想你　當夜色漸漸微涼"], [48280, 51560, "想起你總是　留著那盞燈光"], [51560, 55190, "原來最痛的　不是你不在身旁"], [55190, 58460, "是長大才懂　你的溫柔多燙"], [58460, 62140, "抬頭看夜空　你已經化作星光"], [62140, 65440, "依然像從前　守護在我身旁"], [65440, 71310, "放心吧　我會繼續往前走"], [71310, 74630, "不讓你失望"]];
 let activeCreditsLyrics=CREDITS_LYRICS;
 function parseSrtTime(ts){
@@ -1459,27 +1461,25 @@ function showstartCredits(replay=false){
   const root=cinema('musical2026');
   root.setAttribute('aria-label','遊戲製作團隊與片尾曲《你的溫柔》');
   const film=createCreditFilm(root,settings.reduced);
-  creditView={film,replay,lastMusic:-1};
+  creditView={film,replay};
   drawCredits(performance.now());
   try{parkFamilyScene()}catch(e){console.warn('片尾場景清理',e)}
   syncScore();
 }
 function drawCredits(now){
-  if(mode!=='credits'||!creditView)return;
+  if(mode!=='credits'||!creditView||creditView.finishing)return;
   const delta=creditLast===null?0:Math.min(200,Math.max(0,now-creditLast));
   creditLast=now;
   if(document.hidden)return;
-  const musicTime=musicPlayback?.key==='credits'&&audioCtx?.state==='running'
-    ? (audioCtx.currentTime-musicPlayback.began+musicPlayback.offset)*1000 : creditView.film.localTime();
-  if(Number.isFinite(musicTime)&&musicTime>creditView.lastMusic){
-    creditElapsed=Math.max(0,musicTime);
-  }else if(!creditView.film.waiting())creditElapsed+=delta;
-  creditView.lastMusic=Number.isFinite(musicTime)?musicTime:-1;
+  creditElapsed=creditView.film.time(delta);
   creditView.film.paint(creditElapsed);
   const t=creditElapsed;
   if(t>=creditDuration){
+    // Retain the final picture under the curtain until sceneChange has covered the viewport.
+    // The destination's closeCinema() is the only place that releases this movie.
+    if(fadeBusy)return;
     const replay=creditView.replay;
-    creditView.film.dispose();creditView=null;creditLast=null;
+    creditView.finishing=true;
     if(replay){sceneChange(()=>toTitle(true));return}
     game.finished=true;game.segment='finished';delete game.replayYear;save();
     startSpaceEasterEgg();
@@ -1528,7 +1528,9 @@ function showSpaceEasterEgg(){
   easterState={t:0,last:null,shot:-1,index:-1,subIdx:'',shotFade,sub,meta,done:false,thrustOn:false,hold:.48};
   Voice.warm(...EASTER_TAKES.map(e=>e.id));
   switchEasterShot(0);
-  Object.assign(camera,shotCamera(-4.11,2.35,13.49,-.48,1.44,23.45));
+  // Draw the actual start of the camera path, including during the voice lead-in.
+  Object.assign(camera,shotCamera(-1.4+6.5*Math.sin(-.43),2.35,19.4-6.5*Math.cos(-.43),-.48,1.44,23.45));
+  drawScene();
   shotFade.style.transition='none';
 }
 
@@ -1890,7 +1892,7 @@ function chapterList(year){
  if(year===2018) {music.add('launch');pics.add(coverURL)}
  if(year===2021)music.add('empty');
  if(year===2023)music.add('empty');
- if(year===2024){music.add('credits');music.add('album');pics.add(NTNU_LOGO);pics.add(DIGI_LOGO)}
+ if(year===2024){music.add('album');pics.add(NTNU_LOGO);pics.add(DIGI_LOGO)}
  return {pics,music}
 }
 async function fillYear(year,dock){
@@ -1989,7 +1991,7 @@ function preloadOpening(){
    pending.then(async ok=>{
      if(!ok)return;
      for(const key of ['still','mist','album','bowl','gale','march','empty']){
-       if(mode==='play'&&current?.year!==2018)break;
+       if(mode==='credits'||mode==='closing'||mode==='play'&&current?.year!==2018)break;
        try{await bytesFor(key)}catch{break}
      }
    })
@@ -1998,8 +2000,9 @@ function preloadOpening(){
 function sceneChange(swap,transfer=false){
  if(fadeBusy){if(changingScene)followingScene=()=>sceneChange(swap,transfer);return}
  fadeBusy=true;resetInput();
- const veil=$('scene-fade'),out=settings.reduced?45:310,inside=settings.reduced?65:415;
- veil.classList.add('busy');veil.style.transition='opacity '+out+'ms ease-in-out';veil.style.opacity='1';
+ const covered=mode==='credits'&&creditView?.finishing;
+ const veil=$('scene-fade'),out=covered?0:settings.reduced?45:310,inside=settings.reduced?65:415;
+ veil.classList.add('busy');veil.style.transition=covered?'none':'opacity '+out+'ms ease-in-out';veil.style.opacity='1';
  // Cue at the leading edge of the blackout, before loading or a chapter card.
  if(transfer)HarborFoley.play('portal',1,settings.reduced ? .39 : .5);
  setTimeout(async()=>{
@@ -2217,7 +2220,7 @@ const SCORE_MEDIA={
   "march": "./assets/audio/march.mp3",
   "bowl": "./assets/audio/bowl.mp3",
   "album": "./assets/audio/album.mp3",
-  "credits": "./assets/audio/starlight.mp3",
+  "credits": "./assets/audio/tenderness-v21.mp3",
   "tide": "./assets/audio/tide.mp3"
 };
 const FLIGHT_MP4='./assets/video/flight.mp4';
@@ -2422,7 +2425,7 @@ function openScene(index,announce){
   current={...story[index],targets:story[index].targets.map(t=>({...t}))};mode='play';transitioning=true;ritualTarget=null;
   navigation=null;navigationStamp=0;
   game.index=index;game.segment='play';$('title').hidden=true;
-  syncScore();setView(current);
+  setView(current);syncScore();
   Voice.warm(...[...current.entry||[],...current.targets.flatMap(t=>t.lines||[])].map(dialogueVoice).filter(Boolean).slice(0,2));
   const ritual=current.targets.find(t=>t.ritual&&done(t.id));
   if(ritual){faceBoat(sceneView);sceneView.style='dawn';sceneView.ritual={elapsed:26,postview:true};startBeachDispersal(sceneView,true);}
@@ -3562,7 +3565,7 @@ addEventListener('keydown',event=>{
   const key=event.key.toLowerCase();
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   if(fadeBusy||mode==='easter'){event.preventDefault();return;}
-  if(mode==='credits'&&creditView?.replay&&key==='escape'){event.preventDefault();toTitle(true);return;}
+  if(mode==='credits'&&creditView?.replay&&key==='escape'){event.preventDefault();sceneChange(()=>toTitle(true));return;}
   if(modal==='handling'){event.preventDefault();return;}
   if(modal==='shutter'){
     if([' ','enter','e'].includes(key)){event.preventDefault();if(!event.repeat)$('panel').querySelector('.take-button')?.click();}
@@ -3784,7 +3787,7 @@ function loop(timestamp){
   if(typeof gameUpdate!=='undefined')gameUpdate.tick?.();
   if(lostGraphics&&renderer?.isThree&&mode==='title'&&savedFinale()){lastFrame=timestamp;return;}
   if(lostGraphics&&warnIfInterrupted()){lastFrame=timestamp;return;}
-  if(mode==='credits'){lastFrame=timestamp;drawCredits(timestamp);syncScore();return;}
+  if(mode==='credits'){lastFrame=timestamp;drawCredits(timestamp);return;}
   if(mode==='closing'||mode==='epilogue'||modal==='journal'){lastFrame=timestamp;syncScore();return;}
   paceFrame(timestamp-(lastFrame||timestamp));
   const dt=Math.min(.05,(timestamp-(lastFrame||timestamp))/1000);
@@ -3830,7 +3833,7 @@ async function bootGame(){
   const directYear=testYear?0:Number(new URL(location.href).searchParams.get('tour'));
   if(![2018,2021,2024].includes(directYear)){
     await Promise.race([window.GameLoading?.first,new Promise(ok=>setTimeout(ok,2000))]);
-    if(!previewFromDisk)preloadOpening()
+    if(!previewFromDisk&&new URLSearchParams(location.search).get('mv')!=='1')preloadOpening()
   }
   if(!previewFromDisk)prepareCue([2018,2021,2024].includes(directYear)?'tide':({2021:'still',2024:'gale'})[testYear]||'launch',true);
   setBootProgress(45,'準備環境與儲存設定…');
@@ -3936,7 +3939,7 @@ async function bootGame(){
     log('2026/12/19',note.voice,note.sounds),
     log('2026/12/20',note.sounds,note.language,note.devices),
     log('2026/12/21',note.updates,note.devices,note.fixes),
-    log(GAME_VERSION,hintCopy('重製《你的溫柔》音樂劇舞台、燈光與運鏡，更新網頁謝幕名單與同步歌詞。','重制《你的温柔》音乐剧舞台、灯光与运镜，更新网页谢幕名单与同步歌词。','New stage production of Your Tenderness with live credits and timed lyrics.'))
+    log(GAME_VERSION,hintCopy('優化謝幕播放與手機排版，還原歌詞樣式。遶境嗩吶場景暫停背景音樂。','优化谢幕播放与手机排版，还原歌词样式。绕境唢呐场景暂停背景音乐。','Smoother finale playback and mobile captions. Background music pauses in procession scenes with suona.'))
   ];
 
   const verBtn = $('version-btn');

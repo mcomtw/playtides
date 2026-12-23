@@ -1,5 +1,5 @@
 // Paths are relative to the published directory, including /<repository>/.
-const VERSION='20261223-20';
+const VERSION='20261223-21';
 const PREFIX='donggang:'+self.registration.scope+':', NAME=PREFIX+'app:'+VERSION;
 const FILES=[
   "assets/js/updates.js",
@@ -37,41 +37,42 @@ const FILES=[
   "assets/voice/vessel5.js",
 
   "assets/js/house-photos.js",
-  "assets/audio/starlight.srt",
-  "assets/js/starlight.js",
-  "assets/video/starlight.mp4",
-  "assets/video/memory-0.webp",
-  "assets/video/memory-1.webp",
-  "assets/video/memory-2.webp",
-  "assets/video/memory-3.webp",
-  "assets/video/memory-4.webp",
-  "assets/video/memory-5.webp",
-  "assets/video/memory-6.webp",
-  "assets/video/memory-7.webp",
-  "assets/video/memory-8.webp",
-  "assets/video/memory-9.webp",
-  "assets/video/memory-10.webp",
-  "assets/video/memory-11.webp",
-  "assets/video/memory-12.webp",
-  "assets/video/memory-13.webp",
-  "assets/video/memory-14.webp",
-  "assets/video/memory-15.webp",
-  "assets/video/memory-16.webp",
-  "assets/video/memory-17.webp",
-  "assets/video/memory-18.webp",
-  "assets/video/memory-19.webp",
-  "assets/video/memory-20.webp",
-  "assets/video/memory-21.webp",
-  "assets/video/memory-22.webp",
-  "assets/video/memory-23.webp",
-  "assets/video/memory-24.webp",
-  "assets/video/memory-25.webp",
-  "assets/video/memory-26.webp",
-  "assets/video/memory-27.webp",
-  "assets/video/memory-28.webp",
-  "assets/video/memory-29.webp",
-  "assets/video/memory-30.webp",
-  "assets/video/memory-31.webp",
+  "assets/fonts/tenderness-kai.woff",
+  "assets/audio/tenderness-v21.srt",
+  "assets/js/tenderness-stage.js",
+  "assets/video/tenderness-stage-v21.mp4",
+  "assets/video/tenderness-v21-0.webp",
+  "assets/video/tenderness-v21-1.webp",
+  "assets/video/tenderness-v21-2.webp",
+  "assets/video/tenderness-v21-3.webp",
+  "assets/video/tenderness-v21-4.webp",
+  "assets/video/tenderness-v21-5.webp",
+  "assets/video/tenderness-v21-6.webp",
+  "assets/video/tenderness-v21-7.webp",
+  "assets/video/tenderness-v21-8.webp",
+  "assets/video/tenderness-v21-9.webp",
+  "assets/video/tenderness-v21-10.webp",
+  "assets/video/tenderness-v21-11.webp",
+  "assets/video/tenderness-v21-12.webp",
+  "assets/video/tenderness-v21-13.webp",
+  "assets/video/tenderness-v21-14.webp",
+  "assets/video/tenderness-v21-15.webp",
+  "assets/video/tenderness-v21-16.webp",
+  "assets/video/tenderness-v21-17.webp",
+  "assets/video/tenderness-v21-18.webp",
+  "assets/video/tenderness-v21-19.webp",
+  "assets/video/tenderness-v21-20.webp",
+  "assets/video/tenderness-v21-21.webp",
+  "assets/video/tenderness-v21-22.webp",
+  "assets/video/tenderness-v21-23.webp",
+  "assets/video/tenderness-v21-24.webp",
+  "assets/video/tenderness-v21-25.webp",
+  "assets/video/tenderness-v21-26.webp",
+  "assets/video/tenderness-v21-27.webp",
+  "assets/video/tenderness-v21-28.webp",
+  "assets/video/tenderness-v21-29.webp",
+  "assets/video/tenderness-v21-30.webp",
+  "assets/video/tenderness-v21-31.webp",
 
   "index.html",
   "manifest.webmanifest",
@@ -113,7 +114,7 @@ const FILES=[
   "assets/audio/march.mp3",
   "assets/audio/mist.mp3",
   "assets/audio/sea.mp3",
-  "assets/audio/starlight.mp3",
+  "assets/audio/tenderness-v21.mp3",
   "assets/audio/still.mp3",
   "assets/audio/table.mp3",
   "assets/audio/tide.mp3",
@@ -153,7 +154,7 @@ const FILES=[
 const at=p=>new URL(p,self.registration.scope).href;
 // Ship the app as one unit. Large media are independent and resumable.
 // For a changed media file, set its path to a new revision in MEDIA_REV.
-const MEDIA_REV=Object.fromEntries(FILES.filter(p=>p.includes('/starlight.')||p.startsWith('assets/video/memory-')).map(p=>[p,'20261223-20']));
+const MEDIA_REV=Object.fromEntries(FILES.filter(p=>p.includes('/tenderness-')).map(p=>[p,VERSION]));
 const CORE=FILES.filter(p=>p==='index.html'||/^assets\/(js|css|vendor)\//.test(p));
 const MEDIA=FILES.filter(p=>!CORE.includes(p));
 const mediaKey=p=>at(p)+(MEDIA_REV[p]?'?rev='+encodeURIComponent(MEDIA_REV[p]):'');
@@ -262,6 +263,8 @@ self.addEventListener('message',e=>{
   }catch(err){port.postMessage({error:String(err)})}
  })());
 });
+// Reuse one immutable blob while the worker is alive, including small mobile byte ranges.
+let cachedStage;
 async function respond(req,path){
  const core=CORE.includes(path);
  const cache=core?await caches.open(NAME):await mediaStore();
@@ -270,7 +273,9 @@ async function respond(req,path){
  const range=req.headers.get('Range');if(!range)return stored;
  const match=/^bytes=(\d*)-(\d*)$/i.exec(range);
  if(!match||(!match[1]&&!match[2]))return fetch(req);
- const data=await stored.blob(),size=data.size;
+ const stage=path==='assets/video/tenderness-stage-v21.mp4';
+ if(stage&&!cachedStage)cachedStage=stored.blob().catch(err=>{cachedStage=null;throw err});
+ const data=await (stage?cachedStage:stored.blob()),size=data.size;
  const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
  const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
  if(start>=size||start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});

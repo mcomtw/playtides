@@ -428,10 +428,9 @@ function header(p,tag,title,close=true){
 }
 function displayLine(text){
   if(text==='{{meetReply}}'){
-    if(game.notes.meet24?.startsWith('約在'))return '就約在上次碰到你那個街角。我去那邊接他們，再一起過來。';
-    return '我先傳訊息給表妹。等她跟弟弟會合，我們再一起走。';
+    text=game.notes.meet24?.startsWith('約在')?'就約在上次碰到你那個街角。我去那邊接他們，再一起過來。':'我先傳訊息給表妹。等她跟弟弟會合，我們再一起走。';
   }
-  return named(HarborText.text(text)).replace(/\{\{(\w+)\}\}/g,(_,key)=>game.notes[key]||({keepsake:'那張折了角的林邊車票',note21:'每個人隔了遠一點，還是一起來了。',meet24:'我等他們一起到。'}[key]??''));
+  return named(HarborText.text(text)).replace(/\{\{(\w+)\}\}/g,(_,key)=>HarborText.text(game.notes[key]||({keepsake:'那張折了角的林邊車票',note21:'每個人隔了遠一點，還是一起來了。',meet24:'我等他們一起到。'}[key]??'')));
 }
 function beginDialogue(lines,options={}){
   conversation={lines:lines||[],index:0,...options};
@@ -1180,8 +1179,8 @@ async function downloadCard(){
   const card=document.createElement('canvas');card.width=1080;card.height=550;
   const ctx=card.getContext('2d');
   ctx.fillStyle='#12252d';ctx.fillRect(0,0,1080,550);
-  ctx.fillStyle='#f7d395';ctx.font='bold 43px system-ui, sans-serif';ctx.fillText('火照歸港',52,74);
-  ctx.font='18px system-ui, sans-serif';ctx.fillText('三年一科東港送王爺的牽掛與歸途',54,111);
+  ctx.fillStyle='#f7d395';ctx.font='bold 43px system-ui, sans-serif';ctx.fillText(HarborText.text('火照歸港'),52,74);
+  ctx.font='18px system-ui, sans-serif';ctx.fillText(HarborText.text('三年一科東港送王爺的牽掛與歸途'),54,111);
   for(const [i,year] of [2018,2021,2024].entries()){
     const x=52+i*332;const photo=game.memories[year];
     ctx.fillStyle='#32454a';ctx.fillRect(x,153,312,170);
@@ -1190,13 +1189,20 @@ async function downloadCard(){
       try{await img.decode();ctx.drawImage(img,x,153,312,170);}catch{}
     }
     ctx.fillStyle='#f7d395';ctx.font='bold 26px system-ui, sans-serif';ctx.fillText(String(year),x,360);
-    ctx.fillStyle='#e5e2d0';ctx.font='18px system-ui, sans-serif';ctx.fillText(photo?.caption||coreCaptions[year],x,389,309);
+    ctx.fillStyle='#e5e2d0';ctx.font='18px system-ui, sans-serif';ctx.fillText(HarborText.text(photo?.caption||coreCaptions[year]),x,389,309);
   }
   ctx.fillStyle='#f9ecd0';ctx.font='21px system-ui, sans-serif';
-  const part=[...(game.lastLine||farewellNotes[0])];
-  while(part.length>47){ctx.fillText(part.splice(0,47).join(''),52,446,960);break;}
-  ctx.fillText(part.join(''),52,(game.lastLine||farewellNotes[0]).length>47?477:446,960);
-  ctx.fillStyle='#9dbdb9';ctx.font='15px system-ui, sans-serif';ctx.fillText('三次回家 · 東港迎王',52,521);
+  const part=[...(game.lastLine||HarborText.text(farewellNotes[0]))];
+  let row=446;
+  if(ctx.measureText(part.join('')).width>960){
+    let i=part.length;
+    while(i>1&&ctx.measureText(part.slice(0,i).join('')).width>960)i--;
+    const gap=part.lastIndexOf(' ',i);
+    if(gap>i*.6)i=gap+1;
+    ctx.fillText(part.splice(0,i).join('').trimEnd(),52,row,960);row+=31;
+  }
+  ctx.fillText(part.join(''),52,row,960);
+  ctx.fillStyle='#9dbdb9';ctx.font='15px system-ui, sans-serif';ctx.fillText(HarborText.text('三次回家 · 東港迎王'),52,521);
   card.toBlob(blob=>{
     if(!blob){showToast('這台裝置無法輸出圖片，照片仍在相冊。');return;}
     const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='火照歸港_紀念卡.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
@@ -1355,21 +1361,21 @@ const CREDIT_SECTIONS=[
       {role:'台詞設計',en:'Dialogue Design',names:['王翊安  |  Yi-An Wang','林昕靚  |  Hsin-Ching Lin']},
       {role:'文史資料考證',en:'Historical & Cultural Research',names:['楊詠淳  |  Yung-Chun Yang','陳冠丞  |  Kuan-Chen Chen']},
       {role:'主程式設計',en:'Lead Programmer',names:['王翊安  |  Yi-An Wang']},
-      {role:'測試',en:'Quality Assurance',names:['全體製作團隊  |  All Production Team Members']}
+      {role:'測試',en:'Quality Assurance',names:['全體製作團隊  |  The entire production team']}
     ]
   },
   {
     title:'聲音演員',en:'VOICE CAST',
-    note:'依本名姓氏筆畫排序  |  Listed in Order of Surname Stroke Count',
+    note:'依本名姓氏筆畫排序  |  Listed by stroke count of Chinese surnames',
     cast:[
-      ['丁翠鈺  |  Tsui-Yu Ting','飾 淑琴志工  as Volunteer Shu-Chin'],
-      ['王翊安  |  Yi-An Wang','飾 主角  as Protagonist'],
-      ['林昕靚  |  Hsin-Ching Lin','飾 新聞主播、旁白  as News Anchor & Narrator'],
-      ['來品希  |  Pin-Xi Lai','飾 姑姑  as Aunt'],
-      ['高子鈞  |  Tzu-Chun Kao','飾 榮和師傅  as Master Rong-He'],
-      ['楊詠淳  |  Yung-Chun Yang','飾 表妹  as Cousin'],
+      ['丁翠鈺  |  Tsui-Yu Ting','飾 淑琴志工  as Shuqin, the volunteer guide'],
+      ['王翊安  |  Yi-An Wang','飾 主角  as the protagonist'],
+      ['林昕靚  |  Hsin-Ching Lin','飾 新聞主播、旁白  as the news anchor and narrator'],
+      ['來品希  |  Pin-Xi Lai','飾 姑姑  as Auntie'],
+      ['高子鈞  |  Tzu-Chun Kao','飾 榮和師傅  as Master Ronghe'],
+      ['楊詠淳  |  Yung-Chun Yang','飾 表妹  as Xiaohe'],
       ['蔣旭政  |  Hsu-Cheng Chiang','飾 阿公  as Grandpa'],
-      ['謝宜杰  |  Yi-Chieh Hsieh','飾 阿哲師傅  as Master A-Zhe']
+      ['謝宜杰  |  Yi-Chieh Hsieh','飾 阿哲師傅  as Zhe']
     ]
   },
   {
@@ -1381,7 +1387,7 @@ const CREDIT_SECTIONS=[
     ]
   },
   {
-    title:'指導與特別感謝',en:'ADVISORY & SPECIAL THANKS',
+    title:'指導與特別感謝',en:'ADVISORS & SPECIAL THANKS',
     groups:[
       {role:'特別指導',en:'Special Advisor',names:['蔣旭政  |  Hsu-Cheng Chiang']},
       {role:'台語指導',en:'Taiwanese Hokkien Consultant',names:['丁翠鈺  |  Tsui-Yu Ting']},
@@ -1393,10 +1399,10 @@ const CREDIT_SECTIONS=[
     ]
   },
   {
-    title:'聲明與致謝',en:'NOTICES & ACKNOWLEDGMENT',
+    title:'聲明與致謝',en:'NOTICES & ACKNOWLEDGMENTS',
     notices:[
       '本遊戲中的人物、對話與情節均為敘事需要所作之虛構演繹，不應與現實產生過度聯想或延伸。',
-      'All characters, dialogues, and plotlines in this game are fictionalized interpretations created for narrative purposes and should not be over-associated with or extended to reality.',
+      "The characters, dialogue and events in this game have been fictionalized for the story. Please avoid drawing direct parallels with real people or events.",
       '部分音樂及音效使用 AI 輔助生成。',
       '部分音樂版權由 Suno 所有。',
       'Portions of the music and sound effects were generated with AI assistance.',
@@ -1407,30 +1413,39 @@ const CREDIT_SECTIONS=[
     final:true,title:'感謝您的遊玩',en:'THANK YOU FOR PLAYING'
   }
 ];
+// Select a single set of notices before paging the reduced-motion credits.
+function creditSectionsForLanguage(){
+  if(HarborText.lang!=='en')return CREDIT_SECTIONS;
+  return CREDIT_SECTIONS.map(sec=>sec.notices?{...sec,notices:sec.notices.filter(line=>/[一-鿿]/.test(line))}:sec);
+}
 let creditElapsed=0,creditDuration=0,creditView=null,creditLast=null;
 function creditsHeader(){
   const title=el('h2','遊戲製作團隊','creditTitle');
-  title.append(el('span','Game Credits'));return title;
+  if(HarborText.lang!=='en')title.append(el('span','Game Credits'));
+  return title;
 }
 function renderCreditSection(sec){
   if(sec.final){
     const fin=el('section',undefined,'creditGroup creditFinal');
     const h=el('h2',sec.title,'creditFinalTitle');
-    h.append(el('span',sec.en));
+    if(HarborText.lang!=='en')h.append(el('span',sec.en));
     fin.append(h);
     return fin;
   }
   const wrap=el('section',undefined,'creditSection');
   const sh=el('div',undefined,'creditSectionHead');
-  sh.append(el('h2',sec.title),el('span',sec.en));
+  sh.append(el('h2',sec.title));
+  if(HarborText.lang!=='en')sh.append(el('span',sec.en));
   wrap.append(sh);
   if(sec.note)wrap.append(el('p',sec.note,'creditSectionNote'));
   if(sec.groups){
     for(const g of sec.groups){
       const block=el('div',undefined,'creditGroup'),h=el('h3',g.role);
-      h.append(el('span','  '+g.en));
+      if(HarborText.lang!=='en')h.append(el('span','  '+g.en));
       const list=el('ul',undefined,'creditNames creditStack');
-      list.append(...g.names.map(name=>el('li',name)));
+      const names=HarborText.lang==='en'&&g.names.includes('National Taiwan Normal University')
+        ?g.names.filter(name=>!name.startsWith('國立臺灣師範大學')):g.names;
+      list.append(...names.map(name=>el('li',name)));
       block.append(h,list);wrap.append(block);
     }
   }
@@ -3939,7 +3954,10 @@ async function bootGame(){
     log('2026/12/19',note.voice,note.sounds),
     log('2026/12/20',note.sounds,note.language,note.devices),
     log('2026/12/21',note.updates,note.devices,note.fixes),
-    log(GAME_VERSION,hintCopy('優化謝幕播放與手機排版，還原歌詞樣式。遶境嗩吶場景暫停背景音樂。','优化谢幕播放与手机排版，还原歌词样式。绕境唢呐场景暂停背景音乐。','Smoother finale playback and mobile captions. Background music pauses in procession scenes with suona.'))
+    log(GAME_VERSION,
+      hintCopy('調整英文對話與迎王文化用語。','调整英文对话与迎王文化用语。','Revised English dialogue and festival terminology.'),
+      hintCopy('放大手機謝幕畫面，調整名單漸層與歌詞光影。','放大手机谢幕画面，调整名单渐层与歌词光影。','Enlarged the mobile stage and improved the credit fade and lyric contrast.'),
+      hintCopy('遶境嗩吶場景暫停背景音樂。','绕境唢呐场景暂停背景音乐。','Background music pauses when the suona players appear.'))
   ];
 
   const verBtn = $('version-btn');

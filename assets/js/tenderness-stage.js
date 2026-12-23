@@ -23,6 +23,7 @@ function buildMusicalTitles(stage,reduced){
    if(copy!==undefined)e.textContent=copy;
    parent.append(e);return e;
  };
+ const sections=creditSectionsForLanguage();
  const portrait=matchMedia('(max-aspect-ratio:1/1)');
  const frame=create('div','musicalFrame',stage);
  document.fonts?.load('24px HarborWenKai','你的溫柔').catch(()=>{});
@@ -42,7 +43,7 @@ function buildMusicalTitles(stage,reduced){
  create('p','',year,hintCopy('我把那些年在東港的故事，','我把那些年在东港的故事，','I turned my memories of Donggang'));
  create('p','',year,hintCopy('寫成了一齣音樂劇《火照歸港》。','写成了一出音乐剧《火照归港》。','into a musical called Firelight Harbor.'));
  create('p','',dedication,hintCopy('最後這首歌，是我寫給阿公的。','最后这首歌，是我写给阿公的。','I wrote this last song for Grandpa.'));
- create('span','stageKicker',title,hintCopy('音樂劇《火照歸港》選曲','音乐剧《火照归港》选曲','FROM THE MUSICAL'));
+ create('span','stageKicker',title,hintCopy('音樂劇《火照歸港》選曲','音乐剧《火照归港》选曲','FROM FIRELIGHT HARBOR'));
  create('h2','',title,hintCopy('你的溫柔','你的温柔','Your Tenderness'));
  const logos=create('div','creditLogos',stage);
  const pair=create('div','logoPair',logos);
@@ -53,7 +54,7 @@ function buildMusicalTitles(stage,reduced){
  let pages=[],current=-1,cachedLine=null;
  if(reduced){
    roll.classList.add('stageCards');pages.push(creditsHeader());
-   for(const section of CREDIT_SECTIONS){
+   for(const section of sections){
      if(section.final){pages.push(renderCreditSection(section));continue}
      const key=section.cast?'cast':section.groups?'groups':'notices';
      const count=section.cast?4:section.groups?2:3;
@@ -61,7 +62,7 @@ function buildMusicalTitles(stage,reduced){
        pages.push(renderCreditSection({...section,note:i?'':section.note,[key]:section[key].slice(i,i+count)}));
      }
    }
- }else roll.append(creditsHeader(),...CREDIT_SECTIONS.map(renderCreditSection));
+ }else roll.append(creditsHeader(),...sections.map(renderCreditSection));
  const smooth=(from,to,x)=>{
    const p=clamp((x-from)/(to-from),0,1);
    return p*p*(3-2*p);
@@ -71,22 +72,6 @@ function buildMusicalTitles(stage,reduced){
    if(node.style.opacity!==a)node.style.opacity=a;
    if(node.hidden!==(value===0))node.hidden=value===0;
  };
- const english=[
-   'I used to think a photo could hold time still',
-   'That I could keep your smile safe in a frame',
-   'Every time I left, you’d say, “Let me know when you get there.”',
-   'It felt so ordinary. I never thought we’d run out of time.',
-   'I’ve made it here now',
-   'But who do I tell?',
-   'I miss you as the night grows cool',
-   'I remember the light you always left on for me',
-   'What hurts the most isn’t that you’re gone',
-   'Only now do I feel how warm your love was',
-   'I look up, and you’re starlight now',
-   'Still watching over me, just like before',
-   'Don’t worry. I’ll keep going.',
-   'I won’t let you down'
- ];
  // Read layout only at first display, font load, a new card or a resize.
  let metrics=null;
  const invalidate=()=>{metrics=null};
@@ -132,7 +117,8 @@ function buildMusicalTitles(stage,reduced){
    const cue=activeCreditsLyrics[ix];
    if(cachedLine!==cue){
      cachedLine=cue;
-     line.textContent=cue?(HarborText.lang==='en'&&cue[2]===CREDITS_LYRICS[ix]?.[2]?english[ix]:HarborText.lang==='zh-Hans'?HarborText.text(cue[2]):cue[2]):'';
+     const known=cue&&cue[2]===CREDITS_LYRICS[ix]?.[2];
+     line.textContent=cue?(known||HarborText.lang==='zh-Hans'?HarborText.text(cue[2]):cue[2]):'';
    }
    const incoming=cue?smooth(cue[0],cue[0]+340,ms):0;
    show(caption,cue?Math.min(incoming,1-smooth(cue[1]-310,cue[1],ms)):0);
